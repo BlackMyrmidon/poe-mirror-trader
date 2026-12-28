@@ -254,6 +254,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   clientLogPath: '',
   autoDetectLog: true,
   closeOverlayOnBlur: true,
+  overlayOpacity: 1,
   showTrialBanner: false,
 };
 

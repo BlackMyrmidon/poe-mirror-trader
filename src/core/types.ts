@@ -126,7 +126,7 @@ export interface StatFilter {
   derived?: boolean;
   /** Trade filter group and id used instead of stats for derived equipment filters. */
   tradeGroup?: 'equipment_filters' | 'weapon_filters' | 'armour_filters';
-  tradeFilterId?: 'dps' | 'pdps' | 'edps' | 'ar' | 'ev' | 'es' | 'block';
+  tradeFilterId?: 'dps' | 'pdps' | 'edps' | 'ar' | 'ev' | 'es' | 'ward' | 'spirit' | 'block';
 }
 
 export interface UnmatchedMod {
@@ -444,6 +444,8 @@ export interface AppSettings {
   clientLogPath: string;
   autoDetectLog: boolean;
   closeOverlayOnBlur: boolean;
+  /** HUD opacity from 0.6 to 1; applied live while the overlay is open. */
+  overlayOpacity: number;
   showTrialBanner: boolean;
 }
 

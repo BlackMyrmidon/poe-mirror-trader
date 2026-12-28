@@ -923,6 +923,13 @@ html.overlay-window #root {
   gap: 5px;
 }
 
+.hud-listings__hint {
+  margin: 2px 2px 0;
+  font-size: 0.61rem;
+  letter-spacing: 0.02em;
+  color: var(--faint);
+}
+
 .hud-listings .listing-card {
   padding: 7px 8px;
   gap: 8px;

@@ -24,6 +24,8 @@ interface ListingCardProps {
   compact?: boolean;
   isNew?: boolean;
   rank?: number;
+  /** Highlighted via keyboard navigation in the overlay. */
+  hotkeyActive?: boolean;
 }
 
 export function ListingCard({
@@ -34,6 +36,7 @@ export function ListingCard({
   compact = false,
   isNew = false,
   rank,
+  hotkeyActive = false,
 }: ListingCardProps) {
   const { pushToast } = useToast();
   const { tradeAuth, travelToHideout: requestTravel } = useTradeAuth();
@@ -103,7 +106,7 @@ export function ListingCard({
 
   return (
     <div
-      className={cx('listing-wrap', isNew && 'is-new')}
+      className={cx('listing-wrap', isNew && 'is-new', hotkeyActive && 'is-hotkey')}
       tabIndex={0}
       aria-label={`${title}, ${listing.price ? formatPrice(listing.price.amount, listing.price.currency) : 'no price'}`}
     >
@@ -140,7 +143,13 @@ export function ListingCard({
             <div className="listing-card__amount listing-card__amount--none">No price</div>
           )}
           {listing.indexed && (
-            <div className="listing-card__age">
+            <div
+              className="listing-card__age"
+              title={`Listed ${new Date(listing.indexed).toLocaleString([], {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              })}`}
+            >
               <Clock3 size={11} /> {relativeTime(listing.indexed)}
             </div>
           )}
@@ -280,6 +289,11 @@ export function ListingCard({
       {expanded && (
         <div className="listing-expanded">
           <ItemTooltip data={tooltipFromTrade(item)} />
+          {listing.instant && listing.fee != null && (
+            <div className="listing-expanded__note">
+              <Sparkles size={12} /> Instant Buyout gold fee: {listing.fee.toLocaleString('en-US')} gold
+            </div>
+          )}
           {listing.stash?.name && (
             <div className="listing-expanded__note">
               <Copy size={12} /> Stash tab “{listing.stash.name}”

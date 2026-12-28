@@ -307,6 +307,18 @@ try {
     'Instant listing card shows Seller',
   );
   assert((await page.locator('.mini-badge--instant').count()) === 1, 'Instant listing card shows instant fee badge');
+  const ageTitle = await page.locator('.listing-card__age').first().getAttribute('title');
+  assert(
+    Boolean(ageTitle && ageTitle.startsWith('Listed ')),
+    'listing age exposes the exact posted timestamp on hover',
+  );
+  await page.locator('.listing-card').first().getByTitle('Show item details').click();
+  await page.waitForTimeout(100);
+  assert(
+    (await page.locator('.listing-expanded').first().innerText()).includes('Instant Buyout gold fee: 4,235 gold'),
+    'expanded Instant Buyout listing shows its total gold fee',
+  );
+  await page.locator('.listing-card').first().getByTitle('Hide item details').click();
   await page.locator('[aria-label="Seller listing type"] button', { hasText: /^In Person$/ }).click();
   await page.waitForTimeout(500);
   assert(searches.at(-1)?.body?.query?.query?.status?.option === 'online', 'In Person mode sends status online');
@@ -448,6 +460,15 @@ try {
     'overlay derived row flyout shows the calculated value and formula',
   );
 
+  console.log('Overlay listing keyboard navigation');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(150);
+  assert(
+    (await page.locator('.hud-listings .listing-wrap.is-hotkey').count()) === 1 &&
+      (await page.locator('.hud-listings__hint').count()) === 1,
+    'ArrowDown highlights a listing and shows the keyboard hint',
+  );
+
   console.log('Overlay sample cycling');
   const overlaySample = page.locator('.hud-actions button', { hasText: 'Sample' });
   const sampleNames = [];
@@ -487,6 +508,17 @@ try {
     savedSettings.overlayKey === 'Ctrl+Shift+F8',
     'Apply hotkeys persists the custom overlay hotkey in browser preview',
   );
+  const opacitySlider = page.getByLabel('Overlay opacity');
+  await opacitySlider.focus();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(150);
+  const savedWithOpacity = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('exileTrader.v1.settings') || '{}'),
+  );
+  assert(savedWithOpacity.overlayOpacity === 0.75, 'overlay opacity slider persists the chosen opacity');
 
   assert(pageErrors.length === 0, 'no uncaught page errors');
   console.log(`\nMocked E2E: ${passed} assertions passed.`);

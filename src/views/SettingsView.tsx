@@ -495,6 +495,27 @@ export function SettingsView() {
               checked={settings.closeOverlayOnBlur}
               onChange={(v) => patch({ closeOverlayOnBlur: v })}
             />
+            <div className="settings-row">
+              <div className="settings-row__text">
+                <strong>Overlay opacity</strong>
+                <span>
+                  Let the game show through the overlay background. Applies to the open overlay immediately; 100% is
+                  fully opaque.
+                </span>
+              </div>
+              <div className="settings-row__control settings-row__control--range">
+                <input
+                  type="range"
+                  min={60}
+                  max={100}
+                  step={5}
+                  value={Math.round((settings.overlayOpacity ?? 1) * 100)}
+                  onChange={(e) => patch({ overlayOpacity: Number(e.target.value) / 100 })}
+                  aria-label="Overlay opacity"
+                />
+                <span>{Math.round((settings.overlayOpacity ?? 1) * 100)}%</span>
+              </div>
+            </div>
 
             <div className="desktop-status">
               <div className={cx('desktop-status__dot', bridge ? 'is-on' : 'is-off')} />

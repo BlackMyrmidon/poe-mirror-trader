@@ -14,6 +14,7 @@ import {
   RotateCcw,
   Save,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   Wrench,
 } from 'lucide-react';
@@ -48,6 +49,7 @@ export function SettingsView() {
   const [confirmClear, setConfirmClear] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
   const [hotkeysFlash, setHotkeysFlash] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<'general' | 'data'>('general');
   const savedMacros = useMemo(() => readStored<MacroItem[]>('toolbox.macros', defaultMacros()), []);
 
   useEffect(() => {
@@ -261,486 +263,539 @@ export function SettingsView() {
 
   return (
     <div className="settings-view">
-      <div className="settings-grid">
-        <div className="settings-col">
-          <section className="panel settings-panel">
-            <div className="panel__head panel__head--tight">
-              <div>
-                <span className="eyebrow">Trade experience</span>
-                <h2>Pricing &amp; display</h2>
-              </div>
-              <Gamepad2 size={18} className="muted" />
-            </div>
+      <div className="settings-tabs" role="tablist" aria-label="Settings sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={settingsTab === 'general'}
+          className={cx('settings-tab', settingsTab === 'general' && 'is-active')}
+          onClick={() => setSettingsTab('general')}
+        >
+          <SlidersHorizontal size={14} /> General
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={settingsTab === 'data'}
+          className={cx('settings-tab', settingsTab === 'data' && 'is-active')}
+          onClick={() => setSettingsTab('data')}
+        >
+          <Database size={14} /> Data &amp; about
+        </button>
+      </div>
 
-            <div className="settings-row">
-              <div className="settings-row__text">
-                <strong>Display currency</strong>
-                <span>
-                  Estimates and listings are converted into this currency. Prices below 1 unit step down automatically
-                  (PoE 2: divine → chaos → exalted → regal; PoE 1: chaos → exalted → alch). The league’s primary
-                  currency stays visible as a secondary reference.
-                </span>
-              </div>
-              <div className="settings-row__control settings-row__control--pair">
-                {(['poe1', 'poe2'] as GameId[]).map((g) => (
-                  <label key={g} className="inline-select">
-                    <span>{GAMES[g].short}</span>
-                    <select
-                      value={settings.displayCurrency[g]}
-                      onChange={(e) => void setDisplayCurrency(g, e.target.value)}
-                      title={displayCurrencyLabel(g, settings.displayCurrency[g])}
-                    >
-                      {displayOptionsFor(g).map((c) => (
-                        <option key={c} value={c}>
-                          {shortCurrency(c)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            <div className="settings-row">
-              <div className="settings-row__text">
-                <strong>Default pricing profile</strong>
-                <span>Used when a new item is checked. You can still switch profiles per item at any time.</span>
-              </div>
-              <div className="settings-row__control">
-                <select
-                  value={settings.defaultProfile}
-                  onChange={(e) => patch({ defaultProfile: e.target.value as ProfileId })}
-                >
-                  {PROFILES.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <ToggleRow
-              label="Compact listings"
-              hint="Hide modifier previews under each listing. Item tooltips remain available by expanding a listing."
-              checked={settings.compactListings}
-              onChange={(v) => patch({ compactListings: v })}
-            />
-            <ToggleRow
-              label="Live watch chime"
-              hint="Play a soft tone when a live watch finds a new listing."
-              checked={settings.soundAlerts}
-              onChange={(v) => patch({ soundAlerts: v })}
-            />
-            <ToggleRow
-              label="Reduce motion"
-              hint="Disable smooth scrolling and non-essential animations."
-              checked={settings.reduceMotion}
-              onChange={(v) => patch({ reduceMotion: v })}
-            />
-          </section>
-
-          <section className="panel settings-panel hotkeys-panel">
-            <div className="panel__head panel__head--tight">
-              <div>
-                <span className="eyebrow">Controls</span>
-                <h2>Hotkeys &amp; shortcuts</h2>
-              </div>
-              <Keyboard size={18} className="muted" />
-            </div>
-            <p className="offers-intro">
-              {bridge
-                ? 'Click a hotkey field and press the keys you want. The four desktop hotkeys are registered system-wide and only fire while Path of Exile (or the overlay) has focus.'
-                : 'Click a hotkey field and press the keys you want. They are saved now and registered once you run PoE Mirror Trader as the desktop app.'}
-            </p>
-            <div className="hotkey-editor">
-              <HotkeyRow
-                label="Overlay toggle"
-                description="Show or hide the in-game overlay HUD."
-                value={overlayKey}
-                placeholder={DEFAULT_SETTINGS.overlayKey}
-                ariaLabel="Overlay toggle hotkey"
-                onChange={setOverlayKey}
-              />
-              <HotkeyRow
-                label="Price check"
-                description="Copies the hovered item with Ctrl+Alt+C and opens it in the overlay."
-                value={priceCheckKey}
-                placeholder={DEFAULT_SETTINGS.priceCheckKey}
-                ariaLabel="Price check hotkey"
-                onChange={setPriceCheckKey}
-              />
-              <HotkeyRow
-                label="Item lookup"
-                description="Copies the hovered item and opens the Wiki / PoE2DB chooser."
-                value={lookupKey}
-                placeholder={DEFAULT_SETTINGS.lookupKey}
-                ariaLabel="Item lookup hotkey"
-                onChange={setLookupKey}
-              />
-              <HotkeyRow
-                label="Hideout teleport"
-                description="Sends /hideout in game chat while Path of Exile is focused."
-                value={hideoutKey}
-                placeholder={DEFAULT_SETTINGS.hideoutKey}
-                ariaLabel="Hideout teleport hotkey"
-                onChange={setHideoutKey}
-              />
-            </div>
-            {hotkeyError && (
-              <div className="hotkey-error" role="alert">
-                <AlertTriangle size={14} /> {hotkeyError}
-              </div>
-            )}
-            <div className="hotkey-editor__actions">
-              <button type="button" className="btn btn--outline btn--sm" onClick={resetHotkeyDefaults}>
-                <RotateCcw size={13} /> Reset defaults
-              </button>
-              <button
-                type="button"
-                className="btn btn--gold btn--sm"
-                onClick={() => void applyHotkeys()}
-                disabled={Boolean(hotkeyError)}
-              >
-                {hotkeysFlash ? <CheckCircle2 size={14} /> : <Save size={14} />}
-                {hotkeysFlash ? 'Applied' : 'Apply hotkeys'}
-              </button>
-            </div>
-            <div className="hotkey-reference">
-              <div className="hotkey-reference__head">
+      {settingsTab === 'general' ? (
+        <div className="settings-grid">
+          <div className="settings-col">
+            <section className="panel settings-panel">
+              <div className="panel__head panel__head--tight">
                 <div>
-                  <strong>All hotkeys</strong>
-                  <span>Every shortcut PoE Mirror Trader uses, including fixed in-game, overlay and macro keys.</span>
+                  <span className="eyebrow">Trade experience</span>
+                  <h2>Pricing &amp; display</h2>
                 </div>
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => app.setView('toolbox')}>
-                  <Wrench size={13} /> Edit macros in Toolbox
+                <Gamepad2 size={18} className="muted" />
+              </div>
+
+              <div className="settings-row">
+                <div className="settings-row__text">
+                  <strong>Display currency</strong>
+                  <span>
+                    Estimates and listings are converted into this currency. Prices below 1 unit step down automatically
+                    (PoE 2: divine → chaos → exalted → regal; PoE 1: chaos → exalted → alch). The league’s primary
+                    currency stays visible as a secondary reference.
+                  </span>
+                </div>
+                <div className="settings-row__control settings-row__control--pair">
+                  {(['poe1', 'poe2'] as GameId[]).map((g) => (
+                    <label key={g} className="inline-select">
+                      <span>{GAMES[g].short}</span>
+                      <select
+                        value={settings.displayCurrency[g]}
+                        onChange={(e) => void setDisplayCurrency(g, e.target.value)}
+                        title={displayCurrencyLabel(g, settings.displayCurrency[g])}
+                      >
+                        {displayOptionsFor(g).map((c) => (
+                          <option key={c} value={c}>
+                            {shortCurrency(c)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="settings-row">
+                <div className="settings-row__text">
+                  <strong>Default pricing profile</strong>
+                  <span>Used when a new item is checked. You can still switch profiles per item at any time.</span>
+                </div>
+                <div className="settings-row__control">
+                  <select
+                    value={settings.defaultProfile}
+                    onChange={(e) => patch({ defaultProfile: e.target.value as ProfileId })}
+                  >
+                    {PROFILES.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <ToggleRow
+                label="Compact listings"
+                hint="Hide modifier previews under each listing. Item tooltips remain available by expanding a listing."
+                checked={settings.compactListings}
+                onChange={(v) => patch({ compactListings: v })}
+              />
+              <ToggleRow
+                label="Live watch chime"
+                hint="Play a soft tone when a live watch finds a new listing."
+                checked={settings.soundAlerts}
+                onChange={(v) => patch({ soundAlerts: v })}
+              />
+              <ToggleRow
+                label="Reduce motion"
+                hint="Disable smooth scrolling and non-essential animations."
+                checked={settings.reduceMotion}
+                onChange={(v) => patch({ reduceMotion: v })}
+              />
+            </section>
+
+            <section className="panel settings-panel">
+              <div className="panel__head panel__head--tight">
+                <div>
+                  <span className="eyebrow">Instant Buyout</span>
+                  <h2>Path of Exile account</h2>
+                </div>
+                <LogIn size={18} className="muted" />
+              </div>
+              <p className="offers-intro">
+                Sign in to pathofexile.com to use the trade site’s <strong>Travel to Hideout</strong> directly on
+                Instant Buyout listings. PoE Mirror Trader never sees your password: the official session stays in this
+                app’s own profile, is used only to fetch hideout tokens and send a travel request when you click{' '}
+                <strong>Travel</strong>, and is cleared when you sign out.
+              </p>
+              <div className="desktop-status">
+                <div className={cx('desktop-status__dot', tradeAuth.loggedIn ? 'is-on' : 'is-off')} />
+                <div className="desktop-status__text">
+                  <strong>
+                    {tradeAuth.loggedIn
+                      ? `Signed in as ${tradeAuth.accountName ?? 'your Path of Exile account'}`
+                      : bridge
+                        ? 'Not signed in'
+                        : 'Sign-in requires the desktop app'}
+                  </strong>
+                  <span>
+                    {tradeAuth.loggedIn
+                      ? 'New Instant Buyout searches show a gold Travel button. The Seller link stays available as a fallback. Search again or press Refresh on existing results to fetch travel tokens.'
+                      : (tradeAuth.error ??
+                        (bridge
+                          ? 'Without sign-in, Instant Buyout listings use the Seller link to open the official trade site, where you can press Travel to Hideout yourself.'
+                          : 'Run the desktop app to connect a pathofexile.com session for direct hideout travel.'))}
+                  </span>
+                </div>
+                <div className="settings-account-actions">
+                  {tradeAuth.loggedIn ? (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn--outline btn--sm"
+                        onClick={() => void refreshTradeAuth()}
+                        title="Re-check the signed-in session"
+                      >
+                        <RefreshCw size={13} /> Refresh
+                      </button>
+                      <button type="button" className="btn btn--ghost btn--sm" onClick={() => void logoutTradeSite()}>
+                        <LogOut size={13} /> Sign out
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn--gold btn--sm"
+                      onClick={() => void loginTradeSite()}
+                      disabled={!bridge}
+                    >
+                      <LogIn size={13} /> Sign in
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div className="settings-col">
+            <section className="panel settings-panel hotkeys-panel">
+              <div className="panel__head panel__head--tight">
+                <div>
+                  <span className="eyebrow">Controls</span>
+                  <h2>Hotkeys &amp; shortcuts</h2>
+                </div>
+                <Keyboard size={18} className="muted" />
+              </div>
+              <p className="offers-intro">
+                {bridge
+                  ? 'Click a hotkey field and press the keys you want. The four desktop hotkeys are registered system-wide and only fire while Path of Exile (or the overlay) has focus.'
+                  : 'Click a hotkey field and press the keys you want. They are saved now and registered once you run PoE Mirror Trader as the desktop app.'}
+              </p>
+              <div className="hotkey-editor">
+                <HotkeyRow
+                  label="Overlay toggle"
+                  description="Show or hide the in-game overlay HUD."
+                  value={overlayKey}
+                  placeholder={DEFAULT_SETTINGS.overlayKey}
+                  ariaLabel="Overlay toggle hotkey"
+                  onChange={setOverlayKey}
+                />
+                <HotkeyRow
+                  label="Price check"
+                  description="Copies the hovered item with Ctrl+Alt+C and opens it in the overlay."
+                  value={priceCheckKey}
+                  placeholder={DEFAULT_SETTINGS.priceCheckKey}
+                  ariaLabel="Price check hotkey"
+                  onChange={setPriceCheckKey}
+                />
+                <HotkeyRow
+                  label="Item lookup"
+                  description="Copies the hovered item and opens the Wiki / PoE2DB chooser."
+                  value={lookupKey}
+                  placeholder={DEFAULT_SETTINGS.lookupKey}
+                  ariaLabel="Item lookup hotkey"
+                  onChange={setLookupKey}
+                />
+                <HotkeyRow
+                  label="Hideout teleport"
+                  description="Sends /hideout in game chat while Path of Exile is focused."
+                  value={hideoutKey}
+                  placeholder={DEFAULT_SETTINGS.hideoutKey}
+                  ariaLabel="Hideout teleport hotkey"
+                  onChange={setHideoutKey}
+                />
+              </div>
+              {hotkeyError && (
+                <div className="hotkey-error" role="alert">
+                  <AlertTriangle size={14} /> {hotkeyError}
+                </div>
+              )}
+              <div className="hotkey-editor__actions">
+                <button type="button" className="btn btn--outline btn--sm" onClick={resetHotkeyDefaults}>
+                  <RotateCcw size={13} /> Reset defaults
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--gold btn--sm"
+                  onClick={() => void applyHotkeys()}
+                  disabled={Boolean(hotkeyError)}
+                >
+                  {hotkeysFlash ? <CheckCircle2 size={14} /> : <Save size={14} />}
+                  {hotkeysFlash ? 'Applied' : 'Apply hotkeys'}
                 </button>
               </div>
-              <div className="hotkey-table" role="table" aria-label="All hotkeys">
-                <div className="hotkey-table__row hotkey-table__row--head" role="row">
-                  <span role="columnheader">Shortcut</span>
-                  <span role="columnheader">What it does</span>
-                  <span role="columnheader">Where</span>
+              <div className="hotkey-reference">
+                <div className="hotkey-reference__head">
+                  <div>
+                    <strong>All hotkeys</strong>
+                    <span>Every shortcut PoE Mirror Trader uses, including fixed in-game, overlay and macro keys.</span>
+                  </div>
+                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => app.setView('toolbox')}>
+                    <Wrench size={13} /> Edit macros in Toolbox
+                  </button>
                 </div>
-                {allHotkeys.map((row) => (
-                  <div className="hotkey-table__row" role="row" key={row.id}>
-                    <span className="hotkey-table__keys" role="cell">
-                      {row.combos.map((combo, index) => (
-                        <span key={`${combo}-${index}`} className="hotkey-combo">
-                          {index > 0 && <span className="hotkey-combo__or">/</span>}
-                          {hotkeyParts(combo).map((part, partIndex) => (
-                            <span key={`${part}-${partIndex}`} className="hotkey-combo__part">
-                              {partIndex > 0 && <span className="hotkey-combo__plus">+</span>}
-                              <kbd>{part}</kbd>
-                            </span>
-                          ))}
-                        </span>
-                      ))}
-                    </span>
-                    <span className="hotkey-table__action" role="cell">
-                      <strong>{row.action}</strong>
-                      {row.detail && <em>{row.detail}</em>}
-                    </span>
-                    <span className="hotkey-table__scope" role="cell">
-                      {row.scope}
-                    </span>
+                <div className="hotkey-table" role="table" aria-label="All hotkeys">
+                  <div className="hotkey-table__row hotkey-table__row--head" role="row">
+                    <span role="columnheader">Shortcut</span>
+                    <span role="columnheader">What it does</span>
+                    <span role="columnheader">Where</span>
+                  </div>
+                  {allHotkeys.map((row) => (
+                    <div className="hotkey-table__row" role="row" key={row.id}>
+                      <span className="hotkey-table__keys" role="cell">
+                        {row.combos.map((combo, index) => (
+                          <span key={`${combo}-${index}`} className="hotkey-combo">
+                            {index > 0 && <span className="hotkey-combo__or">/</span>}
+                            {hotkeyParts(combo).map((part, partIndex) => (
+                              <span key={`${part}-${partIndex}`} className="hotkey-combo__part">
+                                {partIndex > 0 && <span className="hotkey-combo__plus">+</span>}
+                                <kbd>{part}</kbd>
+                              </span>
+                            ))}
+                          </span>
+                        ))}
+                      </span>
+                      <span className="hotkey-table__action" role="cell">
+                        <strong>{row.action}</strong>
+                        {row.detail && <em>{row.detail}</em>}
+                      </span>
+                      <span className="hotkey-table__scope" role="cell">
+                        {row.scope}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="hotkey-reference__foot">
+                  <Info size={12} /> Fixed shortcuts (Esc, Enter, Ctrl+Alt+C and the lookup numbers) cannot be changed.
+                  Macro hotkeys are edited in Toolbox; if a macro reuses a built-in desktop hotkey, the built-in action
+                  wins.
+                </div>
+              </div>
+            </section>
+
+            <section className="panel settings-panel">
+              <div className="panel__head panel__head--tight">
+                <div>
+                  <span className="eyebrow">Overlay &amp; input</span>
+                  <h2>Overlay and Client.txt log</h2>
+                </div>
+                <MonitorUp size={18} className="muted" />
+              </div>
+              <p className="offers-intro">
+                Client.txt tailing captures buyer whispers automatically in Trade Tracker. Hotkeys live in the Hotkeys
+                &amp; shortcuts section above; overlay behaviour and the optional manual log path are set here.
+              </p>
+              <div className="form-grid form-grid--settings">
+                <label className="field field--span2">
+                  <span>Client.txt path (optional)</span>
+                  <input
+                    value={logPath}
+                    onChange={(e) => setLogPath(e.target.value)}
+                    placeholder={
+                      desktopInfo?.logPath ||
+                      (bridge
+                        ? 'Auto-detect failed — paste the full path to Client.txt'
+                        : 'Detected automatically by the desktop app')
+                    }
+                    spellCheck={false}
+                  />
+                </label>
+              </div>
+              <ToggleRow
+                label="Auto-detect Client.txt"
+                hint="Look in the default PoE 1 and PoE 2 install folders (and Steam libraries) when no custom path is set."
+                checked={settings.autoDetectLog}
+                onChange={(v) => patch({ autoDetectLog: v })}
+              />
+              <ToggleRow
+                label="Hide overlay when the game loses focus"
+                hint="The overlay window hides on blur when enabled. Turn off to keep it pinned on another monitor."
+                checked={settings.closeOverlayOnBlur}
+                onChange={(v) => patch({ closeOverlayOnBlur: v })}
+              />
+              <div className="settings-row">
+                <div className="settings-row__text">
+                  <strong>Overlay opacity</strong>
+                  <span>
+                    Let the game show through the overlay background. Applies to the open overlay immediately; 100% is
+                    fully opaque.
+                  </span>
+                </div>
+                <div className="settings-row__control settings-row__control--range">
+                  <input
+                    type="range"
+                    min={60}
+                    max={100}
+                    step={5}
+                    value={Math.round((settings.overlayOpacity ?? 1) * 100)}
+                    onChange={(e) => patch({ overlayOpacity: Number(e.target.value) / 100 })}
+                    aria-label="Overlay opacity"
+                  />
+                  <span>{Math.round((settings.overlayOpacity ?? 1) * 100)}%</span>
+                </div>
+              </div>
+              <div className="settings-row">
+                <div className="settings-row__text">
+                  <strong>Overlay scale</strong>
+                  <span>Make the overlay HUD smaller or larger. Applies to the open overlay immediately.</span>
+                </div>
+                <div className="settings-row__control settings-row__control--range">
+                  <input
+                    type="range"
+                    min={85}
+                    max={115}
+                    step={5}
+                    value={Math.round((settings.overlayScale ?? 1) * 100)}
+                    onChange={(e) => patch({ overlayScale: Number(e.target.value) / 100 })}
+                    aria-label="Overlay scale"
+                  />
+                  <span>{Math.round((settings.overlayScale ?? 1) * 100)}%</span>
+                </div>
+              </div>
+              <ToggleRow
+                label="Start overlay collapsed"
+                hint="Open the overlay as a compact header strip. Click the expand button in the header to show tabs and listings."
+                checked={Boolean(settings.overlayStartCollapsed)}
+                onChange={(v) => patch({ overlayStartCollapsed: v })}
+              />
+
+              <div className="desktop-status">
+                <div className={cx('desktop-status__dot', bridge ? 'is-on' : 'is-off')} />
+                <div className="desktop-status__text">
+                  <strong>
+                    {bridge
+                      ? `Desktop shell connected · v${desktopInfo?.version ?? health?.version ?? '0.1.0'}`
+                      : 'Browser preview mode'}
+                  </strong>
+                  <span>
+                    {bridge
+                      ? desktopInfo?.logFound
+                        ? (() => {
+                            const paths =
+                              desktopInfo.logPaths && desktopInfo.logPaths.length
+                                ? desktopInfo.logPaths
+                                : desktopInfo.logPath
+                                  ? [desktopInfo.logPath]
+                                  : [];
+                            return `Watching ${paths.length} Client.txt log${paths.length === 1 ? '' : 's'}: ${paths.join(' · ')}`;
+                          })()
+                        : 'Client.txt not found yet — whispers can still be pasted manually in Trade Tracker.'
+                      : 'All trade features work here. Run “npm run electron:dev” or install the desktop build for the in-game overlay, hotkeys and automatic whisper tracking.'}
+                  </span>
+                </div>
+                <button type="button" className="btn btn--gold btn--sm" onClick={() => void applyDesktop()}>
+                  {savedFlash ? <CheckCircle2 size={14} /> : <Save size={14} />}
+                  {savedFlash ? 'Applied' : 'Apply'}
+                </button>
+              </div>
+            </section>
+          </div>
+        </div>
+      ) : (
+        <div className="settings-grid">
+          <div className="settings-col">
+            <section className="panel settings-panel">
+              <div className="panel__head panel__head--tight">
+                <div>
+                  <span className="eyebrow">Local service</span>
+                  <h2>Data, cache &amp; privacy</h2>
+                </div>
+                <Database size={18} className="muted" />
+              </div>
+
+              <div className="info-grid">
+                <div className="info-tile">
+                  <span>Service</span>
+                  <strong className={health?.ok ? 'is-ok' : ''}>{health?.ok ? 'Connected' : 'Checking…'}</strong>
+                  <em>127.0.0.1 · local only</em>
+                </div>
+                <div className="info-tile">
+                  <span>Version</span>
+                  <strong>v{health?.version ?? desktopInfo?.version ?? '0.1.0'}</strong>
+                  <em>{health?.desktop ? 'Desktop app' : 'Browser preview'}</em>
+                </div>
+                <div className="info-tile">
+                  <span>In-memory cache</span>
+                  <strong>{health?.cache.keys ?? 0} entries</strong>
+                  <em>poe.ninja 5 min · stats 24 h</em>
+                </div>
+                <div className="info-tile">
+                  <span>Upstreams</span>
+                  <strong>GGG + poe.ninja</strong>
+                  <em>no ads · no telemetry</em>
+                </div>
+              </div>
+              <div className="settings-refresh-row">
+                <button type="button" className="btn btn--outline btn--sm" onClick={refreshInfo}>
+                  <RefreshCw size={13} /> Refresh status
+                </button>
+                <button type="button" className="btn btn--outline btn--sm" onClick={app.refreshOverview}>
+                  <RefreshCw size={13} /> Refresh exchange rates
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--outline btn--sm"
+                  onClick={() => {
+                    if (bridge) bridge.openOverlay();
+                    else app.setOverlayPreview(true);
+                  }}
+                >
+                  <MonitorUp size={14} /> {bridge ? 'Open overlay' : 'Preview overlay'}
+                </button>
+              </div>
+
+              <div className="privacy-list">
+                {DEFAULT_RULES.map((rule) => (
+                  <div className="privacy-row" key={rule}>
+                    <ShieldCheck size={15} />
+                    <span>{rule}</span>
                   </div>
                 ))}
               </div>
-              <div className="hotkey-reference__foot">
-                <Info size={12} /> Fixed shortcuts (Esc, Enter, Ctrl+Alt+C and the lookup numbers) cannot be changed.
-                Macro hotkeys are edited in Toolbox; if a macro reuses a built-in desktop hotkey, the built-in action
-                wins.
-              </div>
-            </div>
-          </section>
 
-          <section className="panel settings-panel">
-            <div className="panel__head panel__head--tight">
-              <div>
-                <span className="eyebrow">Overlay &amp; input</span>
-                <h2>Overlay and Client.txt log</h2>
-              </div>
-              <MonitorUp size={18} className="muted" />
-            </div>
-            <p className="offers-intro">
-              Client.txt tailing captures buyer whispers automatically in Trade Tracker. Hotkeys live in the Hotkeys
-              &amp; shortcuts section above; overlay behaviour and the optional manual log path are set here.
-            </p>
-            <div className="form-grid form-grid--settings">
-              <label className="field field--span2">
-                <span>Client.txt path (optional)</span>
-                <input
-                  value={logPath}
-                  onChange={(e) => setLogPath(e.target.value)}
-                  placeholder={
-                    desktopInfo?.logPath ||
-                    (bridge
-                      ? 'Auto-detect failed — paste the full path to Client.txt'
-                      : 'Detected automatically by the desktop app')
-                  }
-                  spellCheck={false}
-                />
-              </label>
-            </div>
-            <ToggleRow
-              label="Auto-detect Client.txt"
-              hint="Look in the default PoE 1 and PoE 2 install folders (and Steam libraries) when no custom path is set."
-              checked={settings.autoDetectLog}
-              onChange={(v) => patch({ autoDetectLog: v })}
-            />
-            <ToggleRow
-              label="Hide overlay when the game loses focus"
-              hint="The overlay window hides on blur when enabled. Turn off to keep it pinned on another monitor."
-              checked={settings.closeOverlayOnBlur}
-              onChange={(v) => patch({ closeOverlayOnBlur: v })}
-            />
-            <div className="settings-row">
-              <div className="settings-row__text">
-                <strong>Overlay opacity</strong>
-                <span>
-                  Let the game show through the overlay background. Applies to the open overlay immediately; 100% is
-                  fully opaque.
-                </span>
-              </div>
-              <div className="settings-row__control settings-row__control--range">
-                <input
-                  type="range"
-                  min={60}
-                  max={100}
-                  step={5}
-                  value={Math.round((settings.overlayOpacity ?? 1) * 100)}
-                  onChange={(e) => patch({ overlayOpacity: Number(e.target.value) / 100 })}
-                  aria-label="Overlay opacity"
-                />
-                <span>{Math.round((settings.overlayOpacity ?? 1) * 100)}%</span>
-              </div>
-            </div>
-
-            <div className="desktop-status">
-              <div className={cx('desktop-status__dot', bridge ? 'is-on' : 'is-off')} />
-              <div className="desktop-status__text">
-                <strong>
-                  {bridge
-                    ? `Desktop shell connected · v${desktopInfo?.version ?? health?.version ?? '0.1.0'}`
-                    : 'Browser preview mode'}
-                </strong>
-                <span>
-                  {bridge
-                    ? desktopInfo?.logFound
-                      ? (() => {
-                          const paths =
-                            desktopInfo.logPaths && desktopInfo.logPaths.length
-                              ? desktopInfo.logPaths
-                              : desktopInfo.logPath
-                                ? [desktopInfo.logPath]
-                                : [];
-                          return `Watching ${paths.length} Client.txt log${paths.length === 1 ? '' : 's'}: ${paths.join(' · ')}`;
-                        })()
-                      : 'Client.txt not found yet — whispers can still be pasted manually in Trade Tracker.'
-                    : 'All trade features work here. Run “npm run electron:dev” or install the desktop build for the in-game overlay, hotkeys and automatic whisper tracking.'}
-                </span>
-              </div>
-              <button type="button" className="btn btn--gold btn--sm" onClick={() => void applyDesktop()}>
-                {savedFlash ? <CheckCircle2 size={14} /> : <Save size={14} />}
-                {savedFlash ? 'Applied' : 'Apply'}
-              </button>
-            </div>
-          </section>
-
-          <section className="panel settings-panel">
-            <div className="panel__head panel__head--tight">
-              <div>
-                <span className="eyebrow">Instant Buyout</span>
-                <h2>Path of Exile account</h2>
-              </div>
-              <LogIn size={18} className="muted" />
-            </div>
-            <p className="offers-intro">
-              Sign in to pathofexile.com to use the trade site’s <strong>Travel to Hideout</strong> directly on Instant
-              Buyout listings. PoE Mirror Trader never sees your password: the official session stays in this app’s own
-              profile, is used only to fetch hideout tokens and send a travel request when you click{' '}
-              <strong>Travel</strong>, and is cleared when you sign out.
-            </p>
-            <div className="desktop-status">
-              <div className={cx('desktop-status__dot', tradeAuth.loggedIn ? 'is-on' : 'is-off')} />
-              <div className="desktop-status__text">
-                <strong>
-                  {tradeAuth.loggedIn
-                    ? `Signed in as ${tradeAuth.accountName ?? 'your Path of Exile account'}`
-                    : bridge
-                      ? 'Not signed in'
-                      : 'Sign-in requires the desktop app'}
-                </strong>
-                <span>
-                  {tradeAuth.loggedIn
-                    ? 'New Instant Buyout searches show a gold Travel button. The Seller link stays available as a fallback. Search again or press Refresh on existing results to fetch travel tokens.'
-                    : (tradeAuth.error ??
-                      (bridge
-                        ? 'Without sign-in, Instant Buyout listings use the Seller link to open the official trade site, where you can press Travel to Hideout yourself.'
-                        : 'Run the desktop app to connect a pathofexile.com session for direct hideout travel.'))}
-                </span>
-              </div>
-              <div className="settings-account-actions">
-                {tradeAuth.loggedIn ? (
-                  <>
-                    <button
-                      type="button"
-                      className="btn btn--outline btn--sm"
-                      onClick={() => void refreshTradeAuth()}
-                      title="Re-check the signed-in session"
-                    >
-                      <RefreshCw size={13} /> Refresh
-                    </button>
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => void logoutTradeSite()}>
-                      <LogOut size={13} /> Sign out
-                    </button>
-                  </>
-                ) : (
+              <div className="settings-danger">
+                <div>
+                  <strong>Reset local data</strong>
+                  <span>
+                    Removes settings, saved searches, tracked stash items, trade history, notepad and campaign progress
+                    on this PC.
+                  </span>
+                </div>
+                {!confirmClear ? (
                   <button
                     type="button"
-                    className="btn btn--gold btn--sm"
-                    onClick={() => void loginTradeSite()}
-                    disabled={!bridge}
+                    className="btn btn--outline btn--sm btn--danger-text"
+                    onClick={() => setConfirmClear(true)}
                   >
-                    <LogIn size={13} /> Sign in
+                    <Trash2 size={14} /> Clear data…
                   </button>
+                ) : (
+                  <div className="confirm-row">
+                    <button type="button" className="btn btn--danger btn--sm" onClick={app.resetAllData}>
+                      Yes, clear everything
+                    </button>
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => setConfirmClear(false)}>
+                      Cancel
+                    </button>
+                  </div>
                 )}
               </div>
-            </div>
-          </section>
-        </div>
+            </section>
+          </div>
 
-        <div className="settings-col">
-          <section className="panel settings-panel">
-            <div className="panel__head panel__head--tight">
-              <div>
-                <span className="eyebrow">Local service</span>
-                <h2>Data, cache &amp; privacy</h2>
-              </div>
-              <Database size={18} className="muted" />
-            </div>
-
-            <div className="info-grid">
-              <div className="info-tile">
-                <span>Service</span>
-                <strong className={health?.ok ? 'is-ok' : ''}>{health?.ok ? 'Connected' : 'Checking…'}</strong>
-                <em>127.0.0.1 · local only</em>
-              </div>
-              <div className="info-tile">
-                <span>Version</span>
-                <strong>v{health?.version ?? desktopInfo?.version ?? '0.1.0'}</strong>
-                <em>{health?.desktop ? 'Desktop app' : 'Browser preview'}</em>
-              </div>
-              <div className="info-tile">
-                <span>In-memory cache</span>
-                <strong>{health?.cache.keys ?? 0} entries</strong>
-                <em>poe.ninja 5 min · stats 24 h</em>
-              </div>
-              <div className="info-tile">
-                <span>Upstreams</span>
-                <strong>GGG + poe.ninja</strong>
-                <em>no ads · no telemetry</em>
-              </div>
-            </div>
-            <div className="settings-refresh-row">
-              <button type="button" className="btn btn--outline btn--sm" onClick={refreshInfo}>
-                <RefreshCw size={13} /> Refresh status
-              </button>
-              <button type="button" className="btn btn--outline btn--sm" onClick={app.refreshOverview}>
-                <RefreshCw size={13} /> Refresh exchange rates
-              </button>
-              <button
-                type="button"
-                className="btn btn--outline btn--sm"
-                onClick={() => {
-                  if (bridge) bridge.openOverlay();
-                  else app.setOverlayPreview(true);
-                }}
-              >
-                <MonitorUp size={14} /> {bridge ? 'Open overlay' : 'Preview overlay'}
-              </button>
-            </div>
-
-            <div className="privacy-list">
-              {DEFAULT_RULES.map((rule) => (
-                <div className="privacy-row" key={rule}>
-                  <ShieldCheck size={15} />
-                  <span>{rule}</span>
+          <div className="settings-col">
+            <section className="panel settings-panel">
+              <div className="panel__head panel__head--tight">
+                <div>
+                  <span className="eyebrow">About</span>
+                  <h2>PoE Mirror Trader</h2>
                 </div>
-              ))}
-            </div>
-
-            <div className="settings-danger">
-              <div>
-                <strong>Reset local data</strong>
-                <span>
-                  Removes settings, saved searches, tracked stash items, trade history, notepad and campaign progress on
-                  this PC.
+                <EyeOff size={18} className="muted" />
+              </div>
+              <p className="offers-intro">
+                A fast, local-first Path of Exile 1 &amp; 2 trade companion. PoE Mirror Trader combines clipboard price
+                checks, market live watches, currency exchange, trade tracking, stash valuation, campaign routes and map
+                checks in one overlay — without ads, popups or telemetry.
+              </p>
+              <ul className="tip-list">
+                <li>
+                  <strong>Data sources:</strong> official Path of Exile trade API (search, fetch, bulk exchange,
+                  leagues, stats) and the documented poe.ninja economy API (exchange and stash overviews).
+                </li>
+                <li>
+                  <strong>Independent project:</strong> PoE Mirror Trader is an original implementation and is not
+                  affiliated with or endorsed by Grinding Gear Games.
+                </li>
+                <li>
+                  <strong>Price estimates are guidance, not guarantees.</strong> They are computed from live listings
+                  and observed modifier associations. Always compare listings before a trade.
+                </li>
+                <li>
+                  <strong>Current league:</strong> {GAMES[game].name} · {app.league}. Leagues and rates refresh
+                  automatically.
+                </li>
+              </ul>
+              <div className="about-footer">
+                <span className="pill pill--soft">
+                  <Info size={12} /> MIT licensed
                 </span>
+                <span className="pill pill--soft">v{health?.version ?? '0.1.0'}</span>
+                <span className="pill pill--soft">No account required</span>
               </div>
-              {!confirmClear ? (
-                <button
-                  type="button"
-                  className="btn btn--outline btn--sm btn--danger-text"
-                  onClick={() => setConfirmClear(true)}
-                >
-                  <Trash2 size={14} /> Clear data…
-                </button>
-              ) : (
-                <div className="confirm-row">
-                  <button type="button" className="btn btn--danger btn--sm" onClick={app.resetAllData}>
-                    Yes, clear everything
-                  </button>
-                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => setConfirmClear(false)}>
-                    Cancel
-                  </button>
-                </div>
-              )}
-            </div>
-          </section>
-
-          <section className="panel settings-panel">
-            <div className="panel__head panel__head--tight">
-              <div>
-                <span className="eyebrow">About</span>
-                <h2>PoE Mirror Trader</h2>
-              </div>
-              <EyeOff size={18} className="muted" />
-            </div>
-            <p className="offers-intro">
-              A fast, local-first Path of Exile 1 &amp; 2 trade companion. PoE Mirror Trader combines clipboard price
-              checks, market live watches, currency exchange, trade tracking, stash valuation, campaign routes and map
-              checks in one overlay — without ads, popups or telemetry.
-            </p>
-            <ul className="tip-list">
-              <li>
-                <strong>Data sources:</strong> official Path of Exile trade API (search, fetch, bulk exchange, leagues,
-                stats) and the documented poe.ninja economy API (exchange and stash overviews).
-              </li>
-              <li>
-                <strong>Independent project:</strong> PoE Mirror Trader is an original implementation and is not
-                affiliated with or endorsed by Grinding Gear Games.
-              </li>
-              <li>
-                <strong>Price estimates are guidance, not guarantees.</strong> They are computed from live listings and
-                observed modifier associations. Always compare listings before a trade.
-              </li>
-              <li>
-                <strong>Current league:</strong> {GAMES[game].name} · {app.league}. Leagues and rates refresh
-                automatically.
-              </li>
-            </ul>
-            <div className="about-footer">
-              <span className="pill pill--soft">
-                <Info size={12} /> MIT licensed
-              </span>
-              <span className="pill pill--soft">v{health?.version ?? '0.1.0'}</span>
-              <span className="pill pill--soft">No account required</span>
-            </div>
-          </section>
+            </section>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

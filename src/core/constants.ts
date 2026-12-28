@@ -255,6 +255,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoDetectLog: true,
   closeOverlayOnBlur: true,
   overlayOpacity: 1,
+  overlayScale: 1,
+  overlayStartCollapsed: false,
   showTrialBanner: false,
 };
 

@@ -228,6 +228,10 @@ function setupIpc(): void {
     windows.hideOverlay();
     return true;
   });
+  ipcMain.handle('overlay:lock', (_event, locked: unknown) => {
+    windows.setOverlayLocked(Boolean(locked));
+    return true;
+  });
   ipcMain.handle('dashboard:show', () => {
     windows.showMainWindow();
     return true;

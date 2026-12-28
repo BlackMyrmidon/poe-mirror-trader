@@ -469,6 +469,20 @@ try {
     'ArrowDown highlights a listing and shows the keyboard hint',
   );
 
+  console.log('Overlay collapse and expand');
+  await page.getByRole('button', { name: 'Collapse overlay' }).click();
+  await page.waitForTimeout(150);
+  assert(
+    (await page.locator('.hud--collapsed').count()) === 1 && (await page.locator('.hud__tabs').count()) === 0,
+    'overlay collapses to its compact header strip',
+  );
+  await page.getByRole('button', { name: 'Expand overlay' }).click();
+  await page.waitForTimeout(150);
+  assert(
+    (await page.locator('.hud--collapsed').count()) === 0 && (await page.locator('.hud__tabs').count()) === 1,
+    'Expand restores the overlay tabs',
+  );
+
   console.log('Overlay sample cycling');
   const overlaySample = page.locator('.hud-actions button', { hasText: 'Sample' });
   const sampleNames = [];
@@ -519,6 +533,41 @@ try {
     JSON.parse(localStorage.getItem('exileTrader.v1.settings') || '{}'),
   );
   assert(savedWithOpacity.overlayOpacity === 0.75, 'overlay opacity slider persists the chosen opacity');
+  const scaleSlider = page.getByLabel('Overlay scale');
+  await scaleSlider.focus();
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+  await page.getByLabel('Start overlay collapsed').check();
+  await page.waitForTimeout(150);
+  const savedWithScale = await page.evaluate(() => JSON.parse(localStorage.getItem('exileTrader.v1.settings') || '{}'));
+  assert(
+    savedWithScale.overlayScale === 1.1 && savedWithScale.overlayStartCollapsed === true,
+    'overlay scale and start-collapsed settings persist',
+  );
+  await page.getByRole('tab', { name: /Data & about/ }).click();
+  await page.waitForTimeout(150);
+  const dataTabText = await page.locator('.settings-grid').innerText();
+  assert(
+    /Data, cache & privacy/.test(dataTabText) && /PoE Mirror Trader/.test(dataTabText),
+    'Data & about tab shows the privacy and about panels',
+  );
+
+  console.log('Toolbox: crafting cost calculator');
+  await page.goto(`${server.url}/?view=toolbox`, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(900);
+  await page.getByLabel('Material 1 quantity').fill('100');
+  await page.getByLabel('Expected attempts').fill('2');
+  await page.getByLabel('Sale value').fill('12');
+  await page.getByLabel('Sale currency').selectOption('divine');
+  await page.waitForTimeout(200);
+  const craftResults = (await page.locator('.craft-cost-results').innerText()).replace(/\s+/g, ' ');
+  assert(
+    /Expected total cost/i.test(craftResults) &&
+      /10 div/.test(craftResults) &&
+      /\+2 div/.test(craftResults) &&
+      /\+16\.7%/.test(craftResults),
+    'crafting cost calculator computes cost and profit from live exchange rates',
+  );
 
   assert(pageErrors.length === 0, 'no uncaught page errors');
   console.log(`\nMocked E2E: ${passed} assertions passed.`);

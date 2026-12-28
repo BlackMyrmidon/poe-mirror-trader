@@ -251,7 +251,7 @@ html.overlay-window #root {
 /* ───────────────────────────── HUD ───────────────────────────── */
 
 .hud {
-  width: min(570px, 100%);
+  width: min(calc(570px / var(--hud-scale, 1)), 100%);
   max-height: calc(100vh - 24px);
   display: flex;
   flex-direction: column;
@@ -262,7 +262,41 @@ html.overlay-window #root {
     0 26px 70px rgba(0, 0, 0, 0.62),
     0 0 0 1px rgba(0, 0, 0, 0.6) inset;
   overflow: hidden;
+  opacity: var(--hud-opacity, 1);
+  zoom: var(--hud-scale, 1);
   animation: fadeIn 0.18s ease;
+}
+
+.hud--collapsed {
+  width: min(calc(480px / var(--hud-scale, 1)), 100%);
+}
+
+.hud--collapsed .hud__head {
+  padding-bottom: 11px;
+}
+
+.hud__head-right .icon-btn.is-active {
+  color: var(--gold-2);
+  background: rgba(228, 179, 90, 0.15);
+}
+
+.hud-locked {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 5px 10px;
+  border-top: 1px solid rgba(228, 179, 90, 0.18);
+  border-bottom: 1px solid rgba(228, 179, 90, 0.18);
+  background: rgba(228, 179, 90, 0.09);
+  color: var(--gold-2);
+  font-size: 0.66rem;
+  line-height: 1.4;
+}
+
+.hud-locked kbd {
+  font-size: 0.62rem;
 }
 
 .overlay-root--preview .hud {

@@ -24,6 +24,7 @@ export interface WindowManager {
   showOverlay: () => void;
   hideOverlay: () => void;
   toggleOverlay: () => void;
+  setOverlayLocked: (locked: boolean) => void;
   waitForOverlayReady: (timeoutMs: number) => Promise<void>;
   getMainWindow: () => BrowserWindow | null;
   getOverlayWindow: () => BrowserWindow | null;
@@ -42,6 +43,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
   let overlayVisible = false;
   let overlayShownOverGame = false;
   let overlayLoaded = false;
+  let overlayLocked = false;
 
   function overlayUrl(): string {
     return `${deps.baseUrl().replace(/\/+$/, '')}/?overlay=1`;
@@ -115,7 +117,13 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     overlayWindow.on('blur', () => {
       if (!overlayVisible) return;
       setTimeout(() => {
-        if (overlayVisible && overlayWindow && !overlayWindow.isFocused() && deps.shouldHideOverlayOnBlur()) {
+        if (
+          overlayVisible &&
+          !overlayLocked &&
+          overlayWindow &&
+          !overlayWindow.isFocused() &&
+          deps.shouldHideOverlayOnBlur()
+        ) {
           hideOverlay();
         }
       }, 160);
@@ -129,8 +137,19 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     overlayWindow.on('closed', () => {
       overlayWindow = null;
       overlayLoaded = false;
+      overlayLocked = false;
     });
     void overlayWindow.loadURL(overlayUrl());
+  }
+
+  function applyOverlayLock(locked: boolean): void {
+    overlayLocked = locked;
+    deps.broadcast('overlay:locked', locked);
+  }
+
+  function setOverlayLocked(locked: boolean): void {
+    if (overlayLocked === locked) return;
+    applyOverlayLock(locked);
   }
 
   function showOverlay(): void {
@@ -138,6 +157,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     overlayShownOverGame = deps.getGameState().gameActive;
     positionOverlay();
     overlayVisible = true;
+    if (overlayLocked) applyOverlayLock(false);
     overlayWindow.show();
     overlayWindow.focus();
     deps.broadcast('overlay:visibility', true);
@@ -149,6 +169,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     overlayWindow.hide();
     overlayVisible = false;
     overlayShownOverGame = false;
+    if (overlayLocked) applyOverlayLock(false);
     deps.broadcast('overlay:visibility', false);
     deps.onShortcutsChanged();
   }
@@ -293,6 +314,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     showOverlay,
     hideOverlay,
     toggleOverlay,
+    setOverlayLocked,
     waitForOverlayReady: awaitOverlayReady,
     getMainWindow: () => mainWindow,
     getOverlayWindow: () => overlayWindow,

@@ -143,6 +143,31 @@ try {
     old: globalShortcut.isRegistered('Shift+Space'),
   }));
   assert(registered.custom && !registered.old, 'applying the hotkey updates the registered desktop shortcut');
+  const overlayPage = app.windows().find((p) => p.url().includes('overlay=1'));
+  assert(Boolean(overlayPage), 'overlay window is available for interaction');
+  if (overlayPage) {
+    await overlayPage.waitForLoadState('domcontentloaded').catch(() => undefined);
+    await overlayPage.getByRole('button', { name: 'Lock overlay' }).click();
+    await dash.waitForTimeout(250);
+    assert((await overlayPage.locator('.hud-locked').count()) === 1, 'lock button shows the locked-open banner');
+    // Focusing the dashboard simulates clicking elsewhere while the overlay is locked open.
+    await app.evaluate(({ BrowserWindow }) => {
+      const main = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('desktop=1'));
+      main?.focus();
+    });
+    await dash.waitForTimeout(350);
+    const lockedVisible = await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('overlay=1'));
+      return Boolean(win?.isVisible());
+    });
+    assert(lockedVisible, 'a locked overlay stays visible when focus moves to another window');
+    await overlayPage.getByRole('button', { name: 'Unlock overlay' }).click();
+    await dash.waitForTimeout(200);
+    assert(
+      (await overlayPage.locator('.hud-locked').count()) === 0,
+      'clicking the lock button again unlocks the overlay',
+    );
+  }
   await dash.evaluate(() => window.poeMirrorTrader.hideOverlay());
 
   const appLogPrefix = /^\[(?:tray|hotkeys|server|trade-auth|game-watcher|config|keys|renderer)\]/i;

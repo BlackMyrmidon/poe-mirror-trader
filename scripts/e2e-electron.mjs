@@ -152,7 +152,13 @@ try {
       .map((line) => line.trim())
       .filter(Boolean),
   );
-  const relevantWarnings = stderrLines.filter((line) => /uncaught|unhandled/i.test(line) || appLogPrefix.test(line));
+  // The optional pathofexile.com login page is an external network request. In
+  // offline CI or when the test closes the login window mid-load, Electron
+  // rejects that load; ignore only that network warning.
+  const expectedLoginNetwork = /^\[trade-auth\] Could not open pathofexile\.com login: \[Error: ERR_/;
+  const relevantWarnings = stderrLines.filter(
+    (line) => (/uncaught|unhandled/i.test(line) || appLogPrefix.test(line)) && !expectedLoginNetwork.test(line),
+  );
   assert(
     relevantWarnings.length === 0,
     `no unexpected main-process errors${relevantWarnings.length ? `: ${relevantWarnings.join(' | ')}` : ''}`,

@@ -121,7 +121,9 @@ export function createTradeAuthService(broadcast: (channel: string, payload: unk
       });
       poll = setInterval(() => void closeIfLoggedIn(), 900);
       poll.unref?.();
+      let closed = false;
       win.on('closed', () => {
+        closed = true;
         if (poll) clearInterval(poll);
         loginWindow = null;
         if (settled) return;
@@ -131,7 +133,11 @@ export function createTradeAuthService(broadcast: (channel: string, payload: unk
           .catch(() => resolve(tradeAuth));
       });
       void win.loadURL('https://www.pathofexile.com/login').catch((error) => {
-        console.warn('[trade-auth] Could not open pathofexile.com login:', error);
+        // Closing the window while the page is still loading rejects loadURL;
+        // that is expected and not a failure to open the login page.
+        if (!closed && !win.isDestroyed()) {
+          console.warn('[trade-auth] Could not open pathofexile.com login:', error);
+        }
       });
     });
   }

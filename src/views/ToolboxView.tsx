@@ -19,6 +19,7 @@ import { STASH_SEARCH_PRESETS } from '../core/mapCheck';
 import { cx, formatClock } from '../core/format';
 import type { GameId, MacroItem, StashSearchEntry } from '../core/types';
 import { defaultMacros } from '../core/whisper';
+import { CraftCostPanel } from '../components/CraftCostPanel';
 import { desktop } from '../lib/desktop';
 import { usePersistentState } from '../lib/storage';
 import { useApp } from '../state/AppContext';
@@ -373,6 +374,8 @@ export function ToolboxView() {
             </div>
             <p className="panel-footnote panel-footnote--center">Time a map, a boss attempt or a crafting session.</p>
           </section>
+
+          <CraftCostPanel />
 
           <section className="panel notepad-panel">
             <div className="panel__head panel__head--tight">

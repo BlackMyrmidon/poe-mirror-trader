@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('poeMirrorTrader', {
   platform: process.platform,
   getAppInfo: () => ipcRenderer.invoke('app:info'),
   onOverlayVisibility: (cb: (visible: boolean) => void) => subscribe('overlay:visibility', cb),
+  onOverlayLocked: (cb: (locked: boolean) => void) => subscribe('overlay:locked', cb),
   onClipboardItem: (cb: (payload: { text: string; pinned?: boolean; at: number }) => void) =>
     subscribe('overlay:clipboard-item', cb),
   onLookupItem: (
@@ -29,6 +30,7 @@ contextBridge.exposeInMainWorld('poeMirrorTrader', {
   refreshTradeAuth: () => ipcRenderer.invoke('trade:refresh-auth'),
   travelToHideout: (game: string, listingId: string) => ipcRenderer.invoke('trade:travel', game, listingId),
   hideOverlay: () => ipcRenderer.invoke('overlay:hide'),
+  setOverlayLocked: (locked: boolean) => ipcRenderer.invoke('overlay:lock', locked),
   openOverlay: () => ipcRenderer.invoke('overlay:show'),
   showDashboard: () => ipcRenderer.invoke('dashboard:show'),
   sendChat: (text: string) => ipcRenderer.invoke('chat:send', text),

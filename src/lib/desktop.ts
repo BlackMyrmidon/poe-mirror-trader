@@ -11,6 +11,7 @@ export interface DesktopBridge {
     desktop: boolean;
   }>;
   onOverlayVisibility: (cb: (visible: boolean) => void) => () => void;
+  onOverlayLocked: (cb: (locked: boolean) => void) => () => void;
   onClipboardItem: (cb: (payload: { text: string; pinned?: boolean; at: number }) => void) => () => void;
   onLookupItem: (
     cb: (payload: { text: string; fromGame?: boolean; overlayWasVisible?: boolean; at: number }) => void,
@@ -25,6 +26,7 @@ export interface DesktopBridge {
   refreshTradeAuth: () => Promise<TradeAuthState>;
   travelToHideout: (game: GameId, listingId: string) => Promise<TravelResult>;
   hideOverlay: () => void;
+  setOverlayLocked: (locked: boolean) => Promise<boolean>;
   openOverlay: () => void;
   showDashboard: () => void;
   sendChat: (text: string) => Promise<'sent' | 'copied' | 'failed'>;

@@ -23,8 +23,8 @@ PoE Mirror Trader is a local-first desktop companion for Path of Exile 1 and Pat
 | **Stash Tracker** | Track holdings and value them in league currency. PoE 1 can import a stash tab through the official API (account name + `POESESSID`). PoE 2 supports “Add to stash” from Price Check, manual entries and a sample stash. |
 | **Campaign Guide** | Checkable routes and permanent-reward checklists for the PoE 1 ten-act campaign and the PoE 2 six-act full-release campaign. Progress is saved per game. |
 | **Map & Waystone Check** | Locally evaluated danger/reward rules for PoE 1 maps and PoE 2 waystones, three profiles, custom regex rules, and a one-click stash search regex. |
-| **Toolbox** | Editable chat macros with desktop hotkeys, stash regex presets, custom stash searches, a persistent notepad and a stopwatch. |
-| **Overlay HUD** | Compact frameless overlay with **Price / Alerts / Trades / Tools** tabs. The Price tab includes an **Affix ranges** editor: every matched affix is listed with tick boxes and editable min/max boxes, plus one-click **Within 75% / 80% / 85% / 90% / 100%** buttons that re-run the similar-item search at that fraction of your rolls. **Sample** cycles through the built-in examples (Rare Ring, Unique Belt, Currency) instead of always loading the same ring. Listings support keyboard flow (`↑/↓` highlights, `Enter` triggers Whisper / Travel / Seller) and the HUD opacity is adjustable in Settings. A **Sellers** selector switches between In Person, Instant Buyout, Both and Any. The HUD has a visible **Open on trade site** link for the current search, and `Ctrl + Q` opens a lookup chooser with the PoE Wiki item-type page, PoE2DB/PoEDB item page and class modifiers page (`#ModifiersCalc`). Global hotkeys are only registered while a Path of Exile window is in the foreground, so they do not hijack your browser or other apps. |
+| **Toolbox** | Editable chat macros with desktop hotkeys, stash regex presets, custom stash searches, a crafting cost & profit calculator using live exchange rates, a persistent notepad and a stopwatch. |
+| **Overlay HUD** | Compact frameless overlay with **Price / Alerts / Trades / Tools** tabs. The Price tab includes an **Affix ranges** editor: every matched affix is listed with tick boxes and editable min/max boxes, plus one-click **Within 75% / 80% / 85% / 90% / 100%** buttons that re-run the similar-item search at that fraction of your rolls. **Sample** cycles through the built-in examples (Rare Ring, Unique Belt, Currency) instead of always loading the same ring. Listings support keyboard flow (`↑/↓` highlights, `Enter` triggers Whisper / Travel / Seller). The HUD header has collapse/expand and lock-open buttons; opacity, scale and start-collapsed behaviour are adjustable in Settings. Locking keeps the overlay visible when you click elsewhere while leaving it fully interactive; click the lock button again to unlock. A **Sellers** selector switches between In Person, Instant Buyout, Both and Any. The HUD has a visible **Open on trade site** link for the current search, and `Ctrl + Q` opens a lookup chooser with the PoE Wiki item-type page, PoE2DB/PoEDB item page and class modifiers page (`#ModifiersCalc`). Global hotkeys are only registered while a Path of Exile window is in the foreground, so they do not hijack your browser or other apps. |
 | **No noise** | No ads, no telemetry, no “rate us” popups, no unsolicited auto-updates. Everything except live market data works from local storage. |
 
 More detail, including what is intentionally out of scope, is in [docs/FEATURES.md](docs/FEATURES.md).
@@ -69,7 +69,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (121 tests)
+# Unit tests (124 tests)
 npm test
 
 # Optional formatting check (Prettier)
@@ -102,6 +102,7 @@ npm run smoke
 - **Change the default hotkeys:** click one of the four desktop hotkey fields (Overlay toggle, Price check, Item lookup, Hideout teleport), press the new combination to record it, then press **Apply hotkeys**. `Esc` cancels recording.
 - **Validation:** duplicate bindings, keys reserved for typing/clipboard/window actions (`Ctrl+C`, `Ctrl+V`, `Ctrl+A`, `Enter`, `Esc`, `Delete`, arrows, `Alt+F4`, …) and single non-function keys are rejected before saving.
 - **Reset defaults:** restores `Shift + Space`, `Ctrl + D`, `Ctrl + Q` and `F5`.
+- **Overlay appearance:** Settings → Overlay and Client.txt log has opacity (60–100%), scale (85–115%) and **Start overlay collapsed** controls; the overlay header also has collapse/expand and lock-open buttons. Locking keeps the overlay visible when you click elsewhere but you can still use it normally; click the lock button again to unlock (hiding the overlay also resets the lock). Settings has two tabs: **General** (Pricing & display + Path of Exile account in one column, Hotkeys & shortcuts + Overlay and Client.txt log in the other) and **Data & about** (local service/privacy + About).
 - Macro hotkeys are edited in **Toolbox** (the Settings table has an **Edit macros in Toolbox** shortcut). If a macro reuses a built-in desktop hotkey, the built-in action wins.
 
 Hotkeys are registered **only while a Path of Exile window is the foreground window** (real foreground-window detection on Windows), or while the overlay itself is open, so they never hijack your browser or other apps.
@@ -371,7 +372,7 @@ If the trade site shows a bot-check page, open <https://www.pathofexile.com/trad
 ## Testing
 
 ```bash
-npm test          # 121 unit tests, no network required
+npm test          # 124 unit tests, no network required
 npm run typecheck
 npm run format:check
 ```
@@ -386,10 +387,10 @@ The regression suite runs without network or trade-API rate limits:
 
 ```bash
 npm run build            # required first: the suites run the built app
-npm run test:e2e         # browser UI: price check, derived DPS preview/auto-search/link, seller modes, listed-age filter, Craft of Exile, overlay, keyboard listing selection, sample cycling, Settings hotkeys & opacity (48 assertions)
-npm run test:e2e:electron # desktop shell: signed-out state, Settings account & hotkeys panels, hotkey recording/registration, safe login window title, travel rejection (16 assertions)
+npm run test:e2e         # browser UI: price check, derived DPS preview/auto-search/link, seller modes, listed-age filter, Craft of Exile, overlay, keyboard listing selection, collapse/expand, sample cycling, Settings hotkeys/opacity/scale/tabs, Toolbox crafting cost (53 assertions)
+npm run test:e2e:electron # desktop shell: signed-out state, Settings account & hotkeys panels, hotkey recording/registration, lock button pinned-open/unlock flow, safe login window title, travel rejection (20 assertions)
 npm run test:e2e:all     # both suites
-npm run ci               # format check + typecheck + 121 unit tests + build + mocked browser E2E
+npm run ci               # format check + typecheck + 124 unit tests + build + mocked browser E2E
 ```
 
 - `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes, so it is deterministic and offline-safe. It uses Edge/Chrome locally or falls back to Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).

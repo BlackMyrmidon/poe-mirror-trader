@@ -446,6 +446,10 @@ export interface AppSettings {
   closeOverlayOnBlur: boolean;
   /** HUD opacity from 0.6 to 1; applied live while the overlay is open. */
   overlayOpacity: number;
+  /** HUD zoom factor from 0.85 to 1.15; applied live while the overlay is open. */
+  overlayScale: number;
+  /** Open the overlay as a compact header strip until expanded. */
+  overlayStartCollapsed: boolean;
   showTrialBanner: boolean;
 }
 

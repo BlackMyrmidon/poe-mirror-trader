@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -8,6 +8,10 @@ import {
   Copy,
   ExternalLink,
   HandCoins,
+  Lock,
+  LockOpen,
+  Maximize2,
+  Minimize2,
   MonitorUp,
   Radio,
   Search,
@@ -145,6 +149,8 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   const [listingAge, setListingAge] = useState<ListingAge>(DEFAULT_LISTING_AGE);
   const [sampleIndex, setSampleIndex] = useState(0);
   const [listingFocus, setListingFocus] = useState(-1);
+  const [collapsed, setCollapsed] = useState(() => Boolean(app.settings.overlayStartCollapsed));
+  const [overlayLocked, setOverlayLocked] = useState(false);
   const runToken = useRef(0);
   const watchesRef = useRef<WatchUi[]>([]);
   const listingTypeRef = useRef<ListingType>('available');
@@ -350,8 +356,14 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     const offVisibility = bridge.onOverlayVisibility((visible) => {
       // Clear a chooser opened from the game when the overlay hides on blur so
       // the next overlay open starts from the normal HUD.
-      if (!visible) setLookup(EMPTY_LOOKUP);
+      if (!visible) {
+        setLookup(EMPTY_LOOKUP);
+        setOverlayLocked(false);
+      } else {
+        setCollapsed(Boolean(settingsRef.current.overlayStartCollapsed));
+      }
     });
+    const offLocked = bridge.onOverlayLocked((locked) => setOverlayLocked(locked));
     const offLookup = bridge.onLookupItem((payload) => {
       setTab('price');
       const current = quickRef.current.parsed;
@@ -392,6 +404,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       offClip();
       offLookup();
       offVisibility();
+      offLocked();
       offTradeAuth();
     };
   }, [bridge, checkItem]);
@@ -565,6 +578,12 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   const lookupKeyLabel = app.settings.lookupKey || 'Ctrl+Q';
   const hideoutKeyLabel = app.settings.hideoutKey || 'F5';
   const priceCheckKeyLabel = app.settings.priceCheckKey || 'Ctrl+D';
+  const overlayOpacity = Math.min(1, Math.max(0.5, app.settings.overlayOpacity ?? 1));
+  const overlayScale = Math.min(1.15, Math.max(0.85, app.settings.overlayScale ?? 1));
+  const overlayStyle = {
+    '--hud-opacity': overlayOpacity,
+    '--hud-scale': overlayScale,
+  } as CSSProperties;
 
   function openLookupForCurrent() {
     if (!parsed) return;
@@ -853,7 +872,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   // Ctrl + Q from the game opens the overlay as a focused lookup chooser.
   if (lookup.open && lookup.primary) {
     return (
-      <div className={cx('overlay-root', mode === 'preview' && 'overlay-root--preview')}>
+      <div className={cx('overlay-root', mode === 'preview' && 'overlay-root--preview')} style={overlayStyle}>
         {mode === 'preview' && <PreviewGameBackdrop />}
         <LookupCard
           item={lookup.item}
@@ -868,7 +887,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   }
 
   return (
-    <div className={cx('overlay-root', mode === 'preview' && 'overlay-root--preview')}>
+    <div className={cx('overlay-root', mode === 'preview' && 'overlay-root--preview')} style={overlayStyle}>
       {mode === 'preview' && <PreviewGameBackdrop />}
 
       {mode === 'preview' && (
@@ -885,7 +904,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         </div>
       )}
 
-      <div className="hud" style={{ opacity: Math.min(1, Math.max(0.5, app.settings.overlayOpacity ?? 1)) }}>
+      <div className={cx('hud', collapsed && 'hud--collapsed')}>
         <header className="hud__head">
           <div className="hud__brand">
             <BrandMark size={26} />
@@ -910,429 +929,468 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                 </button>
               ))}
             </div>
+            {mode === 'desktop' && (
+              <button
+                type="button"
+                className={cx('icon-btn icon-btn--sm', overlayLocked && 'is-active')}
+                onClick={() => void bridge?.setOverlayLocked(!overlayLocked)}
+                disabled={!bridge}
+                title={
+                  overlayLocked
+                    ? 'Unlock overlay (allow it to hide when clicking elsewhere)'
+                    : 'Lock overlay open (keep it visible when clicking elsewhere)'
+                }
+                aria-label={overlayLocked ? 'Unlock overlay' : 'Lock overlay'}
+              >
+                {overlayLocked ? <Lock size={15} /> : <LockOpen size={15} />}
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-btn icon-btn--sm"
+              onClick={() => setCollapsed((value) => !value)}
+              title={collapsed ? 'Expand overlay' : 'Collapse overlay'}
+              aria-label={collapsed ? 'Expand overlay' : 'Collapse overlay'}
+              aria-expanded={!collapsed}
+            >
+              {collapsed ? <Maximize2 size={15} /> : <Minimize2 size={15} />}
+            </button>
             <button type="button" className="icon-btn icon-btn--sm" onClick={closeOverlay} title="Close overlay (Esc)">
               <X size={16} />
             </button>
           </div>
         </header>
 
-        <nav className="hud__tabs" role="tablist">
-          {(
-            [
-              ['price', 'Price', Activity, 0],
-              ['alerts', 'Alerts', BellRing, activeWatches.length ? hits.length : 0],
-              ['trades', 'Trades', HandCoins, activeOffers.length],
-              ['tools', 'Tools', Wrench, 0],
-            ] as Array<[HudTab, string, typeof Activity, number]>
-          ).map(([id, label, Icon, badge]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              className={cx('hud__tab', tab === id && 'is-active')}
-              onClick={() => setTab(id)}
-            >
-              <Icon size={14} />
-              {label}
-              {badge > 0 && <span className="hud__badge">{badge > 99 ? '99+' : badge}</span>}
-            </button>
-          ))}
-        </nav>
+        {overlayLocked && (
+          <div className="hud-locked" role="status">
+            <Lock size={11} /> Overlay locked open - stays visible when clicking elsewhere &middot; click the lock again
+            to unlock
+          </div>
+        )}
 
-        <div className="hud__body">
-          {tab === 'price' && (
-            <div className="hud-pane">
-              <div className="hud-actions">
-                <button type="button" className="btn btn--gold btn--sm" onClick={() => void pasteFromClipboard()}>
-                  <ClipboardPaste size={14} /> Check clipboard
-                </button>
-                <button type="button" className="btn btn--outline btn--sm" onClick={() => setShowPaste((v) => !v)}>
-                  <Search size={14} /> Paste text
-                </button>
+        {!collapsed && (
+          <>
+            <nav className="hud__tabs" role="tablist">
+              {(
+                [
+                  ['price', 'Price', Activity, 0],
+                  ['alerts', 'Alerts', BellRing, activeWatches.length ? hits.length : 0],
+                  ['trades', 'Trades', HandCoins, activeOffers.length],
+                  ['tools', 'Tools', Wrench, 0],
+                ] as Array<[HudTab, string, typeof Activity, number]>
+              ).map(([id, label, Icon, badge]) => (
                 <button
+                  key={id}
                   type="button"
-                  className="btn btn--outline btn--sm"
-                  disabled={busy || !samples.length}
-                  title={
-                    nextSample
-                      ? `Load sample: ${nextSample.label} — ${nextSample.hint}. Click again to cycle through samples.`
-                      : 'No sample item for this game.'
-                  }
-                  onClick={() => {
-                    if (!nextSample) return;
-                    setSampleIndex((index) => (index + 1) % samples.length);
-                    void checkItem(nextSample.text);
-                  }}
+                  role="tab"
+                  aria-selected={tab === id}
+                  className={cx('hud__tab', tab === id && 'is-active')}
+                  onClick={() => setTab(id)}
                 >
-                  <Sparkles size={14} /> Sample
+                  <Icon size={14} />
+                  {label}
+                  {badge > 0 && <span className="hud__badge">{badge > 99 ? '99+' : badge}</span>}
                 </button>
-                <button
-                  type="button"
-                  className="btn btn--outline btn--sm"
-                  onClick={() => void copyForCraft()}
-                  disabled={!parsed}
-                  title="Copy advanced item text (Ctrl+Alt+C) and open Craft of Exile — paste it into Import an item"
-                >
-                  <Copy size={14} /> Craft of Exile
-                </button>
-                <label
-                  className="hud-seller-filter"
-                  title="Seller listing type: In Person (whisper), Instant Buyout (buy at the seller's hideout), Both, or Any"
-                >
-                  <span>Sellers</span>
-                  <select
-                    value={listingType}
-                    onChange={(e) => changeListingType(e.target.value as ListingType)}
-                    disabled={busy}
-                    aria-label="Seller listing type"
-                  >
-                    {LISTING_TYPES.map((t) => (
-                      <option key={t.id} value={t.id} title={t.hint}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="hud-seller-filter" title="Hide listings older than the selected age">
-                  <span>Listed</span>
-                  <select
-                    value={listingAge}
-                    onChange={(e) => changeListingAge(e.target.value as ListingAge)}
-                    disabled={busy}
-                    aria-label="Listing age"
-                  >
-                    {LISTING_AGES.map((age) => (
-                      <option key={age.id} value={age.id} title={age.hint}>
-                        {age.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
+              ))}
+            </nav>
 
-              {showPaste && (
-                <div className="hud-paste">
-                  <textarea
-                    value={pasteDraft}
-                    onChange={(e) => setPasteDraft(e.target.value)}
-                    rows={3}
-                    placeholder="Paste item text (Ctrl + C in game)…"
-                    spellCheck={false}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn--gold btn--sm"
-                    onClick={() => {
-                      if (pasteDraft.trim()) {
-                        void checkItem(pasteDraft);
-                        setShowPaste(false);
+            <div className="hud__body">
+              {tab === 'price' && (
+                <div className="hud-pane">
+                  <div className="hud-actions">
+                    <button type="button" className="btn btn--gold btn--sm" onClick={() => void pasteFromClipboard()}>
+                      <ClipboardPaste size={14} /> Check clipboard
+                    </button>
+                    <button type="button" className="btn btn--outline btn--sm" onClick={() => setShowPaste((v) => !v)}>
+                      <Search size={14} /> Paste text
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--outline btn--sm"
+                      disabled={busy || !samples.length}
+                      title={
+                        nextSample
+                          ? `Load sample: ${nextSample.label} — ${nextSample.hint}. Click again to cycle through samples.`
+                          : 'No sample item for this game.'
                       }
-                    }}
-                  >
-                    Check item
-                  </button>
-                </div>
-              )}
-
-              {!parsed && !quick.error && (
-                <div className="hud-idle">
-                  <ClipboardPaste size={22} />
-                  <div>
-                    <strong>Hover an item and press your price-check hotkey.</strong>
-                    <span>
-                      In the desktop app, <kbd>Ctrl + D</kbd> copies the hovered item and opens this HUD. You can also
-                      copy with <kbd>Ctrl + C</kbd> and press <strong>Check clipboard</strong>.
-                    </span>
+                      onClick={() => {
+                        if (!nextSample) return;
+                        setSampleIndex((index) => (index + 1) % samples.length);
+                        void checkItem(nextSample.text);
+                      }}
+                    >
+                      <Sparkles size={14} /> Sample
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--outline btn--sm"
+                      onClick={() => void copyForCraft()}
+                      disabled={!parsed}
+                      title="Copy advanced item text (Ctrl+Alt+C) and open Craft of Exile — paste it into Import an item"
+                    >
+                      <Copy size={14} /> Craft of Exile
+                    </button>
+                    <label
+                      className="hud-seller-filter"
+                      title="Seller listing type: In Person (whisper), Instant Buyout (buy at the seller's hideout), Both, or Any"
+                    >
+                      <span>Sellers</span>
+                      <select
+                        value={listingType}
+                        onChange={(e) => changeListingType(e.target.value as ListingType)}
+                        disabled={busy}
+                        aria-label="Seller listing type"
+                      >
+                        {LISTING_TYPES.map((t) => (
+                          <option key={t.id} value={t.id} title={t.hint}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="hud-seller-filter" title="Hide listings older than the selected age">
+                      <span>Listed</span>
+                      <select
+                        value={listingAge}
+                        onChange={(e) => changeListingAge(e.target.value as ListingAge)}
+                        disabled={busy}
+                        aria-label="Listing age"
+                      >
+                        {LISTING_AGES.map((age) => (
+                          <option key={age.id} value={age.id} title={age.hint}>
+                            {age.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   </div>
-                </div>
-              )}
 
-              {quick.error && !parsed && (
-                <div className="notice notice--error">
-                  <AlertTriangle size={15} />
-                  <div>
-                    <p>{quick.error}</p>
-                  </div>
-                </div>
-              )}
-
-              {parsed && (
-                <>
-                  <div className="hud-item">
-                    <div className={cx('hud-item__icon', `rarity-bg-${parsed.rarity}`)}>
-                      {exchangeMatch?.icon ? <img src={exchangeMatch.icon} alt="" /> : <Sparkles size={15} />}
-                    </div>
-                    <div className="hud-item__text">
-                      <div className={cx('hud-item__name', `rarity-text-${parsed.rarity}`)}>
-                        {parsed.name || parsed.baseType}
-                      </div>
-                      <div className="hud-item__meta">
-                        {parsed.name ? `${parsed.baseType} · ` : ''}
-                        {parsed.rarity}
-                        {parsed.itemLevel != null ? ` · ilvl ${parsed.itemLevel}` : ''}
-                        {parsed.isCorrupted ? ' · corrupted' : ''}
-                      </div>
-                    </div>
-                    <div className="hud-item__actions">
+                  {showPaste && (
+                    <div className="hud-paste">
+                      <textarea
+                        value={pasteDraft}
+                        onChange={(e) => setPasteDraft(e.target.value)}
+                        rows={3}
+                        placeholder="Paste item text (Ctrl + C in game)…"
+                        spellCheck={false}
+                      />
                       <button
                         type="button"
-                        className="btn btn--outline btn--sm"
-                        onClick={openLookupForCurrent}
-                        title={`Look up this item type on the wiki and ${
-                          parsed.game === 'poe2' ? 'PoE2DB' : 'PoEDB'
-                        } (${lookupKeyLabel})`}
-                      >
-                        <BookOpen size={13} /> Lookup
-                      </button>
-                      {(quick.query || checkingCurrency || quick.isDirty) && !busy && (
-                        <button
-                          type="button"
-                          className="btn btn--outline btn--sm"
-                          onClick={() => void startWatch()}
-                          disabled={checkingCurrency || !quick.query || quick.isDirty}
-                          title={
-                            checkingCurrency
-                              ? 'Currency items are watched from the Exchange view'
-                              : quick.isDirty
-                                ? 'Apply your affix range changes first'
-                                : 'Watch for new listings matching the current affix ranges'
+                        className="btn btn--gold btn--sm"
+                        onClick={() => {
+                          if (pasteDraft.trim()) {
+                            void checkItem(pasteDraft);
+                            setShowPaste(false);
                           }
-                        >
-                          <Radio size={13} /> Watch
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {!checkingCurrency && quick.stage !== 'parsing' && (
-                    <HudAffixRanges
-                      filters={quick.filters}
-                      tolerance={quick.tolerance}
-                      isDirty={quick.isDirty}
-                      busy={busy}
-                      onTolerance={applyQuickTolerance}
-                      onUpdate={updateQuickFilter}
-                      onApply={applyQuickRanges}
-                    />
-                  )}
-
-                  {busy && !estimate && (
-                    <div className="hud-loading">
-                      <Spinner size={18} />
-                      <span>
-                        {quick.stage === 'parsing'
-                          ? 'Matching modifiers…'
-                          : quick.stage === 'searching'
-                            ? 'Searching live market…'
-                            : 'Fetching prices…'}
-                      </span>
+                        }}
+                      >
+                        Check item
+                      </button>
                     </div>
                   )}
 
-                  {quick.stage === 'error' && (
+                  {!parsed && !quick.error && (
+                    <div className="hud-idle">
+                      <ClipboardPaste size={22} />
+                      <div>
+                        <strong>Hover an item and press your price-check hotkey.</strong>
+                        <span>
+                          In the desktop app, <kbd>Ctrl + D</kbd> copies the hovered item and opens this HUD. You can
+                          also copy with <kbd>Ctrl + C</kbd> and press <strong>Check clipboard</strong>.
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {quick.error && !parsed && (
                     <div className="notice notice--error">
                       <AlertTriangle size={15} />
                       <div>
                         <p>{quick.error}</p>
-                        <button type="button" className="btn btn--outline btn--sm" onClick={retryQuick}>
-                          Retry
+                      </div>
+                    </div>
+                  )}
+
+                  {parsed && (
+                    <>
+                      <div className="hud-item">
+                        <div className={cx('hud-item__icon', `rarity-bg-${parsed.rarity}`)}>
+                          {exchangeMatch?.icon ? <img src={exchangeMatch.icon} alt="" /> : <Sparkles size={15} />}
+                        </div>
+                        <div className="hud-item__text">
+                          <div className={cx('hud-item__name', `rarity-text-${parsed.rarity}`)}>
+                            {parsed.name || parsed.baseType}
+                          </div>
+                          <div className="hud-item__meta">
+                            {parsed.name ? `${parsed.baseType} · ` : ''}
+                            {parsed.rarity}
+                            {parsed.itemLevel != null ? ` · ilvl ${parsed.itemLevel}` : ''}
+                            {parsed.isCorrupted ? ' · corrupted' : ''}
+                          </div>
+                        </div>
+                        <div className="hud-item__actions">
+                          <button
+                            type="button"
+                            className="btn btn--outline btn--sm"
+                            onClick={openLookupForCurrent}
+                            title={`Look up this item type on the wiki and ${
+                              parsed.game === 'poe2' ? 'PoE2DB' : 'PoEDB'
+                            } (${lookupKeyLabel})`}
+                          >
+                            <BookOpen size={13} /> Lookup
+                          </button>
+                          {(quick.query || checkingCurrency || quick.isDirty) && !busy && (
+                            <button
+                              type="button"
+                              className="btn btn--outline btn--sm"
+                              onClick={() => void startWatch()}
+                              disabled={checkingCurrency || !quick.query || quick.isDirty}
+                              title={
+                                checkingCurrency
+                                  ? 'Currency items are watched from the Exchange view'
+                                  : quick.isDirty
+                                    ? 'Apply your affix range changes first'
+                                    : 'Watch for new listings matching the current affix ranges'
+                              }
+                            >
+                              <Radio size={13} /> Watch
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {!checkingCurrency && quick.stage !== 'parsing' && (
+                        <HudAffixRanges
+                          filters={quick.filters}
+                          tolerance={quick.tolerance}
+                          isDirty={quick.isDirty}
+                          busy={busy}
+                          onTolerance={applyQuickTolerance}
+                          onUpdate={updateQuickFilter}
+                          onApply={applyQuickRanges}
+                        />
+                      )}
+
+                      {busy && !estimate && (
+                        <div className="hud-loading">
+                          <Spinner size={18} />
+                          <span>
+                            {quick.stage === 'parsing'
+                              ? 'Matching modifiers…'
+                              : quick.stage === 'searching'
+                                ? 'Searching live market…'
+                                : 'Fetching prices…'}
+                          </span>
+                        </div>
+                      )}
+
+                      {quick.stage === 'error' && (
+                        <div className="notice notice--error">
+                          <AlertTriangle size={15} />
+                          <div>
+                            <p>{quick.error}</p>
+                            <button type="button" className="btn btn--outline btn--sm" onClick={retryQuick}>
+                              Retry
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {checkingCurrency && estimate && exchangeMatch && overviewFor && (
+                        <div className="hud-estimate">
+                          <div className="hud-estimate__left">
+                            <span className="eyebrow">
+                              <Sparkles size={11} /> Currency Exchange
+                            </span>
+                            <div className="hud-estimate__value">
+                              {formatAmount(estimate.amountDisplay ?? 0)} <span>{shortCurrency(displayCurrency)}</span>
+                            </div>
+                            <div className="hud-estimate__sub">
+                              {parsed.stackSize && parsed.stackSize.current > 1
+                                ? `${parsed.stackSize.current} × ${exchangeMatch.name} · `
+                                : ''}
+                              ≈ {formatAmount(estimate.amountPrimary)} {shortCurrency(overviewFor.primary)}
+                            </div>
+                          </div>
+                          <div className="hud-estimate__right">
+                            <span
+                              className={cx('trend', (estimate.changePercent ?? 0) >= 0 ? 'trend--up' : 'trend--down')}
+                            >
+                              {formatSignedPercent(estimate.changePercent)} · 7d
+                            </span>
+                            <Sparkline data={estimate.sparkline ?? []} width={96} height={30} />
+                          </div>
+                        </div>
+                      )}
+
+                      {checkingCurrency && !estimate && !busy && !quick.error && (
+                        <div className="notice notice--warn">
+                          <AlertTriangle size={15} />
+                          <div>
+                            <p>
+                              {app.overviewLoading
+                                ? 'Loading Currency Exchange rates…'
+                                : 'No exchange rate found for this currency item.'}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {!checkingCurrency && estimate && (
+                        <>
+                          <div className="hud-estimate">
+                            <div className="hud-estimate__left">
+                              <span className="eyebrow">
+                                <Activity size={11} /> Live estimate
+                              </span>
+                              <div className="hud-estimate__value">
+                                {formatAmount(estAmount)} <span>{shortCurrency(estCurrency)}</span>
+                              </div>
+                              <div className="hud-estimate__sub">
+                                {estCurrency !== estPrimary && (
+                                  <>
+                                    ≈ {formatAmount(estimate.amountPrimary)} {shortCurrency(estPrimary)} ·{' '}
+                                  </>
+                                )}
+                                range {formatAmount(estLow)}–{formatAmount(estHigh)} {shortCurrency(estCurrency)} ·{' '}
+                                {estimate.sampleSize} listings
+                              </div>
+                            </div>
+                            <div className="hud-estimate__right">
+                              <span className={cx('reliability', `reliability--${estimate.reliability}`)}>
+                                <span className="reliability__dot" />
+                                {estimate.reliability}
+                              </span>
+                              {estimate.modImpacts.slice(0, 2).map((impact) => (
+                                <span
+                                  key={impact.text}
+                                  className={cx('hud-impact', impact.factor >= 1 ? 'is-up' : 'is-down')}
+                                  title={`${impact.text} ×${impact.factor.toFixed(2)}`}
+                                >
+                                  {impact.text.length > 24 ? `${impact.text.slice(0, 24)}…` : impact.text} ×
+                                  {impact.factor.toFixed(2)}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="hud-listings">
+                            {topListings.map((listing, index) => (
+                              <ListingCard
+                                key={listing.id}
+                                listing={listing}
+                                displayCurrency={estimate.displayCurrency}
+                                overview={overviewFor}
+                                onWhisper={(l) => void whisperListing(l)}
+                                compact
+                                hotkeyActive={listingFocus === index}
+                              />
+                            ))}
+                          </div>
+                          {topListings.length > 0 && (
+                            <div
+                              className="hud-listings__hint"
+                              title="Up/Down selects a listing; Enter triggers Whisper, Travel or Seller"
+                            >
+                              ↑/↓ select · Enter whisper / travel
+                            </div>
+                          )}
+                          {topListings.length === 0 && (
+                            <div className="hud-muted">
+                              Listings came back without usable prices. Press Watch or open the full app.
+                            </div>
+                          )}
+                        </>
+                      )}
+
+                      {quick.stage === 'done' && !checkingCurrency && quick.total === 0 && !estimate && (
+                        <div className="hud-muted">
+                          No listings matched. Press Sample or open the full app to loosen modifiers.
+                        </div>
+                      )}
+
+                      {tradeUrl && (
+                        <div className="hud-tradelink">
+                          <a
+                            className="btn btn--outline btn--sm"
+                            href={tradeUrl}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            title={`Open this exact ${parsed?.game === 'poe2' ? 'PoE 2' : 'PoE 1'} search on the official trade site`}
+                          >
+                            <ExternalLink size={13} /> Open on trade site
+                          </a>
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--sm"
+                            onClick={() =>
+                              void copyText(tradeUrl).then((ok) =>
+                                pushToast(
+                                  ok ? 'Trade site link copied.' : 'Could not copy the trade link.',
+                                  ok ? 'success' : 'error',
+                                ),
+                              )
+                            }
+                            title="Copy the trade site link"
+                          >
+                            <Copy size={13} /> Copy link
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="hud-footer">
+                        <span className="hud-hint">
+                          {bridge
+                            ? `${priceCheckKeyLabel} checks item · ${lookupKeyLabel} wiki/DB · ${hideoutKeyLabel} hideout · ${app.settings.overlayKey} toggles`
+                            : 'Preview mode — the desktop app reads the clipboard automatically'}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          onClick={() => {
+                            if (mode === 'preview') onClose?.();
+                            if (bridge) bridge.showDashboard();
+                            app.setView('price-check');
+                          }}
+                        >
+                          Open full app
                         </button>
                       </div>
-                    </div>
-                  )}
-
-                  {checkingCurrency && estimate && exchangeMatch && overviewFor && (
-                    <div className="hud-estimate">
-                      <div className="hud-estimate__left">
-                        <span className="eyebrow">
-                          <Sparkles size={11} /> Currency Exchange
-                        </span>
-                        <div className="hud-estimate__value">
-                          {formatAmount(estimate.amountDisplay ?? 0)} <span>{shortCurrency(displayCurrency)}</span>
-                        </div>
-                        <div className="hud-estimate__sub">
-                          {parsed.stackSize && parsed.stackSize.current > 1
-                            ? `${parsed.stackSize.current} × ${exchangeMatch.name} · `
-                            : ''}
-                          ≈ {formatAmount(estimate.amountPrimary)} {shortCurrency(overviewFor.primary)}
-                        </div>
-                      </div>
-                      <div className="hud-estimate__right">
-                        <span className={cx('trend', (estimate.changePercent ?? 0) >= 0 ? 'trend--up' : 'trend--down')}>
-                          {formatSignedPercent(estimate.changePercent)} · 7d
-                        </span>
-                        <Sparkline data={estimate.sparkline ?? []} width={96} height={30} />
-                      </div>
-                    </div>
-                  )}
-
-                  {checkingCurrency && !estimate && !busy && !quick.error && (
-                    <div className="notice notice--warn">
-                      <AlertTriangle size={15} />
-                      <div>
-                        <p>
-                          {app.overviewLoading
-                            ? 'Loading Currency Exchange rates…'
-                            : 'No exchange rate found for this currency item.'}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {!checkingCurrency && estimate && (
-                    <>
-                      <div className="hud-estimate">
-                        <div className="hud-estimate__left">
-                          <span className="eyebrow">
-                            <Activity size={11} /> Live estimate
-                          </span>
-                          <div className="hud-estimate__value">
-                            {formatAmount(estAmount)} <span>{shortCurrency(estCurrency)}</span>
-                          </div>
-                          <div className="hud-estimate__sub">
-                            {estCurrency !== estPrimary && (
-                              <>
-                                ≈ {formatAmount(estimate.amountPrimary)} {shortCurrency(estPrimary)} ·{' '}
-                              </>
-                            )}
-                            range {formatAmount(estLow)}–{formatAmount(estHigh)} {shortCurrency(estCurrency)} ·{' '}
-                            {estimate.sampleSize} listings
-                          </div>
-                        </div>
-                        <div className="hud-estimate__right">
-                          <span className={cx('reliability', `reliability--${estimate.reliability}`)}>
-                            <span className="reliability__dot" />
-                            {estimate.reliability}
-                          </span>
-                          {estimate.modImpacts.slice(0, 2).map((impact) => (
-                            <span
-                              key={impact.text}
-                              className={cx('hud-impact', impact.factor >= 1 ? 'is-up' : 'is-down')}
-                              title={`${impact.text} ×${impact.factor.toFixed(2)}`}
-                            >
-                              {impact.text.length > 24 ? `${impact.text.slice(0, 24)}…` : impact.text} ×
-                              {impact.factor.toFixed(2)}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="hud-listings">
-                        {topListings.map((listing, index) => (
-                          <ListingCard
-                            key={listing.id}
-                            listing={listing}
-                            displayCurrency={estimate.displayCurrency}
-                            overview={overviewFor}
-                            onWhisper={(l) => void whisperListing(l)}
-                            compact
-                            hotkeyActive={listingFocus === index}
-                          />
-                        ))}
-                      </div>
-                      {topListings.length > 0 && (
-                        <div
-                          className="hud-listings__hint"
-                          title="Up/Down selects a listing; Enter triggers Whisper, Travel or Seller"
-                        >
-                          ↑/↓ select · Enter whisper / travel
-                        </div>
-                      )}
-                      {topListings.length === 0 && (
-                        <div className="hud-muted">
-                          Listings came back without usable prices. Press Watch or open the full app.
-                        </div>
-                      )}
                     </>
                   )}
+                </div>
+              )}
 
-                  {quick.stage === 'done' && !checkingCurrency && quick.total === 0 && !estimate && (
-                    <div className="hud-muted">
-                      No listings matched. Press Sample or open the full app to loosen modifiers.
-                    </div>
-                  )}
+              {tab === 'alerts' && (
+                <OverlayAlertsPane
+                  watches={watches}
+                  watchMessage={watchMessage}
+                  hits={hits}
+                  onStopWatch={(id) => void stopWatch(id)}
+                  onGoToPrice={() => setTab('price')}
+                  onWhisper={(listing) => void whisperListing(listing)}
+                />
+              )}
 
-                  {tradeUrl && (
-                    <div className="hud-tradelink">
-                      <a
-                        className="btn btn--outline btn--sm"
-                        href={tradeUrl}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        title={`Open this exact ${parsed?.game === 'poe2' ? 'PoE 2' : 'PoE 1'} search on the official trade site`}
-                      >
-                        <ExternalLink size={13} /> Open on trade site
-                      </a>
-                      <button
-                        type="button"
-                        className="btn btn--ghost btn--sm"
-                        onClick={() =>
-                          void copyText(tradeUrl).then((ok) =>
-                            pushToast(
-                              ok ? 'Trade site link copied.' : 'Could not copy the trade link.',
-                              ok ? 'success' : 'error',
-                            ),
-                          )
-                        }
-                        title="Copy the trade site link"
-                      >
-                        <Copy size={13} /> Copy link
-                      </button>
-                    </div>
-                  )}
+              {tab === 'trades' && (
+                <OverlayTradesPane
+                  offers={activeOffers}
+                  onOfferAction={(offer, action) => void offerAction(offer, action)}
+                />
+              )}
 
-                  <div className="hud-footer">
-                    <span className="hud-hint">
-                      {bridge
-                        ? `${priceCheckKeyLabel} checks item · ${lookupKeyLabel} wiki/DB · ${hideoutKeyLabel} hideout · ${app.settings.overlayKey} toggles`
-                        : 'Preview mode — the desktop app reads the clipboard automatically'}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn--ghost btn--sm"
-                      onClick={() => {
-                        if (mode === 'preview') onClose?.();
-                        if (bridge) bridge.showDashboard();
-                        app.setView('price-check');
-                      }}
-                    >
-                      Open full app
-                    </button>
-                  </div>
-                </>
+              {tab === 'tools' && (
+                <OverlayTools
+                  onOpenApp={() => {
+                    if (mode === 'preview') onClose?.();
+                    if (bridge) bridge.showDashboard();
+                    app.setView('toolbox');
+                  }}
+                />
               )}
             </div>
-          )}
-
-          {tab === 'alerts' && (
-            <OverlayAlertsPane
-              watches={watches}
-              watchMessage={watchMessage}
-              hits={hits}
-              onStopWatch={(id) => void stopWatch(id)}
-              onGoToPrice={() => setTab('price')}
-              onWhisper={(listing) => void whisperListing(listing)}
-            />
-          )}
-
-          {tab === 'trades' && (
-            <OverlayTradesPane
-              offers={activeOffers}
-              onOfferAction={(offer, action) => void offerAction(offer, action)}
-            />
-          )}
-
-          {tab === 'tools' && (
-            <OverlayTools
-              onOpenApp={() => {
-                if (mode === 'preview') onClose?.();
-                if (bridge) bridge.showDashboard();
-                app.setView('toolbox');
-              }}
-            />
-          )}
-        </div>
+          </>
+        )}
       </div>
 
       {lookup.open && !lookup.primary && (

@@ -103,6 +103,8 @@ export function OverlayAlertsPane({
                       listing={pricedHit}
                       displayCurrency={dc}
                       overview={ov}
+                      sellerCategory={hit.sellerCategory}
+                      sellerRarity={hit.sellerRarity}
                       compact
                       isNew
                       onWhisper={onWhisper}

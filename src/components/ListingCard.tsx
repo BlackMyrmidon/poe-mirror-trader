@@ -21,6 +21,9 @@ interface ListingCardProps {
   displayCurrency: string;
   overview: ExchangeOverview | null;
   onWhisper: (listing: PricedListing) => void;
+  /** Trade-site category/rarity filters used to narrow the Instant Buyout Seller link. */
+  sellerCategory?: string | null;
+  sellerRarity?: string | null;
   compact?: boolean;
   isNew?: boolean;
   rank?: number;
@@ -33,6 +36,8 @@ export function ListingCard({
   displayCurrency,
   overview,
   onWhisper,
+  sellerCategory,
+  sellerRarity,
   compact = false,
   isNew = false,
   rank,
@@ -75,7 +80,9 @@ export function ListingCard({
   // Instant Buyout listings are bought at the seller's hideout merchant rather
   // than whispered; link to the seller's trade page where "Travel to Hideout" lives.
   const sellerUrl =
-    listing.instant && overview ? tradeSellerUrl(overview.game, overview.league, listing.account.name) : null;
+    listing.instant && overview
+      ? tradeSellerUrl(overview.game, overview.league, listing.account.name, sellerCategory, sellerRarity)
+      : null;
   const instantTitle = listing.instant
     ? `Instant Buyout${listing.fee != null ? ` · gold fee ${listing.fee.toLocaleString('en-US')}` : ''} — buy at the seller's hideout`
     : undefined;
@@ -234,7 +241,7 @@ export function ListingCard({
                       href={sellerUrl}
                       target="_blank"
                       rel="noreferrer noopener"
-                      title="Open this seller's listings on the official trade site"
+                      title="Open this seller's listings in the same item category and rarity on the official trade site"
                     >
                       <ExternalLink size={13} />
                     </a>
@@ -248,8 +255,8 @@ export function ListingCard({
                   rel="noreferrer noopener"
                   title={
                     tradeAuth.loggedIn
-                      ? 'Search again while signed in to enable direct Travel to Hideout — this opens the seller on the official trade site'
-                      : "Open this seller's listings on the official trade site — use Travel to Hideout there for instant buyout"
+                      ? "Search again while signed in to enable direct Travel to Hideout - this opens the seller's listings in this item category and rarity on the official trade site"
+                      : "Open this seller's listings in the same item category and rarity on the official trade site - use Travel to Hideout there for instant buyout"
                   }
                 >
                   <ExternalLink size={13} /> Seller

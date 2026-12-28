@@ -380,6 +380,31 @@ try {
     'selecting Any ignores listing age',
   );
 
+  console.log('Buyout price range filter');
+  const priceFilter = page.locator('.profile-bar .price-filter');
+  await priceFilter.getByLabel('Minimum price').fill('20');
+  await priceFilter.getByLabel('Maximum price').fill('10');
+  assert(
+    await priceFilter.getByRole('button', { name: 'Apply price range' }).isDisabled(),
+    'min price above max price disables Apply',
+  );
+  await priceFilter.getByLabel('Minimum price').fill('2');
+  await priceFilter.getByLabel('Maximum price').fill('10');
+  await priceFilter.getByLabel('Price currency').selectOption('divine');
+  await priceFilter.getByRole('button', { name: 'Apply price range' }).click();
+  await page.waitForTimeout(500);
+  assert(
+    JSON.stringify(searches.at(-1)?.body?.query?.query?.filters?.trade_filters?.filters?.price) ===
+      JSON.stringify({ option: 'divine', min: 2, max: 10 }),
+    'price range sends price option divine with min 2 and max 10',
+  );
+  await priceFilter.getByRole('button', { name: 'Clear price range' }).click();
+  await page.waitForTimeout(500);
+  assert(
+    searches.at(-1)?.body?.query?.query?.filters?.trade_filters?.filters?.price === undefined,
+    'clearing the price range removes the trade price filter',
+  );
+
   console.log('Craft of Exile copy button');
   const popupPromise = context.waitForEvent('page', { timeout: 5000 });
   await page.getByRole('button', { name: /Craft of Exile/ }).click();
@@ -452,6 +477,18 @@ try {
       archonFilters?.rarity?.option === 'magic',
     'magic helmet searches by base type Archon Crown with Magic rarity instead of the gem suffix Convalescence',
   );
+  const archonSellerHref = await page.locator('.results-panel .listing-card__seller-link').first().getAttribute('href');
+  const archonSellerQuery = archonSellerHref
+    ? JSON.parse(decodeURIComponent(archonSellerHref.split('?q=')[1])).query
+    : null;
+  assert(
+    archonSellerQuery?.type === undefined &&
+      archonSellerQuery?.filters?.type_filters?.filters?.category?.option === 'armour.helmet' &&
+      archonSellerQuery?.filters?.type_filters?.filters?.rarity?.option === 'magic' &&
+      archonSellerQuery?.filters?.trade_filters?.filters?.account?.input === 'InstantSeller#4072' &&
+      archonSellerQuery?.stats?.[0]?.filters?.length === 0,
+    'Instant Buyout Seller link shows the seller’s Magic helmets (category + rarity) rather than their whole shop',
+  );
   await page.getByRole('button', { name: 'Clear price history' }).click();
   await page.getByRole('button', { name: 'Clear all' }).click();
   await page.waitForTimeout(150);
@@ -474,6 +511,16 @@ try {
     'overlay price checks are saved to local history',
   );
   const hudBefore = await page.locator('.hud-tradelink a').getAttribute('href');
+  const hudSellerHref = await page.locator('.hud-listings .listing-card__seller-link').first().getAttribute('href');
+  const hudSellerQuery = hudSellerHref ? JSON.parse(decodeURIComponent(hudSellerHref.split('?q=')[1])).query : null;
+  assert(
+    hudSellerQuery?.type === undefined &&
+      hudSellerQuery?.filters?.type_filters?.filters?.category?.option === 'weapon.dagger' &&
+      hudSellerQuery?.filters?.type_filters?.filters?.rarity?.option === 'rare' &&
+      hudSellerQuery?.filters?.trade_filters?.filters?.account?.input === 'InstantSeller#4072' &&
+      hudSellerQuery?.stats?.[0]?.filters?.length === 0,
+    'overlay Seller link filters the seller to rare daggers (category + rarity), not all items',
+  );
   const overlaySearchCount = searches.length;
   await page.locator('.hud-affix.is-derived').first().locator('input[type=checkbox]').check();
   await page.waitForTimeout(500);
@@ -519,6 +566,19 @@ try {
     searches.at(-1)?.body?.query?.query?.filters?.trade_filters?.filters?.indexed === undefined,
     'overlay listed age Any ignores listing age',
   );
+  const overlayPriceFilter = page.locator('.hud-actions .price-filter');
+  await overlayPriceFilter.getByLabel('Minimum price').fill('1');
+  await overlayPriceFilter.getByLabel('Maximum price').fill('5');
+  await overlayPriceFilter.getByLabel('Price currency').selectOption('chaos');
+  await overlayPriceFilter.getByRole('button', { name: 'Apply price range' }).click();
+  await page.waitForTimeout(500);
+  assert(
+    JSON.stringify(searches.at(-1)?.body?.query?.query?.filters?.trade_filters?.filters?.price) ===
+      JSON.stringify({ option: 'chaos', min: 1, max: 5 }),
+    'overlay price range sends price option chaos with min 1 and max 5',
+  );
+  await overlayPriceFilter.getByRole('button', { name: 'Clear price range' }).click();
+  await page.waitForTimeout(500);
 
   console.log('Overlay affix metadata flyout');
   const arrowCounts = await page.evaluate(() => ({

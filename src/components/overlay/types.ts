@@ -5,6 +5,8 @@ export interface WatchUi {
   label: string;
   game: GameId;
   league: string;
+  sellerCategory: string | null;
+  sellerRarity: string | null;
   total: number;
   hits: number;
   error?: string;
@@ -15,6 +17,8 @@ export interface WatchHit {
   key: string;
   game: GameId;
   league: string;
+  sellerCategory: string | null;
+  sellerRarity: string | null;
   listing: TradeListing;
   at: number;
 }

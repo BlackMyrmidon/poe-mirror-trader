@@ -1,28 +1,39 @@
 import { RefreshCw } from 'lucide-react';
+import { PriceRangeFilter } from '../../components/PriceRangeFilter';
 import { LISTING_AGES, LISTING_TYPES, PROFILES } from '../../core/constants';
 import { cx } from '../../core/format';
-import type { ListingAge, ProfileId } from '../../core/types';
+import type { GameId, ListingAge, ProfileId } from '../../core/types';
 import type { ListingType } from '../../state/PriceCheckContext';
 
 export function ProfileBar({
+  game,
   profile,
   listingType,
   listingAge,
+  priceMin,
+  priceMax,
+  priceCurrency,
   busy,
   isDirty,
   onProfile,
   onListingType,
   onListingAge,
+  onPriceRange,
   onRefresh,
 }: {
+  game: GameId;
   profile: ProfileId;
   listingType: ListingType;
   listingAge: ListingAge;
+  priceMin?: number;
+  priceMax?: number;
+  priceCurrency: string;
   busy: boolean;
   isDirty: boolean;
   onProfile: (profile: ProfileId) => void;
   onListingType: (type: ListingType) => void;
   onListingAge: (age: ListingAge) => void;
+  onPriceRange: (min: number | undefined, max: number | undefined, currency: string) => void;
   onRefresh: () => void;
 }) {
   const activeProfile = PROFILES.find((p) => p.id === profile);
@@ -75,6 +86,14 @@ export function ProfileBar({
             ))}
           </select>
         </label>
+        <PriceRangeFilter
+          game={game}
+          min={priceMin}
+          max={priceMax}
+          currency={priceCurrency}
+          disabled={busy}
+          onApply={onPriceRange}
+        />
         <button
           type="button"
           className="icon-btn"

@@ -136,6 +136,33 @@ describe('buildTradeQuery — item price checks', () => {
       indexed: { option: '3days' },
     });
   });
+
+  it('supports optional min/max price bounds and the Orb Equivalent option', () => {
+    const minOnly = buildTradeQuery(item, [], {
+      profile: 'quick',
+      listingType: 'available',
+      currency: 'exalted',
+      priceMin: 5,
+    });
+    expect((minOnly.query.filters as any).trade_filters.filters.price).toEqual({ option: 'exalted', min: 5 });
+
+    const maxOnly = buildTradeQuery(item, [], {
+      profile: 'quick',
+      listingType: 'available',
+      currency: 'chaos',
+      priceMax: 20,
+    });
+    expect((maxOnly.query.filters as any).trade_filters.filters.price).toEqual({ option: 'chaos', max: 20 });
+
+    const equivalent = buildTradeQuery(item, [], {
+      profile: 'quick',
+      listingType: 'available',
+      currency: 'equivalent',
+      priceMin: 1,
+      priceMax: 10,
+    });
+    expect((equivalent.query.filters as any).trade_filters.filters.price).toEqual({ min: 1, max: 10 });
+  });
 });
 
 describe('buildMarketQuery', () => {
@@ -161,6 +188,20 @@ describe('buildMarketQuery', () => {
     const q = emptyTradeQuery('any');
     expect(q.query.status.option).toBe('any');
     expect(q.sort.price).toBe('asc');
+  });
+
+  it('supports a max-only price and the Orb Equivalent option in market searches', () => {
+    const query = buildMarketQuery({
+      name: '',
+      type: 'Waystone',
+      category: '',
+      rarity: '',
+      priceMax: 5,
+      priceCurrency: 'equivalent',
+      onlineOnly: true,
+    });
+    const filters = query.query.filters as any;
+    expect(filters.trade_filters.filters.price).toEqual({ max: 5 });
   });
 });
 

@@ -234,6 +234,76 @@ export const LISTING_AGES: Array<{ id: ListingAge; label: string; hint: string }
 
 export const DEFAULT_LISTING_AGE: ListingAge = '12hours';
 
+export interface TradePriceCurrency {
+  id: string;
+  label: string;
+  short: string;
+}
+
+/**
+ * Official Buyout Price currency options from GGG `/api/trade{,2}/data/filters`
+ * (`trade_filters.filters.price.option`). `equivalent` is the special
+ * trade-site "Orb Equivalent" option: the price filter is sent without an
+ * explicit currency so the site compares listings across currencies.
+ */
+export const TRADE_PRICE_CURRENCIES: Record<GameId, TradePriceCurrency[]> = {
+  poe1: [
+    { id: 'chaos', label: 'Chaos Orb', short: 'chaos' },
+    { id: 'divine', label: 'Divine Orb', short: 'div' },
+    { id: 'exalted', label: 'Exalted Orb', short: 'exalted' },
+    { id: 'equivalent', label: 'Chaos Orb Equivalent', short: 'chaos equiv' },
+    { id: 'mirror', label: 'Mirror of Kalandra', short: 'mirror' },
+    { id: 'vaal', label: 'Vaal Orb', short: 'vaal' },
+    { id: 'alch', label: 'Orb of Alchemy', short: 'alch' },
+    { id: 'regal', label: 'Regal Orb', short: 'regal' },
+    { id: 'alt', label: 'Orb of Alteration', short: 'alt' },
+    { id: 'chance', label: 'Orb of Chance', short: 'chance' },
+    { id: 'fusing', label: 'Orb of Fusing', short: 'fusing' },
+    { id: 'scour', label: 'Orb of Scouring', short: 'scour' },
+    { id: 'regret', label: 'Orb of Regret', short: 'regret' },
+    { id: 'jewellers', label: "Jeweller's Orb", short: 'jewellers' },
+    { id: 'gcp', label: "Gemcutter's Prism", short: 'gcp' },
+    { id: 'chrome', label: 'Chromatic Orb', short: 'chrome' },
+    { id: 'blessed', label: 'Blessed Orb', short: 'blessed' },
+  ],
+  poe2: [
+    { id: 'divine', label: 'Divine Orb', short: 'div' },
+    { id: 'exalted', label: 'Exalted Orb', short: 'exalted' },
+    { id: 'chaos', label: 'Chaos Orb', short: 'chaos' },
+    { id: 'equivalent', label: 'Exalted Orb Equivalent', short: 'exalted equiv' },
+    { id: 'regal', label: 'Regal Orb', short: 'regal' },
+    { id: 'alch', label: 'Orb of Alchemy', short: 'alch' },
+    { id: 'vaal', label: 'Vaal Orb', short: 'vaal' },
+    { id: 'annul', label: 'Orb of Annulment', short: 'annul' },
+    { id: 'aug', label: 'Orb of Augmentation', short: 'aug' },
+    { id: 'transmute', label: 'Orb of Transmutation', short: 'transmute' },
+    { id: 'mirror', label: 'Mirror of Kalandra', short: 'mirror' },
+  ],
+};
+
+export function defaultTradePriceCurrency(game: GameId): string {
+  return TRADE_PRICE_CURRENCIES[game][0]?.id ?? (game === 'poe1' ? 'chaos' : 'divine');
+}
+
+export function isTradePriceCurrency(game: GameId, id: string | undefined): boolean {
+  return Boolean(id && TRADE_PRICE_CURRENCIES[game].some((option) => option.id === id));
+}
+
+export function normalizeTradePriceCurrency(game: GameId, id: string | undefined): string {
+  return isTradePriceCurrency(game, id) ? (id as string) : defaultTradePriceCurrency(game);
+}
+
+export function tradePriceCurrencyLabel(game: GameId, id: string | undefined, compact = false): string {
+  const option = TRADE_PRICE_CURRENCIES[game].find((entry) => entry.id === id);
+  if (!option) return compact ? shortTradePriceCurrency(id) : (id ?? '');
+  return compact ? option.short : option.label;
+}
+
+function shortTradePriceCurrency(id: string | undefined): string {
+  if (!id) return '';
+  return id === 'equivalent' ? 'equiv' : id;
+}
+
 export const DEFAULT_RULES: string[] = [
   'One server action per key press.',
   'Clipboard and Client.txt are the only game inputs — no memory reading, no injection.',
@@ -305,18 +375,34 @@ export function tradeWebUrl(game: GameId, league: string, queryId?: string): str
 }
 
 /**
- * Official trade-site URL showing the given seller's listings (using the
- * stateless `?q=` search payload). For Instant Buyout listings the seller's
- * page carries the site's "Travel to Hideout" action.
+ * Official trade-site URL showing the given seller's listings in the same item
+ * category and rarity (using the stateless `?q=` payload). Examples:
+ * `weapon.onesword` + `magic` for a blue One-Handed Sword, `weapon.dagger` +
+ * `rare` for a rare Dagger. Status is widened to `any` so Instant Buyout
+ * listings stay visible even if the seller is offline; the seller's page
+ * carries the site's "Travel to Hideout" action.
  */
-export function tradeSellerUrl(game: GameId, league: string, account: string): string {
+export function tradeSellerUrl(
+  game: GameId,
+  league: string,
+  account: string,
+  categoryOption?: string | null,
+  rarityOption?: string | null,
+): string {
   const l = encodeURIComponent(league);
   const base = game === 'poe1' ? `${TRADE_SITE_BASE}/trade/search/${l}` : `${TRADE_SITE_BASE}/trade2/search/poe2/${l}`;
+  const filters: Record<string, unknown> = {
+    trade_filters: { filters: { account: { input: account } } },
+  };
+  const typeFilters: Record<string, { option: string }> = {};
+  if (categoryOption) typeFilters.category = { option: categoryOption };
+  if (rarityOption) typeFilters.rarity = { option: rarityOption };
+  if (Object.keys(typeFilters).length) filters.type_filters = { filters: typeFilters };
   const payload = {
     query: {
       status: { option: 'any' },
       stats: [{ type: 'and', filters: [] }],
-      filters: { trade_filters: { filters: { account: { input: account } } } },
+      filters,
     },
     sort: { price: 'asc' },
   };

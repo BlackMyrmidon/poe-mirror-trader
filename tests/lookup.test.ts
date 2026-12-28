@@ -93,4 +93,20 @@ describe('lookup URL helpers', () => {
     expect(tradeSellerUrl('poe1', 'Covens', 'Seller#1')).toContain('/trade/search/Covens?q=');
     expect(LISTING_TYPES.map((t) => t.id)).toEqual(['online', 'securable', 'available', 'any']);
   });
+
+  it('adds item category and rarity filters to the seller account in the Seller URL', () => {
+    const url = tradeSellerUrl('poe2', 'Conquerors of Wraeclast', 'ArniFU#9901', 'weapon.onesword', 'magic');
+    const payload = JSON.parse(decodeURIComponent(url.split('?q=')[1]));
+    expect(payload.query.status.option).toBe('any');
+    expect(payload.query.type).toBeUndefined();
+    expect(payload.query.stats).toEqual([{ type: 'and', filters: [] }]);
+    expect(payload.query.filters.type_filters.filters.category.option).toBe('weapon.onesword');
+    expect(payload.query.filters.type_filters.filters.rarity.option).toBe('magic');
+    expect(payload.query.filters.trade_filters.filters.account.input).toBe('ArniFU#9901');
+
+    const daggerUrl = tradeSellerUrl('poe2', 'Conquerors of Wraeclast', 'ArniFU#9901', 'weapon.dagger', 'rare');
+    const daggerPayload = JSON.parse(decodeURIComponent(daggerUrl.split('?q=')[1]));
+    expect(daggerPayload.query.filters.type_filters.filters.category.option).toBe('weapon.dagger');
+    expect(daggerPayload.query.filters.type_filters.filters.rarity.option).toBe('rare');
+  });
 });

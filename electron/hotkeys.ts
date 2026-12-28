@@ -1,0 +1,302 @@
+import { clipboard, globalShortcut } from 'electron';
+import { uIOhook, UiohookKey } from 'uiohook-napi';
+
+export interface HostMacro {
+  id: string;
+  hotkey?: string;
+  text: string;
+}
+
+export function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function toAccelerator(input: string): string | null {
+  const parts = input
+    .split('+')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (!parts.length) return null;
+  const mods: string[] = [];
+  let key = '';
+  for (const part of parts) {
+    const lower = part.toLowerCase();
+    if (['ctrl', 'control'].includes(lower)) mods.push('Control');
+    else if (['shift'].includes(lower)) mods.push('Shift');
+    else if (['alt', 'option'].includes(lower)) mods.push('Alt');
+    else if (['cmd', 'command', 'meta', 'super'].includes(lower)) mods.push('Super');
+    else key = part;
+  }
+  if (!key) return null;
+  let electronKey: string;
+  if (/^f([1-9]|1\d|2[0-4])$/i.test(key)) electronKey = key.toUpperCase();
+  else if (key.length === 1) electronKey = key.toUpperCase();
+  else {
+    const named: Record<string, string> = {
+      space: 'Space',
+      enter: 'Return',
+      return: 'Return',
+      tab: 'Tab',
+      escape: 'Escape',
+      esc: 'Escape',
+      backspace: 'Backspace',
+      delete: 'Delete',
+      insert: 'Insert',
+      home: 'Home',
+      end: 'End',
+      pageup: 'PageUp',
+      pagedown: 'PageDown',
+      up: 'Up',
+      down: 'Down',
+      left: 'Left',
+      right: 'Right',
+    };
+    electronKey = named[key.toLowerCase()] ?? key;
+  }
+  const dedupedMods = [...new Set(mods)];
+  return [...dedupedMods, electronKey].join('+');
+}
+
+export async function readClipboardSafe(): Promise<string> {
+  try {
+    return await clipboard.readText();
+  } catch {
+    return '';
+  }
+}
+
+export interface InputState {
+  gameActive: boolean;
+  gameRunning: boolean;
+}
+
+export interface InputDeps {
+  getGameState: () => InputState;
+  isOverlayVisible: () => boolean;
+  isOverlayShownOverGame: () => boolean;
+  hideOverlay: () => void;
+  onMacroTrigger: (id: string, text: string) => void;
+}
+
+export interface InputService {
+  releaseModifiers: (includeCtrl?: boolean) => void;
+  simulateCopyItem: () => Promise<void>;
+  copyHoveredItemText: () => Promise<string>;
+  waitForGameFocus: (timeoutMs: number) => Promise<boolean>;
+  sendChatText: (
+    text: string,
+    opts?: { fromHotkey?: boolean; macroId?: string },
+  ) => Promise<'sent' | 'copied' | 'failed'>;
+}
+
+/**
+ * Conservative keyboard simulation for clipboard copy and single chat-line
+ * macros. Nothing is ever typed unless Path of Exile has focus (or the overlay
+ * was opened on top of the game); otherwise text only goes to the clipboard.
+ */
+export function createInputService(deps: InputDeps): InputService {
+  let chatQueue: Promise<unknown> = Promise.resolve();
+
+  function releaseModifiers(includeCtrl = true): void {
+    try {
+      if (includeCtrl) uIOhook.keyToggle(UiohookKey.Ctrl, 'up');
+      uIOhook.keyToggle(UiohookKey.Shift, 'up');
+      uIOhook.keyToggle(UiohookKey.Alt, 'up');
+    } catch {
+      // uiohook may be unavailable in some environments
+    }
+  }
+
+  /**
+   * Send the game's "Copy Item (Advanced Descriptions)" shortcut, Ctrl+Alt+C.
+   * The advanced text carries tiers, affix names and roll ranges, which both
+   * improves matching and is what Craft of Exile's importer requires.
+   */
+  async function simulateCopyItem(): Promise<void> {
+    try {
+      releaseModifiers(false);
+      uIOhook.keyToggle(UiohookKey.Ctrl, 'down');
+      uIOhook.keyToggle(UiohookKey.Alt, 'down');
+      await sleep(25);
+      uIOhook.keyToggle(UiohookKey.C, 'down');
+      await sleep(35);
+      uIOhook.keyToggle(UiohookKey.C, 'up');
+      await sleep(25);
+      uIOhook.keyToggle(UiohookKey.Alt, 'up');
+      uIOhook.keyToggle(UiohookKey.Ctrl, 'up');
+    } catch (error) {
+      console.warn('[keys] Could not simulate Ctrl+Alt+C:', error);
+    } finally {
+      try {
+        uIOhook.keyToggle(UiohookKey.Alt, 'up');
+        uIOhook.keyToggle(UiohookKey.Ctrl, 'up');
+      } catch {
+        // ignore modifier cleanup failures
+      }
+    }
+  }
+
+  async function copyHoveredItemText(): Promise<string> {
+    await simulateCopyItem();
+    await sleep(180);
+    return readClipboardSafe();
+  }
+
+  async function waitForGameFocus(timeoutMs: number): Promise<boolean> {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      if (deps.getGameState().gameActive) return true;
+      await sleep(60);
+    }
+    return deps.getGameState().gameActive;
+  }
+
+  async function sendChatText(
+    text: string,
+    opts?: { fromHotkey?: boolean; macroId?: string },
+  ): Promise<'sent' | 'copied' | 'failed'> {
+    const run = async (): Promise<'sent' | 'copied' | 'failed'> => {
+      try {
+        let needFocusCheck = false;
+        const state = deps.getGameState();
+        if (deps.isOverlayVisible()) {
+          // Only hide the overlay and type into the game when the overlay was
+          // opened on top of the game. If it was opened from the dashboard or a
+          // browser, copying to the clipboard is the only safe action.
+          const openedOverGame = deps.isOverlayShownOverGame();
+          deps.hideOverlay();
+          if (!openedOverGame || !state.gameRunning) {
+            clipboard.writeText(text);
+            return 'copied';
+          }
+          // Wait for Windows to hand focus back to the game underneath.
+          needFocusCheck = true;
+        } else if (!state.gameActive || !state.gameRunning) {
+          // Never inject keys into a browser, the dashboard or another app.
+          clipboard.writeText(text);
+          return 'copied';
+        }
+        if (needFocusCheck && !(await waitForGameFocus(1200))) {
+          clipboard.writeText(text);
+          return 'copied';
+        }
+        if (opts?.fromHotkey) releaseModifiers(true);
+        clipboard.writeText(text);
+        await sleep(35);
+        uIOhook.keyToggle(UiohookKey.Enter, 'down');
+        await sleep(35);
+        uIOhook.keyToggle(UiohookKey.Enter, 'up');
+        await sleep(110);
+        uIOhook.keyToggle(UiohookKey.Ctrl, 'down');
+        await sleep(25);
+        uIOhook.keyToggle(UiohookKey.V, 'down');
+        await sleep(35);
+        uIOhook.keyToggle(UiohookKey.V, 'up');
+        await sleep(25);
+        uIOhook.keyToggle(UiohookKey.Ctrl, 'up');
+        await sleep(130);
+        uIOhook.keyToggle(UiohookKey.Enter, 'down');
+        await sleep(35);
+        uIOhook.keyToggle(UiohookKey.Enter, 'up');
+        await sleep(60);
+        if (opts?.macroId) deps.onMacroTrigger(opts.macroId, text);
+        return 'sent';
+      } catch (error) {
+        console.warn('[keys] Could not send chat text:', error);
+        try {
+          clipboard.writeText(text);
+          return 'copied';
+        } catch {
+          return 'failed';
+        }
+      }
+    };
+    const next = chatQueue.then(run, run);
+    chatQueue = next.catch(() => undefined);
+    return next;
+  }
+
+  return { releaseModifiers, simulateCopyItem, copyHoveredItemText, waitForGameFocus, sendChatText };
+}
+
+export interface ShortcutConfig {
+  overlayKey: string;
+  priceCheckKey: string;
+  lookupKey: string;
+  hideoutKey: string;
+  macros: HostMacro[];
+}
+
+export interface ShortcutHooks {
+  getConfig: () => ShortcutConfig;
+  shouldRegister: () => boolean;
+  toggleOverlay: () => void;
+  priceCheck: () => void;
+  lookup: () => void;
+  hideout: () => void;
+  sendMacro: (macro: HostMacro) => void;
+}
+
+export interface ShortcutManager {
+  sync: () => void;
+  dispose: () => void;
+}
+
+/** Registers overlay/price-check/lookup/hideout/macro hotkeys via globalShortcut. */
+export function createShortcutManager(hooks: ShortcutHooks): ShortcutManager {
+  let registered: string[] = [];
+
+  function unregisterAll(): void {
+    for (const accelerator of registered) {
+      try {
+        globalShortcut.unregister(accelerator);
+      } catch {
+        // ignore
+      }
+    }
+    registered = [];
+  }
+
+  function sync(): void {
+    unregisterAll();
+    if (!hooks.shouldRegister()) return;
+
+    const config = hooks.getConfig();
+    const seen = new Set<string>();
+    const register = (accelerator: string | null, callback: () => void, label: string) => {
+      if (!accelerator || seen.has(accelerator)) return;
+      if (
+        ['Ctrl+C', 'Control+C', 'Control+V', 'Ctrl+V', 'Control+A', 'Ctrl+A', 'Return', 'Enter', 'Escape', 'Tab', 'Delete', 'Up', 'Down', 'Left', 'Right', 'Home', 'End'].includes(
+          accelerator,
+        )
+      ) {
+        console.warn(`[hotkeys] "${label}" uses reserved key ${accelerator}; skipped.`);
+        return;
+      }
+      try {
+        const ok = globalShortcut.register(accelerator, () => {
+          void Promise.resolve(callback()).catch((error) => console.error(`[hotkeys] ${label} failed`, error));
+        });
+        if (ok) {
+          registered.push(accelerator);
+          seen.add(accelerator);
+        } else {
+          console.warn(`[hotkeys] Could not register ${accelerator} for ${label} (already in use).`);
+        }
+      } catch (error) {
+        console.warn(`[hotkeys] Invalid accelerator for ${label}: ${accelerator}`, error);
+      }
+    };
+
+    register(toAccelerator(config.overlayKey), hooks.toggleOverlay, 'overlay toggle');
+    register(toAccelerator(config.priceCheckKey), hooks.priceCheck, 'price check');
+    register(toAccelerator(config.lookupKey), hooks.lookup, 'item lookup');
+    register(toAccelerator(config.hideoutKey), hooks.hideout, 'hideout teleport');
+    for (const macro of config.macros) {
+      if (!macro.hotkey || !macro.text) continue;
+      register(toAccelerator(macro.hotkey), () => hooks.sendMacro(macro), `macro ${macro.id}`);
+    }
+  }
+
+  return { sync, dispose: unregisterAll };
+}

@@ -53,6 +53,8 @@ const POE2_CLASS_PAGES: Record<string, ClassPage> = {
   foci: { page: 'Foci', label: 'Foci', mods: true },
   bucklers: { page: 'Bucklers', label: 'Bucklers', mods: true },
   charms: { page: 'Charms', label: 'Charms', mods: true },
+  coin: { page: 'Coin', label: 'Coin', mods: false },
+  coins: { page: 'Coin', label: 'Coin', mods: false },
   'body armours': { page: 'Body_Armours', label: 'Body Armours', mods: false },
   helmets: { page: 'Helmets', label: 'Helmets', mods: false },
   gloves: { page: 'Gloves', label: 'Gloves', mods: false },

@@ -56,6 +56,7 @@ In-memory cache (TTL + stale-while-error + single-flight)
 | GET | `/api/leagues?game=` | Trade leagues, falling back to poe.ninja economy leagues |
 | GET | `/api/ninja/economy?game=&league=&category=&force=1` | Normalized `exchange` or `items` overview |
 | GET | `/api/trade/stats?game=` | Normalized trade stat table (`id`, `text`, `type`) |
+| GET | `/api/trade/items?game=` | Official base-type names from GGG `/data/items` (24 h cache, used for Magic item resolution) |
 | POST | `/api/trade/search` | `{game, league, query}` → `{id, total, result, complexity, rateLimit}` |
 | POST | `/api/trade/fetch` | `{game, ids, queryId}` → normalized listings (chunks of 10, max 30, partial results on later failures) |
 | POST | `/api/trade/exchange` | `{game, league, have:[id], want:[id]}` → normalized bulk offers |
@@ -143,7 +144,7 @@ Plain data for ten PoE 1 acts and six PoE 2 acts. Steps carry optional boss, rew
   - Settings are persisted in `localStorage` under `exileTrader.v1.*`; stored settings merge with defaults so new fields never break old configs.
   - Overview reloads when game or league changes; results are tagged with game/league so stale data is never converted with another league’s rates.
 - **`PriceCheckContext`** — persists the current price-check session across view switches: raw text, parsed item, profile, listing type, filters, unmatched mods, raw listings, query ID, total, rate limit, dirty flag. Derived values (`priced`, `estimate`, currency match) are recomputed from the live overview/display currency, so changing display currency or waiting for rates updates everything automatically without another request.
-  - Stats are cached per game in a module map with single-flight.
+  - Stats and base types are cached per game in module maps with single-flight. Before building a query, Magic items are passed through `withResolvedBaseType()` (`core/baseTypes.ts`): the longest official base type found in the Magic display line wins (`Frosted Amethyst Ring of the Salamander` → `Amethyst Ring`, `Prospero's Coin - Intricate Sigils` → `Prospero's Coin`). The parser also normalizes any PoE 2 `Coin` item to `Prospero's Coin` immediately, so it works even if the base-type fetch is unavailable. The overlay path uses the same helper and loader.
   - Every async run uses a token to ignore out-of-order responses.
   - The first sample loads only when the Price Check view is actually opened (and not while the preview overlay is active).
 - **Local stores** (`lib/tracker.ts`, `lib/stash.ts`) use `localStorage` and emit `CustomEvent`s plus rely on the `storage` event for cross-window sync. They merge price-check items with identical value, dedupe whispers within 15 s, and cap history sizes.

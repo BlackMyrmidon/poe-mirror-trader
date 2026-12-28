@@ -83,6 +83,11 @@ export const api = {
     return data.stats;
   },
 
+  async tradeBaseTypes(game: GameId): Promise<string[]> {
+    const data = await request<{ baseTypes: string[] }>(`/api/trade/items?game=${game}`);
+    return data.baseTypes;
+  },
+
   search: (body: { game: GameId; league: string; query: TradeQuery }) =>
     request<TradeSearchResult>('/api/trade/search', { method: 'POST', body }),
 

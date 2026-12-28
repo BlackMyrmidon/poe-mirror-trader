@@ -373,7 +373,7 @@ function inferCategory(
     if (c.includes('currency')) return 'currency';
     if (c.includes('gem')) return 'gem';
     if (c.includes('divination')) return 'card';
-    if (/ring|amulet|belt|trinket/.test(c)) return 'accessory';
+    if (/ring|amulet|belt|trinket|coin/.test(c)) return 'accessory';
     if (c.includes('jewel')) return 'jewel';
     if (c.includes('flask') || c.includes('charm') || c.includes('tincture')) return 'flask';
     if (c.includes('quiver')) return 'quiver';
@@ -455,6 +455,13 @@ export function parseItem(rawInput: string, opts?: { game?: GameId }): ParsedIte
     baseType = nameLines.join(' ').replace(/\s+/g, ' ').trim() || rarityLine;
   }
   if (!baseType) baseType = rarityLine;
+
+  // PoE 2 "Coin" items have a single base type, Prospero's Coin. Magic copies
+  // append the affix to the same line ("Prospero's Coin - Intricate Sigils"),
+  // which is not a valid trade-site base type on its own.
+  if (game === 'poe2' && itemClass && itemClass.trim().toLowerCase() === 'coin') {
+    baseType = "Prospero's Coin";
+  }
 
   const item: ParsedItem = {
     game,

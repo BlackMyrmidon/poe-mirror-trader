@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { withResolvedBaseType } from '../core/baseTypes';
 import { tradeWebUrl } from '../core/constants';
 import { findExchangeMatch } from '../core/format';
 import { parseItem } from '../core/itemParser';
@@ -74,6 +75,8 @@ const PriceCheckContext = createContext<PriceCheckContextValue | null>(null);
 
 const statsCache = new Map<GameId, TradeStat[]>();
 const statsInflight = new Map<GameId, Promise<TradeStat[]>>();
+const baseTypesCache = new Map<GameId, string[]>();
+const baseTypesInflight = new Map<GameId, Promise<string[]>>();
 
 export async function loadTradeStats(game: GameId): Promise<TradeStat[]> {
   const cached = statsCache.get(game);
@@ -90,6 +93,25 @@ export async function loadTradeStats(game: GameId): Promise<TradeStat[]> {
       statsInflight.delete(game);
     });
   statsInflight.set(game, promise);
+  return promise;
+}
+
+/** Official trade base types, used to strip Magic prefixes/suffixes from names. */
+export async function loadTradeBaseTypes(game: GameId): Promise<string[]> {
+  const cached = baseTypesCache.get(game);
+  if (cached) return cached;
+  const existing = baseTypesInflight.get(game);
+  if (existing) return existing;
+  const promise = api
+    .tradeBaseTypes(game)
+    .then((baseTypes) => {
+      baseTypesCache.set(game, baseTypes);
+      return baseTypes;
+    })
+    .finally(() => {
+      baseTypesInflight.delete(game);
+    });
+  baseTypesInflight.set(game, promise);
   return promise;
 }
 
@@ -256,8 +278,6 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
         setStage('idle');
         return;
       }
-      setParsed(item);
-      parsedRef.current = item;
       if (item.game !== game) setGame(item.game);
 
       const nextProfile = opts?.profile ?? profileRef.current;
@@ -265,8 +285,17 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       setProfile(nextProfile);
       setStage('parsing');
       try {
-        const stats = await loadTradeStats(item.game);
+        // Resolve Magic item base types against the official items list before
+        // building the query ("Frosted Amethyst Ring of X" -> "Amethyst Ring",
+        // "Prospero's Coin - Intricate Sigils" -> "Prospero's Coin").
+        const [stats, baseTypes] = await Promise.all([
+          loadTradeStats(item.game),
+          loadTradeBaseTypes(item.game).catch(() => [] as string[]),
+        ]);
         if (token !== runToken.current) return;
+        item = withResolvedBaseType(item, baseTypes);
+        setParsed(item);
+        parsedRef.current = item;
         const built = buildStatFilters(item, stats, nextProfile);
         setFilters(built.filters);
         filtersRef.current = built.filters;

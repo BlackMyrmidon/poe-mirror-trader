@@ -14,6 +14,7 @@ import { importPoe1Stash } from './stash';
 import {
   fetchBulkExchange,
   fetchListings,
+  fetchTradeItems,
   fetchTradeLeagues,
   fetchTradeStats,
   getLastRateLimit,
@@ -142,6 +143,13 @@ export async function handleApi(
       const game = queryGame(url);
       const stats = await fetchTradeStats(game);
       writeJson(res, 200, { stats });
+      return true;
+    }
+
+    if (method === 'GET' && path === '/api/trade/items') {
+      const game = queryGame(url);
+      const baseTypes = await fetchTradeItems(game);
+      writeJson(res, 200, { baseTypes });
       return true;
     }
 

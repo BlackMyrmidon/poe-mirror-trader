@@ -22,6 +22,7 @@ This page describes what each part of Exile Trader does and where the deliberate
 | Map / waystone check + stash regex | **Profiles, custom rules and regex copy** |
 | Stash regex presets | **Built-in presets + custom presets** |
 | Macros / notepad / stopwatch | **Built-in `F5` hideout teleport, custom macros and overlay mini tools** |
+| Magic items &amp; special classes | **Base-type resolution against the official item table, including PoE 2 `Coin` items such as `Prospero's Coin`** |
 | In-game overlay | **Compact 4-tab HUD with editable affix ranges, quick 75–100% similar-item searches, `Ctrl + Q` Wiki/PoE2DB lookup and trade-site links** |
 | Ads / telemetry / upsells | **None** |
 | Price-history charts | **7-day sparkline from poe.ninja; longer history not included** |
@@ -34,6 +35,7 @@ This page describes what each part of Exile Trader does and where the deliberate
    - After a search, the results header has **Open on PoE 1 / PoE 2 trade site** and **Copy link** buttons. They open the exact search URL for the current league and query (`pathofexile.com/trade/search/<league>/<id>` for PoE 1, `pathofexile.com/trade2/search/poe2/<league>/<id>` for PoE 2).
    - Under the item tooltip, **PoE Wiki / PoE2 Wiki**, **PoEDB / PoE2DB** and the class modifiers link (e.g. *Daggers mods*) open the matching item-type pages.
 2. Exile Trader detects the game from the text (`Item Class:` → PoE 2, otherwise PoE 1). If the workspace is on the other game, it offers a one-click switch so the right league and exchange rates load.
+   - **Magic item base types** are resolved against the official trade base-type table (`/api/trade/items`), so prefixes/suffixes are not sent as part of the base type. For example, `Frosted Amethyst Ring of the Salamander` searches as `Amethyst Ring` with Magic rarity, and `Prospero's Coin - Intricate Sigils` (PoE 2 `Coin` class) searches as `Prospero's Coin` with Magic rarity and its matched modifiers such as `+1 Charm Slot`. Coin items link to their wiki, PoE2DB item page and Coin class page in `Ctrl + Q` lookups.
 3. Modifiers are matched to the official trade stat table. Advanced-description metadata such as `{ Prefix Modifier "Virulent" (Tier: 5) — Life }` supplies tier, affix and roll range; plain copies still work using section order.
 4. **Pseudo filters** sum explicit-like modifiers into trade-site pseudo stats: total elemental resistance, total resistance, total life/mana/energy shield, total attributes. Implicits stay separate so they never inflate a pseudo threshold.
 5. **Default filters** are deliberately conservative: only high-impact modifiers (plus a pseudo total when it combines several resists) are enabled. Lower-impact mods and individual resistances remain one click away, so the first search returns comparable items instead of zero results.

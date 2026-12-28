@@ -65,6 +65,15 @@ describe('lookup URL helpers', () => {
     expect(card).toHaveLength(2);
   });
 
+  it("builds wiki, item and Coin class links for Prospero's Coin", () => {
+    const links = buildLookupLinks({ game: 'poe2', baseType: "Prospero's Coin", itemClass: 'Coin' });
+    expect(links.map((l) => l.url)).toEqual([
+      "https://www.poe2wiki.net/wiki/Prospero's_Coin",
+      "https://poe2db.tw/us/Prospero's_Coin",
+      'https://poe2db.tw/us/Coin',
+    ]);
+  });
+
   it('builds the official trade search URL for the right game and league', () => {
     expect(tradeWebUrl('poe1', 'Mercenaries', 'abc123')).toBe(
       'https://www.pathofexile.com/trade/search/Mercenaries/abc123',

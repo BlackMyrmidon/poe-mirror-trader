@@ -32,6 +32,7 @@ import { ListingCard } from '../components/ListingCard';
 import { LookupCard } from '../components/LookupCard';
 import { Sparkline } from '../components/Sparkline';
 import { BrandMark } from '../components/Brand';
+import { withResolvedBaseType } from '../core/baseTypes';
 import { GAMES, KIND_LABEL, tradeWebUrl } from '../core/constants';
 import {
   convertCurrency,
@@ -77,7 +78,7 @@ import { openExternalUrl } from '../lib/external';
 import { readStored } from '../lib/storage';
 import { loadOffers, addOffer, addSale, setOfferStatus, updateOffer } from '../lib/tracker';
 import { useApp } from '../state/AppContext';
-import { loadTradeStats } from '../state/PriceCheckContext';
+import { loadTradeBaseTypes, loadTradeStats } from '../state/PriceCheckContext';
 
 type HudTab = 'price' | 'alerts' | 'trades' | 'tools';
 
@@ -317,8 +318,12 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         return;
       }
       try {
-        const stats = await loadTradeStats(item.game);
+        const [stats, baseTypes] = await Promise.all([
+          loadTradeStats(item.game),
+          loadTradeBaseTypes(item.game).catch(() => [] as string[]),
+        ]);
         if (token !== runToken.current) return;
+        item = withResolvedBaseType(item, baseTypes);
         const built = buildStatFilters(item, stats, profile);
         await searchItemInternal(item, built.filters, token, profile, null);
       } catch (err) {

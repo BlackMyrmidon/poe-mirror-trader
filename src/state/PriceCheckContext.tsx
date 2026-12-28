@@ -337,14 +337,29 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
     [runSearchInternal],
   );
 
-  const updateFilter = useCallback((key: string, patch: Partial<StatFilter>) => {
-    setFilters((prev) => {
+  const updateFilter = useCallback(
+    (key: string, patch: Partial<StatFilter>) => {
+      const prev = filtersRef.current;
+      const target = prev.find((f) => f.key === key);
       const next = prev.map((f) => (f.key === key ? { ...f, ...patch } : f));
       filtersRef.current = next;
-      return next;
-    });
-    setIsDirty(true);
-  }, []);
+      setFilters(next);
+      // Ticking (or unticking) a derived DPS / defence / block threshold runs
+      // the search immediately, so the calculated value is in the query and
+      // the official trade-site link reflects it without an extra Apply click.
+      if (target?.derived && typeof patch.enabled === 'boolean') {
+        setIsDirty(false);
+        const item = parsedRef.current;
+        if (item && item.rarity !== 'currency' && item.category !== 'currency') {
+          const token = ++runToken.current;
+          void runSearchInternal(item, next, profileRef.current, listingTypeRef.current, token);
+        }
+        return;
+      }
+      setIsDirty(true);
+    },
+    [runSearchInternal],
+  );
 
   const runSearch = useCallback(async () => {
     const item = parsedRef.current;

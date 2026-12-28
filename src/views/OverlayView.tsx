@@ -528,24 +528,40 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   }
 
   function updateQuickFilter(key: string, patch: Partial<StatFilter>) {
-    setQuick((prev) => {
-      const filters = prev.filters.map((filter) => {
-        if (filter.key !== key) return filter;
-        const merged: StatFilter = { ...filter, ...patch };
-        // When a previously disabled affix is switched on, fill a sensible
-        // minimum from the currently selected tolerance (or 85% by default).
-        if (
-          patch.enabled === true &&
-          merged.value != null &&
-          merged.min == null &&
-          merged.max == null
-        ) {
-          merged.min = toleranceMinimum(merged, prev.tolerance ?? 85);
-        }
-        return merged;
-      });
-      return { ...prev, filters, isDirty: true, tolerance: null };
+    const prev = quickRef.current;
+    const target = prev.filters.find((f) => f.key === key);
+    const filters = prev.filters.map((filter) => {
+      if (filter.key !== key) return filter;
+      const merged: StatFilter = { ...filter, ...patch };
+      // When a previously disabled affix is switched on, fill a sensible
+      // minimum from the currently selected tolerance (or 85% by default).
+      if (
+        patch.enabled === true &&
+        merged.value != null &&
+        merged.min == null &&
+        merged.max == null
+      ) {
+        merged.min = toleranceMinimum(merged, prev.tolerance ?? 85);
+      }
+      return merged;
     });
+    const derivedToggle = Boolean(target?.derived && typeof patch.enabled === 'boolean');
+    const nextState: QuickState = derivedToggle
+      ? { ...prev, filters, isDirty: false }
+      : { ...prev, filters, isDirty: true, tolerance: null };
+    // Keep the ref in sync immediately so the follow-up search sees the toggle.
+    quickRef.current = nextState;
+    setQuick(nextState);
+    // Ticking / unticking a derived DPS or defence threshold searches
+    // immediately with that calculated value, updating the trade-site link.
+    if (derivedToggle) {
+      const item = prev.parsed;
+      if (!item || !prev.rawText) return;
+      if (item.rarity === 'currency' || item.category === 'currency') return;
+      if (prev.stage === 'parsing' || prev.stage === 'searching' || prev.stage === 'fetching') return;
+      const token = ++runToken.current;
+      void searchItemInternal(item, filters, token, prev.profile, prev.tolerance);
+    }
   }
 
   function applyQuickTolerance(percent: number) {
@@ -1423,7 +1439,7 @@ function HudAffixRanges({
               const title = filter.derived
                 ? `${filter.text} — calculated ${filter.value != null ? formatDerivedValue(filter.value) : '—'} from ${filter.contributors?.join(' ') ?? 'item properties'}. The min box starts at the profile percentage of this value. ${
                     filter.enabled ? 'Included' : 'Excluded'
-                  }; tick to include, edit min / max.`
+                  }; tick to include and search immediately, or edit min / max then Apply.`
                 : `${filter.text} — ${rolled}. ${
                     filter.enabled ? 'Included' : 'Excluded'
                   }; edit min / max, leave a box blank for no limit.`;

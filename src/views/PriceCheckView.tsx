@@ -1038,8 +1038,9 @@ function FiltersPanel({
 
       <div className="filters-footnote">
         <Info size={12} /> Pseudo filters sum similar modifiers (for example, all elemental resistances). Untick one to search
-        for a specific modifier instead. Physical DPS / Elemental DPS and Armour / Evasion Rating / Energy Shield options at the
-        bottom are off by default — tick one to use that single threshold. Values start at ~85% of the roll; edit min/max freely.
+        for a specific modifier instead. Physical DPS / Elemental DPS and Armour / Evasion Rating / Energy Shield / Chance to
+        Block options at the bottom are off by default — ticking one searches immediately with that calculated threshold and
+        updates the trade-site link. Values start at ~85% of the roll; edit min/max freely then press Apply.
       </div>
     </aside>
   );
@@ -1078,6 +1079,13 @@ function FilterRow({
           checked={filter.enabled}
           onChange={(e) => onUpdate(filter.key, { enabled: e.target.checked })}
           aria-label={`Enable ${filter.text}`}
+          title={
+            filter.derived
+              ? filter.enabled
+                ? 'Exclude this threshold and search again'
+                : 'Include this threshold and search immediately'
+              : undefined
+          }
         />
         <div className="filter-row__textwrap">
           <div

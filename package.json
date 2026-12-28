@@ -1,6 +1,6 @@
 {
   "name": "exile-trader",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "private": true,
   "description": "Fast, ad-free Path of Exile 1 & 2 trade companion and overlay.",
   "type": "module",

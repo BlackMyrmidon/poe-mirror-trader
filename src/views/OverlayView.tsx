@@ -31,7 +31,7 @@ import { OverlayTradesPane } from '../components/overlay/OverlayTradesPane';
 import { offerFromListingForOverlay } from '../components/overlay/overlayUtils';
 import type { OfferAction, WatchHit, WatchUi } from '../components/overlay/types';
 import { Sparkline } from '../components/Sparkline';
-import { withResolvedBaseType } from '../core/baseTypes';
+import { EMPTY_TRADE_BASE_TYPE_CATALOG, withResolvedBaseType } from '../core/baseTypes';
 import { DEFAULT_LISTING_AGE, GAMES, LISTING_AGES, LISTING_TYPES, tradeWebUrl } from '../core/constants';
 import {
   adaptivePrice,
@@ -376,7 +376,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       try {
         const [stats, baseTypes] = await Promise.all([
           loadTradeStats(item.game),
-          loadTradeBaseTypes(item.game).catch(() => [] as string[]),
+          loadTradeBaseTypes(item.game).catch(() => EMPTY_TRADE_BASE_TYPE_CATALOG),
         ]);
         if (token !== runToken.current) return;
         item = withResolvedBaseType(item, baseTypes);

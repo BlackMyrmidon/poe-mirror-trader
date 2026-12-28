@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { extractBaseTypes, resolveMagicBaseType, withResolvedBaseType } from '../src/core/baseTypes';
+import {
+  buildBaseTypeCatalog,
+  extractBaseTypes,
+  extractBaseTypesByGroup,
+  resolveMagicBaseType,
+  tradeGroupsForItem,
+  withResolvedBaseType,
+} from '../src/core/baseTypes';
 import { parseItem } from '../src/core/itemParser';
 import { buildStatFilters } from '../src/core/stats';
 import { buildTradeQuery } from '../src/core/tradeQuery';
@@ -24,6 +31,52 @@ Frosted Amethyst Ring of the Salamander
 Item Level: 55
 --------
 +9% to Chaos Resistance (implicit)`;
+
+const MAGIC_ARCHON_CROWN_TEXT = `Item Class: Helmets
+Rarity: Magic
+Hunter's Archon Crown of Convalescence
+--------
+Armour: 169
+Energy Shield: 47
+--------
+Requires: Level 61, 48 Str, 48 Int
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Hunter's" (Tier: 3) — Attack }
++302(237-346) to Accuracy Rating
+{ Suffix Modifier "of Convalescence" (Tier: 2) — Life }
+17(13.1-18) Life Regeneration per second`;
+
+const MAGIC_CROSSBOW_TEXT = `Item Class: Crossbows
+Rarity: Magic
+Hunter's Piercing Crossbow of Convalescence
+--------
+Physical Damage: 20-30
+Attacks per Second: 1.50
+--------
+Item Level: 68`;
+
+const GROUPED_ITEMS_PAYLOAD = {
+  result: [
+    {
+      id: 'weapon',
+      entries: [{ type: 'Piercing Crossbow' }, { type: 'Makeshift Crossbow' }, { type: 'Rusted Hatchet' }],
+    },
+    {
+      id: 'armour',
+      entries: [{ type: 'Archon Crown' }, { type: 'Runeforged Archon Crown' }, { type: 'Leather Vest' }],
+    },
+    {
+      id: 'accessory',
+      entries: [{ type: 'Amethyst Ring' }, { type: "Prospero's Coin" }],
+    },
+    {
+      id: 'gem',
+      entries: [{ type: 'Convalescence' }, { type: 'Archon' }, { type: 'Crossbow' }],
+    },
+  ],
+};
 
 const STATS: TradeStat[] = [
   { id: 'explicit.stat_554899692', text: '# Charm Slot (Global)', type: 'explicit' },
@@ -79,6 +132,16 @@ describe('magic item base type resolution', () => {
     expect(extractBaseTypes(null)).toEqual([]);
   });
 
+  it('keeps base types grouped by API item category', () => {
+    const groups = extractBaseTypesByGroup(GROUPED_ITEMS_PAYLOAD);
+    expect(groups.armour).toEqual(['Archon Crown', 'Runeforged Archon Crown', 'Leather Vest']);
+    expect(groups.gem).toEqual(['Convalescence', 'Archon', 'Crossbow']);
+    expect(groups.weapon).toEqual(['Piercing Crossbow', 'Makeshift Crossbow', 'Rusted Hatchet']);
+    const catalog = buildBaseTypeCatalog(GROUPED_ITEMS_PAYLOAD);
+    expect(catalog.baseTypesByGroup.armour).toContain('Archon Crown');
+    expect(catalog.baseTypes).toContain('Convalescence');
+  });
+
   it('picks the longest matching base type in a magic display name', () => {
     expect(resolveMagicBaseType('Frosted Amethyst Ring of the Salamander', baseTypes)).toBe('Amethyst Ring');
     expect(resolveMagicBaseType("Prospero's Coin - Intricate Sigils", baseTypes)).toBe("Prospero's Coin");
@@ -105,5 +168,95 @@ describe('magic item base type resolution', () => {
     const magic = parseItem(MAGIC_RING_TEXT);
     expect(withResolvedBaseType(magic, ['Some Other Base'])).toBe(magic);
     expect(withResolvedBaseType(magic, [])).toBe(magic);
+  });
+
+  it('resolves magic armour to Archon Crown instead of the gem named Convalescence', () => {
+    const item = parseItem(MAGIC_ARCHON_CROWN_TEXT);
+    expect(item.game).toBe('poe2');
+    expect(item.category).toBe('armour');
+    expect(tradeGroupsForItem(item)).toEqual(['armour']);
+    expect(item.baseType).toBe("Hunter's Archon Crown of Convalescence");
+
+    const catalog = buildBaseTypeCatalog(GROUPED_ITEMS_PAYLOAD);
+    // The flat list would pick the longer gem name from the suffix ("Convalescence").
+    expect(resolveMagicBaseType(item.baseType, catalog.baseTypes)).toBe('Convalescence');
+
+    const resolved = withResolvedBaseType(item, catalog);
+    expect(resolved.baseType).toBe('Archon Crown');
+    expect(resolved.typeLine).toBe('Archon Crown');
+    const query = buildTradeQuery(resolved, [], { profile: 'quick' });
+    expect(query.query.type).toBe('Archon Crown');
+    expect(query.query.name).toBeUndefined();
+    expect((query.query.filters as any).type_filters.filters.rarity.option).toBe('magic');
+  });
+
+  it('resolves magic weapons within the weapon group rather than matching gem names', () => {
+    const item = parseItem(MAGIC_CROSSBOW_TEXT);
+    expect(item.category).toBe('weapon');
+    expect(tradeGroupsForItem(item)).toEqual(['weapon']);
+    const catalog = buildBaseTypeCatalog(GROUPED_ITEMS_PAYLOAD);
+    const resolved = withResolvedBaseType(item, catalog);
+    expect(resolved.baseType).toBe('Piercing Crossbow');
+    const query = buildTradeQuery(resolved, [], { profile: 'quick' });
+    expect(query.query.type).toBe('Piercing Crossbow');
+    expect((query.query.filters as any).type_filters.filters.rarity.option).toBe('magic');
+  });
+
+  it('maps every equipment item class to the right API group', () => {
+    const classes: Array<[string, string[]]> = [
+      ['Helmets', ['armour']],
+      ['Body Armours', ['armour']],
+      ['Gloves', ['armour']],
+      ['Boots', ['armour']],
+      ['Shields', ['armour']],
+      ['Bucklers', ['armour']],
+      ['Foci', ['armour']],
+      ['Quivers', ['armour']],
+      ['Rings', ['accessory']],
+      ['Amulets', ['accessory']],
+      ['Belts', ['accessory']],
+      ['Coins', ['accessory']],
+      ['Daggers', ['weapon']],
+      ['Claws', ['weapon']],
+      ['Wands', ['weapon']],
+      ['Sceptres', ['weapon']],
+      ['Staves', ['weapon']],
+      ['Quarterstaves', ['weapon']],
+      ['Bows', ['weapon']],
+      ['Crossbows', ['weapon']],
+      ['Spears', ['weapon']],
+      ['Flails', ['weapon']],
+      ['One Hand Swords', ['weapon']],
+      ['Two Hand Axes', ['weapon']],
+      ['Two Hand Maces', ['weapon']],
+      ['Jewels', ['jewel']],
+      ['Life Flasks', ['flask']],
+      ['Charms', ['flask']],
+      ['Tinctures', ['tincture']],
+      ['Waystones', ['map']],
+      ['Tablets', ['map']],
+      ['Maps', ['map']],
+    ];
+    for (const [itemClass, expected] of classes) {
+      const item = parseItem(`Item Class: ${itemClass}\nRarity: Magic\nX`);
+      expect(tradeGroupsForItem(item), itemClass).toEqual(expected);
+    }
+  });
+
+  it('resolves PoE 1 copies without Item Class across magic-capable groups', () => {
+    const catalog = buildBaseTypeCatalog(GROUPED_ITEMS_PAYLOAD);
+    const crown = parseItem(`Rarity: Magic\nHunter's Archon Crown of Convalescence\n--------\nItem Level: 80`);
+    expect(crown.itemClass).toBeUndefined();
+    expect(crown.category).toBe('armour');
+    expect(withResolvedBaseType(crown, catalog).baseType).toBe('Archon Crown');
+
+    // The category heuristic sees "Hatchet" as a helmet, but without an Item
+    // Class line the weapon group must still be searched.
+    const hatchet = parseItem(`Rarity: Magic\nHunter's Rusted Hatchet of Convalescence\n--------\nItem Level: 80`);
+    expect(hatchet.itemClass).toBeUndefined();
+    expect(hatchet.category).toBe('armour');
+    const resolved = withResolvedBaseType(hatchet, catalog);
+    expect(resolved.baseType).toBe('Rusted Hatchet');
+    expect(buildTradeQuery(resolved, [], { profile: 'quick' }).query.type).toBe('Rusted Hatchet');
   });
 });

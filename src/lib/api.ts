@@ -10,6 +10,7 @@ import type {
   TradeSearchResult,
   TradeStat,
 } from '../core/types';
+import type { TradeBaseTypeCatalog, TradeBaseTypeGroups } from '../core/baseTypes';
 import type { EconomyOverview } from '../../server/ninja';
 import type { StashImportResult } from '../../server/stash';
 
@@ -78,9 +79,14 @@ export const api = {
     return data.stats;
   },
 
-  async tradeBaseTypes(game: GameId): Promise<string[]> {
-    const data = await request<{ baseTypes: string[] }>(`/api/trade/items?game=${game}`);
-    return data.baseTypes;
+  async tradeBaseTypes(game: GameId): Promise<TradeBaseTypeCatalog> {
+    const data = await request<{ baseTypes?: string[]; baseTypesByGroup?: TradeBaseTypeGroups }>(
+      `/api/trade/items?game=${game}`,
+    );
+    return {
+      baseTypes: data.baseTypes ?? [],
+      baseTypesByGroup: data.baseTypesByGroup ?? {},
+    };
   },
 
   search: (body: { game: GameId; league: string; query: TradeQuery }) =>

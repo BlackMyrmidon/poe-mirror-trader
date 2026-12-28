@@ -32,6 +32,17 @@ Item Level: 80
 { Prefix Modifier "Tyrannical" (Tier: 2) — Damage, Physical, Attack }
 165(155-169)% increased Physical Damage`;
 
+const MAGIC_ARCHON_CROWN = `Item Class: Helmets
+Rarity: Magic
+Hunter's Archon Crown of Convalescence
+--------
+Armour: 169
+Energy Shield: 47
+--------
+Requires: Level 61, 48 Str, 48 Int
+--------
+Item Level: 80`;
+
 let passed = 0;
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -142,7 +153,18 @@ await page.route('**/api/trade/stats*', (route) =>
   }),
 );
 await page.route('**/api/trade/items*', (route) =>
-  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ baseTypes: [] }) }),
+  route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      baseTypes: ['Archon Crown', 'Piercing Crossbow', 'Convalescence'],
+      baseTypesByGroup: {
+        armour: ['Archon Crown'],
+        weapon: ['Piercing Crossbow'],
+        gem: ['Convalescence'],
+      },
+    }),
+  }),
 );
 await page.route('**/api/leagues*', (route) =>
   route.fulfill({
@@ -416,6 +438,23 @@ try {
     (await page.locator('.history-item').count()) === 0 && (await page.locator('.history-empty').count()) === 1,
     'Clear all empties the price history',
   );
+
+  console.log('Magic item base type resolution');
+  await page.getByRole('button', { name: /Edit text/ }).click();
+  await page.locator('.paste-box textarea').fill(MAGIC_ARCHON_CROWN);
+  await page.getByRole('button', { name: /^Check item$/ }).click();
+  await page.waitForTimeout(800);
+  const archonQuery = searches.at(-1)?.body?.query?.query;
+  const archonFilters = archonQuery?.filters?.type_filters?.filters;
+  assert(
+    archonQuery?.type === 'Archon Crown' &&
+      archonQuery?.name === undefined &&
+      archonFilters?.rarity?.option === 'magic',
+    'magic helmet searches by base type Archon Crown with Magic rarity instead of the gem suffix Convalescence',
+  );
+  await page.getByRole('button', { name: 'Clear price history' }).click();
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  await page.waitForTimeout(150);
 
   console.log('Overlay preview: derived DPS auto-search');
   await page.goto(`${server.url}/?view=campaign`, { waitUntil: 'domcontentloaded' });

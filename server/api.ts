@@ -9,7 +9,7 @@ import { importPoe1Stash } from './stash';
 import {
   fetchBulkExchange,
   fetchListings,
-  fetchTradeItems,
+  fetchTradeBaseTypeCatalog,
   fetchTradeLeagues,
   fetchTradeStats,
   getLastRateLimit,
@@ -143,8 +143,8 @@ export async function handleApi(
 
     if (method === 'GET' && path === '/api/trade/items') {
       const game = queryGame(url);
-      const baseTypes = await fetchTradeItems(game);
-      writeJson(res, 200, { baseTypes });
+      const catalog = await fetchTradeBaseTypeCatalog(game);
+      writeJson(res, 200, catalog);
       return true;
     }
 

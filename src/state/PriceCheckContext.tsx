@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { withResolvedBaseType } from '../core/baseTypes';
+import { EMPTY_TRADE_BASE_TYPE_CATALOG, withResolvedBaseType, type TradeBaseTypeCatalog } from '../core/baseTypes';
 import { DEFAULT_LISTING_AGE, tradeWebUrl } from '../core/constants';
 import { findExchangeMatch } from '../core/format';
 import { parseItem } from '../core/itemParser';
@@ -77,8 +77,8 @@ const PriceCheckContext = createContext<PriceCheckContextValue | null>(null);
 
 const statsCache = new Map<GameId, TradeStat[]>();
 const statsInflight = new Map<GameId, Promise<TradeStat[]>>();
-const baseTypesCache = new Map<GameId, string[]>();
-const baseTypesInflight = new Map<GameId, Promise<string[]>>();
+const baseTypesCache = new Map<GameId, TradeBaseTypeCatalog>();
+const baseTypesInflight = new Map<GameId, Promise<TradeBaseTypeCatalog>>();
 
 export async function loadTradeStats(game: GameId): Promise<TradeStat[]> {
   const cached = statsCache.get(game);
@@ -98,8 +98,8 @@ export async function loadTradeStats(game: GameId): Promise<TradeStat[]> {
   return promise;
 }
 
-/** Official trade base types, used to strip Magic prefixes/suffixes from names. */
-export async function loadTradeBaseTypes(game: GameId): Promise<string[]> {
+/** Official trade base types grouped by item category, used to strip Magic prefixes/suffixes from names. */
+export async function loadTradeBaseTypes(game: GameId): Promise<TradeBaseTypeCatalog> {
   const cached = baseTypesCache.get(game);
   if (cached) return cached;
   const existing = baseTypesInflight.get(game);
@@ -366,12 +366,12 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       setProfile(nextProfile);
       setStage('parsing');
       try {
-        // Resolve Magic item base types against the official items list before
-        // building the query ("Frosted Amethyst Ring of X" -> "Amethyst Ring",
-        // "Prospero's Coin - Intricate Sigils" -> "Prospero's Coin").
+        // Resolve Magic item base types within the item's own class/category
+        // before building the query ("Frosted Amethyst Ring of X" -> "Amethyst
+        // Ring", "Prospero's Coin - Intricate Sigils" -> "Prospero's Coin").
         const [stats, baseTypes] = await Promise.all([
           loadTradeStats(item.game),
-          loadTradeBaseTypes(item.game).catch(() => [] as string[]),
+          loadTradeBaseTypes(item.game).catch(() => EMPTY_TRADE_BASE_TYPE_CATALOG),
         ]);
         if (token !== runToken.current) return;
         item = withResolvedBaseType(item, baseTypes);

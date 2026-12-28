@@ -1,4 +1,4 @@
-import { extractBaseTypes } from '../src/core/baseTypes';
+import { buildBaseTypeCatalog, type TradeBaseTypeCatalog } from '../src/core/baseTypes';
 import { tradeExchangeUrl, tradeSearchUrl } from '../src/core/constants';
 import { parseTradeMarkup } from '../src/core/format';
 import { fillBulkWhisper } from '../src/core/whisper';
@@ -86,15 +86,19 @@ export async function fetchTradeStats(game: GameId): Promise<TradeStat[]> {
   return value;
 }
 
-/** Official base-type list for both games, used to resolve Magic item names. */
-export async function fetchTradeItems(game: GameId): Promise<string[]> {
+/**
+ * Official base-type catalog for both games, grouped by the API's item
+ * category (`armour`, `weapon`, `accessory`, `gem`, …), used to resolve Magic
+ * item names within the right item class.
+ */
+export async function fetchTradeBaseTypeCatalog(game: GameId): Promise<TradeBaseTypeCatalog> {
   const { value } = await cache.getOrSet(
     `trade:items:${game}`,
     24 * 60 * 60 * 1000,
     async () => {
       const base = game === 'poe1' ? 'https://www.pathofexile.com/api/trade' : 'https://www.pathofexile.com/api/trade2';
       const { data } = await httpJson<unknown>(`${base}/data/items`);
-      return extractBaseTypes(data);
+      return buildBaseTypeCatalog(data);
     },
     { staleMs: 7 * 24 * 60 * 60 * 1000 },
   );

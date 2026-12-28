@@ -9,9 +9,9 @@
   "author": "PoE Mirror Trader contributors",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "build": "tsc --noEmit && vite build && node scripts/build-electron.mjs --prod && node scripts/build-server.mjs",
+    "build": "tsc --noEmit && node scripts/build-game-watcher.mjs && vite build && node scripts/build-electron.mjs --prod && node scripts/build-server.mjs",
     "build:web": "tsc --noEmit && vite build",
-    "build:electron": "node scripts/build-electron.mjs --prod",
+    "build:electron": "node scripts/build-game-watcher.mjs && node scripts/build-electron.mjs --prod",
     "preview": "vite preview",
     "start": "node scripts/start-server.mjs",
     "electron:dev": "node scripts/dev-electron.mjs",

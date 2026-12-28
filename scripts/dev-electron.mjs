@@ -11,6 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 process.chdir(root);
 process.env.VITE_DEV_SERVER_URL = 'http://127.0.0.1:5173';
 
+await import('./build-game-watcher.mjs');
 await import('./build-electron.mjs');
 
 const vite = await createServer({

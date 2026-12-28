@@ -1,4 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 
 export interface GameWatcherState {
   gameActive: boolean;
@@ -17,24 +19,111 @@ export interface GameWatcherService {
 
 const IS_GAME_TITLE = /Path of Exile/i;
 const IS_OUR_TITLE = /PoE Mirror Trader/i;
+const HELPER_NAME = 'poe-mirror-trader-watcher.exe';
+
+function resolveNativeHelper(): string | null {
+  if (process.platform !== 'win32') return null;
+  const candidates = [
+    process.resourcesPath ? path.join(process.resourcesPath, HELPER_NAME) : '',
+    path.join(__dirname, '..', 'build', 'bin', HELPER_NAME),
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate)) return candidate;
+    } catch {
+      // ignore unreadable candidate
+    }
+  }
+  return null;
+}
 
 /**
- * Watches the real Windows foreground window and running game windows through a
- * single long-lived PowerShell helper. This is what lets hotkeys stay dormant
- * while the user is in other apps and become active only when Path of Exile
- * (or the overlay itself) has focus.
+ * Watches the real Windows foreground window and running game windows.
+ * Prefers the tiny compiled helper (a few MB of memory, fast startup) and
+ * falls back to the built-in PowerShell helper when the binary is unavailable
+ * or fails to start. This is what lets hotkeys stay dormant while the user is
+ * in other apps and become active only when Path of Exile (or the overlay
+ * itself) has focus.
  */
 export function createGameWatcher({ onChange, isQuitting }: GameWatcherOptions): GameWatcherService {
   let proc: ChildProcess | null = null;
   let stopped = false;
 
-  function start(): void {
-    if (stopped || proc) return;
-    if (process.platform !== 'win32') {
-      // Window-title APIs differ on Linux/macOS; keep hotkeys available there.
-      onChange({ gameActive: true, gameRunning: true });
-      return;
+  function handleOutputLine(line: string): void {
+    if (!line || !line.startsWith('{')) return;
+    try {
+      const data = JSON.parse(line) as { fg?: string; titles?: string | string[] };
+      const titles = Array.isArray(data.titles) ? data.titles : data.titles ? [data.titles] : [];
+      const gameRunning = titles.some((t) => IS_GAME_TITLE.test(t) && !IS_OUR_TITLE.test(t));
+      const fg = String(data.fg ?? '');
+      const gameActive = IS_GAME_TITLE.test(fg) && !IS_OUR_TITLE.test(fg);
+      onChange({ gameActive, gameRunning });
+    } catch {
+      // Ignore partial/non-JSON lines from the helper.
     }
+  }
+
+  function attachLineReader(child: ChildProcess, onOutput: () => void): void {
+    let buffer = '';
+    child.stdout?.on('data', (chunk: Buffer) => {
+      buffer += chunk.toString('utf8');
+      let newline = buffer.indexOf('\n');
+      while (newline >= 0) {
+        const line = buffer.slice(0, newline).trim();
+        buffer = buffer.slice(newline + 1);
+        newline = buffer.indexOf('\n');
+        if (!line) continue;
+        onOutput();
+        handleOutputLine(line);
+      }
+    });
+  }
+
+  function startNativeHelper(helperPath: string): boolean {
+    let child: ChildProcess;
+    try {
+      child = spawn(helperPath, [String(process.pid)], {
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+    } catch (error) {
+      console.warn('[game-watcher] Could not start native helper; falling back to PowerShell:', error);
+      return false;
+    }
+    proc = child;
+    let receivedOutput = false;
+    let failed = false;
+    const fallback = () => {
+      if (failed) return;
+      failed = true;
+      if (proc === child) proc = null;
+      if (stopped || isQuitting()) return;
+      startPowerShell();
+    };
+    attachLineReader(child, () => {
+      receivedOutput = true;
+    });
+    child.on('error', (error) => {
+      console.warn('[game-watcher] Native helper error:', error);
+      if (!receivedOutput) fallback();
+    });
+    child.on('exit', () => {
+      if (proc === child) proc = null;
+      if (stopped || isQuitting()) return;
+      if (!receivedOutput) {
+        console.warn('[game-watcher] Native helper exited before reporting; falling back to PowerShell.');
+        fallback();
+        return;
+      }
+      setTimeout(() => {
+        if (!stopped && !proc) start();
+      }, 5000);
+    });
+    return true;
+  }
+
+  function startPowerShell(): void {
+    if (stopped || proc) return;
     const parentPid = process.pid;
     const script = `
 $sig = @"
@@ -75,38 +164,31 @@ while (Get-Process -Id ${parentPid} -ErrorAction SilentlyContinue) {
       console.warn('[game-watcher] Could not start PowerShell foreground watcher:', error);
       return;
     }
-    let buffer = '';
-    proc.stdout?.on('data', (chunk: Buffer) => {
-      buffer += chunk.toString('utf8');
-      let newline = buffer.indexOf('\n');
-      while (newline >= 0) {
-        const line = buffer.slice(0, newline).trim();
-        buffer = buffer.slice(newline + 1);
-        newline = buffer.indexOf('\n');
-        if (!line || !line.startsWith('{')) continue;
-        try {
-          const data = JSON.parse(line) as { fg?: string; titles?: string | string[] };
-          const titles = Array.isArray(data.titles) ? data.titles : data.titles ? [data.titles] : [];
-          const gameRunning = titles.some((t) => IS_GAME_TITLE.test(t) && !IS_OUR_TITLE.test(t));
-          const fg = String(data.fg ?? '');
-          const gameActive = IS_GAME_TITLE.test(fg) && !IS_OUR_TITLE.test(fg);
-          onChange({ gameActive, gameRunning });
-        } catch {
-          // Ignore partial/non-JSON lines from the helper.
-        }
-      }
-    });
-    proc.on('exit', () => {
-      proc = null;
+    const child = proc;
+    attachLineReader(child, () => undefined);
+    child.on('exit', () => {
+      if (proc === child) proc = null;
       if (!stopped && !isQuitting()) {
         setTimeout(() => {
           if (!stopped && !proc) start();
         }, 5000);
       }
     });
-    proc.on('error', (error) => {
+    child.on('error', (error) => {
       console.warn('[game-watcher] Helper error:', error);
     });
+  }
+
+  function start(): void {
+    if (stopped || proc) return;
+    if (process.platform !== 'win32') {
+      // Window-title APIs differ on Linux/macOS; keep hotkeys available there.
+      onChange({ gameActive: true, gameRunning: true });
+      return;
+    }
+    const helperPath = resolveNativeHelper();
+    if (helperPath && startNativeHelper(helperPath)) return;
+    startPowerShell();
   }
 
   function stop(): void {

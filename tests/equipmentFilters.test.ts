@@ -118,6 +118,46 @@ describe('equipment threshold filters (pseudo DPS / defences)', () => {
     expect((q2.query.filters as any).equipment_filters.filters.pdps).toEqual({ min: 100, max: 150 });
   });
 
+  it('shows the actual calculated DPS and keeps Quick min at 85% (Soul Skewer example)', () => {
+    const item = parseItem(`Item Class: Daggers
+Rarity: Rare
+Soul Skewer
+Ritual Dagger
+--------
+Quality: +20% (augmented)
+Physical Damage: 121-286 (augmented)
+Lightning Damage: 3-80 (lightning)
+Chaos Damage: 19-29 (chaos)
+Critical Hit Chance: 16.00%
+Attacks per Second: 1.70
+--------
+Requires: Level 78, 65 (augmented) Dex, 52 (augmented) Int
+--------
+Sockets: S
+--------
+Item Level: 80`);
+    const exact = deriveEquipmentFilters(item, 'exact');
+    const exactPhys = exact.find((f) => f.tradeFilterId === 'pdps')!;
+    const exactEle = exact.find((f) => f.tradeFilterId === 'edps')!;
+    // 121-286 avg = 203.5; * 1.70 APS = 345.95 PDPS. Chaos is not elemental.
+    expect(exactPhys.value).toBe(345.95);
+    expect(exactPhys.min).toBe(345.95);
+    expect(exactPhys.contributors?.[0]).toBe(
+      '121–286 physical damage × 1.7 attacks per second = 345.95 DPS',
+    );
+    // 3-80 avg = 41.5; * 1.70 APS = 70.55 EDPS.
+    expect(exactEle.value).toBe(70.55);
+    expect(exactEle.min).toBe(70.55);
+    const quick = deriveEquipmentFilters(item, 'quick');
+    // Quick 85%: 345.95 * 0.85 = 294.0575 -> 294.0; 70.55 * 0.85 = 59.9675 -> 59.9
+    expect(quick.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(294);
+    expect(quick.find((f) => f.tradeFilterId === 'edps')?.min).toBe(59.9);
+    // The 100% tolerance chip restores the full calculated value.
+    const full = applyTolerance(quick, 100);
+    expect(full.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(345.95);
+    expect(full.find((f) => f.tradeFilterId === 'edps')?.min).toBe(70.55);
+  });
+
   it('only offers Elemental DPS when the weapon has no physical damage', () => {
     const item = parseItem(POE2_ELEMENTAL_WEAPON);
     const derived = deriveEquipmentFilters(item, 'quick');
@@ -151,9 +191,10 @@ Item Level: 76`);
     const ele = derived.find((f) => f.tradeFilterId === 'edps')!;
     expect(phys.value).toBe(279.6);
     expect(phys.min).toBe(279.6);
-    expect(phys.contributors?.[0]).toBe('177–289 physical damage × 1.2 attacks per second');
+    expect(phys.contributors?.[0]).toBe('177–289 physical damage × 1.2 attacks per second = 279.6 DPS');
     expect(ele.value).toBe(68.4);
-    expect(ele.contributors?.[0]).toBe('39–75 elemental damage × 1.2 attacks per second');
+    expect(ele.min).toBe(68.4);
+    expect(ele.contributors?.[0]).toBe('39–75 elemental damage × 1.2 attacks per second = 68.4 DPS');
     // Quick scaling keeps one decimal: 279.6 * 85% = 237.66 -> 237.6.
     const quick = deriveEquipmentFilters(item, 'quick');
     expect(quick.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(237.6);

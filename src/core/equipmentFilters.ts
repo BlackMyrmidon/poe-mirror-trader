@@ -52,6 +52,11 @@ function formatAps(aps: number): string {
   return Number.isInteger(aps) ? String(aps) : String(Number(aps.toFixed(2)));
 }
 
+/** Compact display of a calculated derived value (up to 2 decimals, trimmed). */
+export function formatDerivedValue(value: number): string {
+  return String(Number(value.toFixed(2)));
+}
+
 function derivedFilter(
   item: ParsedItem,
   profile: ProfileId,
@@ -68,9 +73,18 @@ function derivedFilter(
     : Math.floor(Number(rawValue.toFixed(2)) + 1e-9);
   if (!Number.isFinite(value) || value <= 0) return null;
   const factor = profile === 'quick' ? 0.85 : profile === 'broad' ? 0.65 : 1;
-  const min = isDps
-    ? Math.max(1, Math.floor(value * factor * 10 + 1e-9) / 10)
-    : Math.max(1, Math.floor(value * factor));
+  // Exact (100%) keeps the full calculated precision (e.g. 345.95 PDPS);
+  // Quick/Broad scale DPS to one decimal and defences to whole numbers.
+  const min =
+    factor >= 1
+      ? value
+      : isDps
+        ? Math.max(1, Math.floor(value * factor * 10 + 1e-9) / 10)
+        : Math.max(1, Math.floor(value * factor));
+  const contributorLines =
+    isDps && contributors.length
+      ? [`${contributors[0]} = ${formatDerivedValue(value)} DPS`]
+      : contributors;
   const weaponFilter = id === 'pdps' || id === 'edps';
   const tradeGroup =
     item.game === 'poe2' ? 'equipment_filters' : weaponFilter ? 'weapon_filters' : 'armour_filters';
@@ -89,7 +103,7 @@ function derivedFilter(
     tradeGroup,
     tradeFilterId: id,
     weight: 50,
-    contributors,
+    contributors: contributorLines,
   };
 }
 

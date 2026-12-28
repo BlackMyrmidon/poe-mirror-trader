@@ -34,6 +34,7 @@ import { Sparkline } from '../components/Sparkline';
 import { BrandMark } from '../components/Brand';
 import { withResolvedBaseType } from '../core/baseTypes';
 import { GAMES, KIND_LABEL, LISTING_TYPES, tradeWebUrl } from '../core/constants';
+import { formatDerivedValue } from '../core/equipmentFilters';
 import {
   adaptivePrice,
   convertCurrency,
@@ -1447,6 +1448,14 @@ function HudAffixRanges({
                   />
                   <div className="hud-affix__label" title={title}>
                     <span className="hud-affix__name">{label}</span>
+                    {filter.derived && filter.value != null && (
+                      <span
+                        className="hud-affix__calc"
+                        title="Calculated from the item before tolerance scaling"
+                      >
+                        = {formatDerivedValue(filter.value)}
+                      </span>
+                    )}
                     {tag && <span className={cx('hud-affix__tag', filter.pseudo && 'is-pseudo')}>{tag}</span>}
                   </div>
                   <input

@@ -605,6 +605,14 @@
   opacity: 1;
 }
 
+.tag--calc {
+  color: #f2d18d;
+  background: rgba(228, 179, 90, 0.16);
+  letter-spacing: 0;
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+}
+
 .filter-row__top {
   display: flex;
   align-items: flex-start;

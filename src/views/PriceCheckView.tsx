@@ -35,6 +35,7 @@ import {
   primaryToCurrency,
   shortCurrency,
 } from '../core/format';
+import { formatDerivedValue } from '../core/equipmentFilters';
 import { buildLookupLinks } from '../core/lookup';
 import type { ModImpact } from '../core/pricing';
 import { SAMPLE_ITEMS } from '../core/sampleItems';
@@ -1086,6 +1087,14 @@ function FilterRow({
               <span className="tag">{KIND_LABEL[filter.kind] ?? filter.kind}</span>
             )}
             <span>{filter.pseudo ? filter.text.split(':')[0] : filter.text}</span>
+            {filter.derived && filter.value != null && (
+              <span
+                className="tag tag--calc"
+                title="Calculated from the item before tolerance scaling (the min box below starts at the profile percentage of this value)"
+              >
+                = {formatDerivedValue(filter.value)}
+              </span>
+            )}
           </div>
           {filter.pseudo && filter.contributors && (
             <div className="filter-row__contrib" title={filter.contributors.join(' + ')}>

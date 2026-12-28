@@ -619,6 +619,18 @@ html.overlay-window #root {
   background: rgba(228, 179, 90, 0.055);
 }
 
+.hud-affix__calc {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 4px;
+  color: #f2d18d;
+  background: rgba(228, 179, 90, 0.15);
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
 .hud-affix.is-derived:not(.is-on) {
   opacity: 0.55;
   border-style: dashed;

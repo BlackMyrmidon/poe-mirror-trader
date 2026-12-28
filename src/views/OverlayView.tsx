@@ -1420,9 +1420,13 @@ function HudAffixRanges({
                   : filter.pseudo
                     ? `rolled sum ${filter.value}`
                     : `rolled ${filter.value}`;
-              const title = `${filter.text} — ${rolled}. ${
-                filter.enabled ? 'Included' : 'Excluded'
-              }; edit min / max, leave a box blank for no limit.`;
+              const title = filter.derived
+                ? `${filter.text} — calculated ${filter.value != null ? formatDerivedValue(filter.value) : '—'} from ${filter.contributors?.join(' ') ?? 'item properties'}. The min box starts at the profile percentage of this value. ${
+                    filter.enabled ? 'Included' : 'Excluded'
+                  }; tick to include, edit min / max.`
+                : `${filter.text} — ${rolled}. ${
+                    filter.enabled ? 'Included' : 'Excluded'
+                  }; edit min / max, leave a box blank for no limit.`;
               const setBound = (field: 'min' | 'max', raw: string) => {
                 const parsed = parseBound(raw);
                 if (parsed !== null) onUpdate(filter.key, { [field]: parsed });
@@ -1451,7 +1455,7 @@ function HudAffixRanges({
                     {filter.derived && filter.value != null && (
                       <span
                         className="hud-affix__calc"
-                        title="Calculated from the item before tolerance scaling"
+                        title="Calculated from the item's shown damage (quality and local modifiers already included) × attacks per second, before tolerance scaling"
                       >
                         = {formatDerivedValue(filter.value)}
                       </span>

@@ -70,7 +70,7 @@ describe('equipment threshold filters (pseudo DPS / defences)', () => {
     // ((10+20)/2 + (30+50)/2) * 1.60 = 55 * 1.60 = 88
     expect(ele.value).toBe(88);
     expect(ele.min).toBe(74.8);
-    expect(ele.contributors?.[0]).toMatch(/10–20, 30–50 elemental damage × 1\.6 attacks per second/);
+    expect(ele.contributors?.[0]).toBe('10–20, 30–50 elemental (mods incl.) × 1.6 APS = 88 DPS');
   });
 
   it('keeps derived options disabled in every profile, including exact', () => {
@@ -143,7 +143,7 @@ Item Level: 80`);
     expect(exactPhys.value).toBe(345.95);
     expect(exactPhys.min).toBe(345.95);
     expect(exactPhys.contributors?.[0]).toBe(
-      '121–286 physical damage × 1.7 attacks per second = 345.95 DPS',
+      '121–286 phys (quality & mods incl.) × 1.7 APS = 345.95 DPS',
     );
     // 3-80 avg = 41.5; * 1.70 APS = 70.55 EDPS.
     expect(exactEle.value).toBe(70.55);
@@ -191,10 +191,10 @@ Item Level: 76`);
     const ele = derived.find((f) => f.tradeFilterId === 'edps')!;
     expect(phys.value).toBe(279.6);
     expect(phys.min).toBe(279.6);
-    expect(phys.contributors?.[0]).toBe('177–289 physical damage × 1.2 attacks per second = 279.6 DPS');
+    expect(phys.contributors?.[0]).toBe('177–289 phys (quality & mods incl.) × 1.2 APS = 279.6 DPS');
     expect(ele.value).toBe(68.4);
     expect(ele.min).toBe(68.4);
-    expect(ele.contributors?.[0]).toBe('39–75 elemental damage × 1.2 attacks per second = 68.4 DPS');
+    expect(ele.contributors?.[0]).toBe('39–75 elemental (mods incl.) × 1.2 APS = 68.4 DPS');
     // Quick scaling keeps one decimal: 279.6 * 85% = 237.66 -> 237.6.
     const quick = deriveEquipmentFilters(item, 'quick');
     expect(quick.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(237.6);

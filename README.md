@@ -144,7 +144,21 @@ Price Check and the overlay affix editor append extra **PSEUDO** threshold rows 
 | `Chance to Block` (shields, targes, bucklers, foci, etc.) | **Chance to Block** (intrinsic block) | `block` |
 
 - The rows are **grayed out and ticked off by default** in every profile (including Exact Match) — they are never auto-enabled. Tick one (and press **Apply changes & search** in Price Check, or **Apply & search** in the overlay) to filter by that single number instead of many individual modifiers.
-- **Accuracy / quality / attack speed:** DPS is calculated from the clipboard's already **quality- and modifier-adjusted hit damage** (`Physical Damage`, `Elemental Damage`, or the separate `Fire/Cold/Lightning Damage` lines) multiplied by the displayed `Attacks per Second`. A 20% quality weapon's shown hit damage already includes the quality bonus, so it is counted exactly once, not doubled; local attack-speed modifiers are already in the shown attacks-per-second value. For example, `177-289` physical at `1.20` APS → **279.6 Physical DPS**, and `39-75` cold at `1.20` APS → **68.4 Elemental DPS**.
+- **Accuracy / quality / increased / flat damage / attack speed:** DPS is calculated from the clipboard's already **fully modified hit damage** (`Physical Damage`, `Elemental Damage`, or the separate `Fire/Cold/Lightning Damage` lines) multiplied by the displayed `Attacks Per Second`. In Path of Exile 2, local `% increased Physical Damage` and flat `Adds X to Y Physical Damage` are applied to the weapon's base hit damage, and 20% weapon quality is a separate **20% more Physical Damage** multiplier (1% more per quality for martial weapons). All of that is already reflected in the shown `Physical Damage: 121-286` line, so multiplying it by `1.70` APS includes every one of those factors exactly once. A 20% quality weapon's shown hit damage already includes the quality bonus, so it is counted exactly once, not doubled; local attack-speed modifiers are already in the shown attacks-per-second value. For example, `177-289` physical at `1.20` APS → **279.6 Physical DPS**, and `39-75` cold at `1.20` APS → **68.4 Elemental DPS**.
+
+#### Worked example — `Soul Skewer` Ritual Dagger
+
+| Step | Physical | Notes |
+| --- | --- | --- |
+| Base Ritual Dagger | 20–53 | 1.70 APS base |
+| Add local flat physical (`Adds 18 to 37`) | 38–90 | base + flat |
+| Apply `165% increased Physical Damage` | 100.7–238.5 | × 2.65 (local increased is additive with itself, not with global stats) |
+| Apply 20% quality | 120.84–286.2 | × 1.20 **more** Physical (PoE 2 martial weapon quality) → shown as **121–286** |
+| Multiply by `Attacks per Second: 1.70` | avg `203.5 × 1.70` = **345.95 PDPS** | shown as `= 345.95`; Quick min 85% = `294` |
+| Lightning `Adds 3 to 80` | avg `41.5 × 1.70` = **70.55 EDPS** | no increased lightning or quality multiplier on elemental |
+| Chaos `19–29` | not in PDPS/EDPS | Chaos is neither Physical nor Elemental DPS |
+
+The clipboard's `Physical Damage` property is the game's final displayed value (base + local flat + local increased + quality). That is why there is no separate "multiply by 1.2 quality" step in the app: doing that again would double-count quality. The row's contributor line now reads e.g. `121–286 phys (quality & mods incl.) × 1.7 APS = 345.95 DPS`.
 - DPS keeps up to 2 decimals (e.g. `279.6`); Quick ~85% / Broad ~65% / Exact 100% scaling keeps 1 decimal for Quick/Broad while Exact keeps the full value. Each derived row displays the **raw calculated value** as a gold `= value` badge and in the contributor line (for example `121–286 physical damage × 1.7 attacks per second = 345.95 DPS`); the **min box** starts at the profile percentage of that value, so at Quick it shows `294` for a `345.95` DPS weapon — that is 85%, not the raw DPS. Click **100%** or switch to **Exact Match** to get the full `345.95`. Armour, Evasion, Energy Shield and Chance to Block are whole numbers. Edit min/max freely. The **75/80/85/90/100%** tolerance chips scale these thresholds exactly like other numeric filters (for example 25% block at 80% becomes min 20, and 100% stays 25).
 - Query routing follows the official trade API: PoE 2 sends `equipment_filters.filters.{pdps,edps,ar,ev,es,block}`; PoE 1 sends `weapon_filters.filters.{pdps,edps}` and `armour_filters.filters.{ar,ev,es,block}`. They are not mixed into `stats`.
 
@@ -329,14 +343,14 @@ An optional end-to-end browser smoke test is included: `npm run smoke` (Playwrig
 
 ## Status & roadmap
 
-Version **0.5.2** implements the full main workflow, including accurate opt-in pseudo **Physical DPS / Elemental DPS**, **Armour / Evasion Rating / Energy Shield** and **Chance to Block** thresholds with visible calculated values, one-click **Craft of Exile** copy/open with advanced `Ctrl+Alt+C` item text, optional pathofexile.com sign-in with direct **Travel to Hideout** on Instant Buyout listings, In Person / Instant Buyout seller modes with seller-page fallback links, editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, Magic item base-type resolution, adaptive currency denominations for estimates and listings, a system tray icon with close-to-tray dashboard behaviour, simultaneous standalone + Steam `Client.txt` detection for both games, `Ctrl + Q` Wiki / PoE2DB lookup links, a built-in `F5` hideout teleport and visible trade-site links. Honest notes on scope:
+Version **0.5.3** implements the full main workflow, including accurate opt-in pseudo **Physical DPS / Elemental DPS**, **Armour / Evasion Rating / Energy Shield** and **Chance to Block** thresholds with visible calculated values and quality/modifier-inclusive formulas, one-click **Craft of Exile** copy/open with advanced `Ctrl+Alt+C` item text, optional pathofexile.com sign-in with direct **Travel to Hideout** on Instant Buyout listings, In Person / Instant Buyout seller modes with seller-page fallback links, editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, Magic item base-type resolution, adaptive currency denominations for estimates and listings, a system tray icon with close-to-tray dashboard behaviour, simultaneous standalone + Steam `Client.txt` detection for both games, `Ctrl + Q` Wiki / PoE2DB lookup links, a built-in `F5` hideout teleport and visible trade-site links. Honest notes on scope:
 
 - **Instant estimates are live-listing based**, not a trained sale-history model. There is no public sale-history API for rare items, so Exile Trader shows the evidence (listings, range, modifier factors) instead of hiding it behind a single opaque number.
 - **No OCR / image recognition.** PoE 2 Well of Souls, Expedition Logbooks and Ritual Favours scanning are not included; they need reliable screenshot capture and per-patch image models.
 - **Service Board** is not included; it requires a moderated backend and provider reputation data.
 - **Live Watch uses polling every 15 seconds** rather than the private trade-site WebSocket. It is deliberately rate-limit friendly and works without cookies.
 - **PoE 2 has no public stash API**, so Stash Tracker for PoE 2 relies on Price Check / manual entries rather than automatic tab imports.
-- **Localization** is English-only in 0.5.2.
+- **Localization** is English-only in 0.5.3.
 - Planned: multi-language item parser (the parser is string-based and ready for translations), saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional account login for private leagues, and a signed release pipeline.
 
 ---

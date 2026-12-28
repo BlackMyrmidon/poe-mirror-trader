@@ -126,7 +126,9 @@ export function deriveEquipmentFilters(item: ParsedItem, profile: ProfileId): St
         'pdps',
         'Physical DPS',
         physicalAvg * aps,
-        [`${physical.map(formatRange).join(', ')} physical damage × ${formatAps(aps)} attacks per second`],
+        [
+          `${physical.map(formatRange).join(', ')} phys (quality & mods incl.) × ${formatAps(aps)} APS`,
+        ],
       );
       if (filter) out.push(filter);
     }
@@ -147,7 +149,7 @@ export function deriveEquipmentFilters(item: ParsedItem, profile: ProfileId): St
         'edps',
         'Elemental DPS',
         elementalAvg * aps,
-        [`${elemental.map(formatRange).join(', ')} elemental damage × ${formatAps(aps)} attacks per second`],
+        [`${elemental.map(formatRange).join(', ')} elemental (mods incl.) × ${formatAps(aps)} APS`],
       );
       if (filter) out.push(filter);
     }

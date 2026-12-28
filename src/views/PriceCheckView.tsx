@@ -1080,7 +1080,10 @@ function FilterRow({
           aria-label={`Enable ${filter.text}`}
         />
         <div className="filter-row__textwrap">
-          <div className="filter-row__text" title={filter.text}>
+          <div
+            className="filter-row__text"
+            title={filter.derived ? `${filter.text} — ${filter.contributors?.join(' ') ?? 'calculated from item'}` : filter.text}
+          >
             {filter.pseudo && <span className="tag tag--pseudo">PSEUDO</span>}
             {filter.tier && <span className="tag tag--tier">{filter.tier}</span>}
             {!filter.pseudo && filter.kind !== 'explicit' && (
@@ -1090,7 +1093,7 @@ function FilterRow({
             {filter.derived && filter.value != null && (
               <span
                 className="tag tag--calc"
-                title="Calculated from the item before tolerance scaling (the min box below starts at the profile percentage of this value)"
+                title="Calculated from the item's shown damage (quality and local modifiers already included) × attacks per second, before tolerance scaling. The min box starts at the profile percentage of this value."
               >
                 = {formatDerivedValue(filter.value)}
               </span>

@@ -27,6 +27,7 @@ const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'exile-trader-e2e-'));
 const env = { ...process.env };
 delete env.VITE_DEV_SERVER_URL;
 let app;
+const stderr = [];
 try {
   app = await electron.launch({
     args: ['.', `--user-data-dir=${userDataDir}`],
@@ -34,7 +35,6 @@ try {
     env,
     timeout: 60000,
   });
-  const stderr = [];
   app.process().stderr?.on('data', (chunk) => stderr.push(String(chunk).trim()));
 
   let dash;
@@ -145,14 +145,23 @@ try {
   assert(registered.custom && !registered.old, 'applying the hotkey updates the registered desktop shortcut');
   await dash.evaluate(() => window.exileTrader.hideOverlay());
 
-  const relevantWarnings = stderr.filter(
-    (line) => /uncaught|tray|error/i.test(line) && !/DevTools|Debugger|Autofill|gpu|net::|ERR_/i.test(line),
+  const appLogPrefix = /^\[(?:tray|hotkeys|server|trade-auth|game-watcher|config|keys|renderer)\]/i;
+  const stderrLines = stderr.flatMap((chunk) =>
+    chunk
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean),
   );
-  assert(relevantWarnings.length === 0, 'no unexpected main-process errors');
+  const relevantWarnings = stderrLines.filter((line) => /uncaught|unhandled/i.test(line) || appLogPrefix.test(line));
+  assert(
+    relevantWarnings.length === 0,
+    `no unexpected main-process errors${relevantWarnings.length ? `: ${relevantWarnings.join(' | ')}` : ''}`,
+  );
 
   console.log(`\nElectron E2E: ${passed} assertions passed.`);
 } catch (error) {
   console.error('\nElectron E2E failed:', error instanceof Error ? error.message : error);
+  if (stderr.length) console.error('Main-process stderr:', stderr.join('\n'));
   process.exitCode = 1;
 } finally {
   await app?.close().catch(() => undefined);

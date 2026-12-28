@@ -371,12 +371,14 @@ npm run build            # required first: the suites run the built app
 npm run test:e2e         # browser UI: price check, derived DPS auto-search/link, seller modes, Craft of Exile, overlay, Settings hotkeys (28 assertions)
 npm run test:e2e:electron # desktop shell: signed-out state, Settings account & hotkeys panels, hotkey recording/registration, safe login window title, travel rejection (16 assertions)
 npm run test:e2e:all     # both suites
-npm run ci               # typecheck + 113 unit tests + build + mocked browser E2E
+npm run ci               # format check + typecheck + 113 unit tests + build + mocked browser E2E
 ```
 
 - `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes, so it is deterministic and offline-safe. It uses Edge/Chrome locally or falls back to Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).
 - `scripts/e2e-electron.mjs` launches the built Electron app with a temporary profile and checks the desktop-only account/login-window and hotkey-recorder behaviour with no real credentials.
-- GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, unit tests, build and the mocked browser E2E on Ubuntu, plus the Electron shell E2E on Windows for every push and pull request.
+- GitHub Actions (`.github/workflows/ci.yml`) runs format check, typecheck, unit tests, build and the mocked browser E2E on Ubuntu, plus the Electron shell E2E on Windows for every pull request to `master`, push to `master` and manual run.
+- The **Release** workflow (`.github/workflows/release.yml`) runs the same validation for tags matching `v*` (or a manual run with an existing tag), checks that the tag matches `package.json`, packages the Windows installer and portable exe, and publishes a downloadable GitHub Release with auto-generated notes. See [docs/RELEASING.md](docs/RELEASING.md).
+- **Contributing & PR rules:** see [CONTRIBUTING.md](CONTRIBUTING.md) and [the pull request template](.github/pull_request_template.md). Once the repository is public (or GitHub Pro is enabled), `npm run protect:main` enables branch protection on `master` requiring a pull request and both CI checks before merging.
 
 ---
 
@@ -390,13 +392,13 @@ Version **0.5.4** implements the full main workflow, including accurate opt-in p
 - **Live Watch uses polling every 15 seconds** rather than the private trade-site WebSocket. It is deliberately rate-limit friendly and works without cookies.
 - **PoE 2 has no public stash API**, so Stash Tracker for PoE 2 relies on Price Check / manual entries rather than automatic tab imports.
 - **Localization** is English-only in 0.5.4.
-- Planned: multi-language item parser (the parser is string-based and ready for translations), saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional account login for private leagues, and a signed release pipeline.
+- Planned: multi-language item parser (the parser is string-based and ready for translations), saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional account login for private leagues, and code-signed release binaries.
 
 ---
 
 ## Credits & license
 
-MIT licensed — see [LICENSE](LICENSE). Third-party attributions are in [NOTICE](NOTICE).
+MIT licensed — see [LICENSE](LICENSE). Third-party attributions are in [NOTICE](NOTICE). Contribution guidelines are in [CONTRIBUTING.md](CONTRIBUTING.md) and release steps are in [docs/RELEASING.md](docs/RELEASING.md).
 
 Built with and grateful for:
 

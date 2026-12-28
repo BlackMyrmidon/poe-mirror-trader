@@ -387,12 +387,49 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       if (item && item.game !== appRef.current.game) appRef.current.setGame(item.game);
       setLookup({ open: true, item, error, primary: !payload.overlayWasVisible });
     });
+    const offTradeAuth = bridge.onTradeAuth((state) => {
+      if (!state.loggedIn) return;
+      // Re-fetch the item on screen after sign-in so Instant Buyout listings
+      // receive hideout tokens and offer the direct Travel button.
+      const snapshot = quickRef.current;
+      const item = snapshot.parsed;
+      if (!item || !snapshot.rawText) return;
+      if (item.rarity === 'currency' || item.category === 'currency') return;
+      if (snapshot.stage === 'parsing' || snapshot.stage === 'searching' || snapshot.stage === 'fetching') return;
+      if (!snapshot.filters.length) {
+        void checkItem(snapshot.rawText, snapshot.profile);
+        return;
+      }
+      const token = ++runToken.current;
+      void searchItemInternal(item, snapshot.filters, token, snapshot.profile, snapshot.tolerance);
+    });
     return () => {
       offClip();
       offLookup();
       offVisibility();
+      offTradeAuth();
     };
   }, [bridge, checkItem]);
+
+  // Request the current session state once on mount so a restored login is
+  // reflected in ListingCard travel buttons even before any auth event.
+  useEffect(() => {
+    if (!bridge) return;
+    void bridge
+      .getTradeAuth()
+      .then((state) => {
+        if (state.loggedIn) {
+          const snapshot = quickRef.current;
+          const item = snapshot.parsed;
+          if (item && snapshot.rawText && item.rarity !== 'currency' && item.category !== 'currency' && snapshot.filters.length) {
+            const token = ++runToken.current;
+            void searchItemInternal(item, snapshot.filters, token, snapshot.profile, snapshot.tolerance);
+          }
+        }
+      })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bridge]);
 
   // Escape closes preview, or hides the desktop overlay.
   useEffect(() => {

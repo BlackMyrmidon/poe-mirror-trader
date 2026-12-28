@@ -14,7 +14,7 @@ Exile Trader is a local-first desktop companion for Path of Exile 1 and Path of 
 
 | Area | What you get |
 | --- | --- |
-| **Price Check** | Paste any PoE 1 or PoE 2 item (or press `Ctrl + D` in the overlay). Automatic game detection, item parser with advanced-description support, Magic base-type resolution (including PoE 2 `Coin` items such as `Prospero's Coin`), pseudo filters, roll ranges, four pricing profiles and live listing estimates. Search **In Person**, **Instant Buyout**, **Both**, or **Any** sellers; in-person listings use **Whisper**, instant-buyout listings use a **Seller** button that opens that seller on the official trade site for **Travel to Hideout**. |
+| **Price Check** | Paste any PoE 1 or PoE 2 item (or press `Ctrl + D` in the overlay). Automatic game detection, item parser with advanced-description support, Magic base-type resolution (including PoE 2 `Coin` items such as `Prospero's Coin`), pseudo filters, roll ranges, four pricing profiles and live listing estimates. Search **In Person**, **Instant Buyout**, **Both**, or **Any** sellers; in-person listings use **Whisper**, instant-buyout listings use **Travel** (with optional pathofexile.com sign-in) or a **Seller** button that opens that seller on the official trade site. |
 | **Instant estimate** | Median of live listings with outlier trimming, a typical low–high range, confidence rating, and a **“what moves the price”** breakdown observed across the fetched listings. |
 | **Profiles** | `Quick Price`, `Exact Match`, `Broad`, and `Crafting Base` (PoE 1 non-unique bases; PoE 2 keeps current rarity). |
 | **Market** | Name, base type, category, rarity, item level, quality and price filters. Saved searches per league and **Live Watch** that re-checks every 15 seconds and alerts on new listings. |
@@ -69,7 +69,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (87 tests)
+# Unit tests (89 tests)
 npm test
 
 # Optional end-to-end browser smoke test (needs Edge or Chrome installed)
@@ -121,13 +121,25 @@ Every price check and the overlay HUD can search the seller statuses exposed by 
 | Mode | Trade API status | Listing button | How you get the item |
 | --- | --- | --- | --- |
 | **In Person** | `online` | **Whisper** | Message the online seller and trade in their hideout |
-| **Instant** | `securable` | **Seller** | Instant Buyout — opens that seller's listings on the official trade site; use the site's **Travel to Hideout** there (requires being signed in on pathofexile.com) |
-| **Both** (default) | `available` | Whisper or Seller per listing | Instant Buyout and In Person listings together |
-| **Any** | `any` | Whisper or Seller per listing | Includes offline sellers and older trade notes |
+| **Instant** | `securable` | **Travel** when signed in, otherwise **Seller** | Instant Buyout — travel directly to the seller's hideout with **Travel**, or open the seller on the official trade site with **Seller** as a fallback |
+| **Both** (default) | `available` | Whisper, Travel or Seller per listing | Instant Buyout and In Person listings together |
+| **Any** | `any` | Whisper, Travel or Seller per listing | Includes offline sellers and older trade notes |
 
-- Instant Buyout listings are marked with an **instant · gold-fee** badge and a gold status dot; the card button is **Seller** instead of Whisper.
-- The **Seller** button opens a seller-filtered search on the official trade site (`?q=` stateless query for that account), where the site's own **Travel to Hideout** action is available. Exile Trader does not store trade-site sessions or press Travel to Hideout for you.
+- Instant Buyout listings are marked with an **instant · gold-fee** badge and a gold status dot; they never show Whisper.
+- After signing in to pathofexile.com in **Settings → Path of Exile account**, newly fetched Instant Buyout listings get a gold **Travel** button that asks the official trade site to teleport your character to the seller's hideout (same request as the site's own **Travel to Hideout**). A small **Seller** link icon remains beside it as a fallback. If the site reports the item is in demand, the button changes to **Travel anyway** for the confirmation click.
+- Without sign-in (or for listings fetched before signing in), the card shows **Seller**, which opens a seller-filtered search on the official trade site (`?q=` stateless query for that account) where the site's own **Travel to Hideout** action is available.
 - In Price Check the selector is in the bar above the results next to the pricing profiles; in the overlay HUD it is the **Sellers** dropdown next to **Check clipboard / Paste text / Sample**. Changing it re-runs the current search immediately. The default is **Both** so instant buyouts are included out of the box.
+
+### Direct Travel to Hideout (optional sign-in)
+
+In the desktop app, open **Settings → Path of Exile account** and press **Sign in**. Exile Trader opens the official `pathofexile.com/login` page in its own window; after you sign in there, the window closes and the app confirms the session against `/api/profile`.
+
+- The session lives in an isolated Electron profile (`persist:poe-trade`) and is never exposed to the renderer, written to app settings/localStorage or logged. Your password is only entered on the official page and is never seen by Exile Trader.
+- While signed in, listing fetches include the session so the official API returns a `hideout_token` for each Instant Buyout listing; the token stays in the main process, keyed by listing and scoped to the session.
+- Pressing **Travel** on a card sends one official `POST /api/trade2/whisper` (or `/api/trade/whisper` for PoE 1) with that token — the same request as the trade site's button. It is never retried automatically. One click does one action.
+- If the trade site says the item is in demand, the card switches to **Travel anyway**; pressing it again sends the confirmation. The character must be logged in and in the same league as the search, otherwise the site's error is shown in a toast.
+- **Sign out** clears the isolated session cookies and all remembered tokens immediately. Existing cards fall back to the **Seller** link.
+- The login window title contains “Exile Trader” so the game-window watcher never mistakes it for Path of Exile. Sign-in is desktop-only; in browser preview the **Seller** fallback remains available.
 
 ### Customizing the similar-item search from the Ctrl + D overlay
 
@@ -266,7 +278,8 @@ For a deeper dive see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **No ads, no telemetry, no analytics, no remote logging.** There is no Exile Trader server; your data stays on the machine running the app.
 - **GGG third-party policy friendly:** one key press produces at most one clipboard read or one chat line. Exile Trader never reads game memory, injects into the game process, automates gameplay or chains commands into one hotkey.
 - **Clipboard & `Client.txt` only.** `Ctrl + D` and `Ctrl + Q` simulate a single `Ctrl + C` on the hovered item, read the clipboard, then open the overlay. `F5` enters the single chat command `/hideout` (one key press, one chat line) only while the game is focused.
-- **`POESESSID`** (optional, PoE 1 stash import only) is typed by you, held in component state, forwarded only to `www.pathofexile.com` through the local backend for that request, and never written to disk, cache or logs.
+- **Optional pathofexile.com sign-in for Travel to Hideout:** the official login page runs in a dedicated Electron window using an isolated persistent profile (`persist:poe-trade`). Exile Trader never sees your password. The session cookie never enters the renderer, settings, localStorage, logs or cache keys; it is handed to the local trade module only after `/api/profile` confirms the login, attached only to authenticated listing fetches and travel requests, and cleared by **Sign out**. Hideout tokens stay in main-process memory and are scoped to the signed-in session.
+- **`POESESSID` for stash import** (optional, PoE 1 stash import only) is typed by you, held in component state, forwarded only to `www.pathofexile.com` through the local backend for that request, and never written to disk, cache or logs.
 - **Renderer isolation:** Electron runs with `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`; only the explicit bridge in `electron/preload.ts` is exposed.
 - **Local data reset:** Settings → *Reset local data* clears settings, saved searches, tracker, stash, notes and campaign progress.
 
@@ -277,11 +290,11 @@ If the trade site shows a bot-check page, open <https://www.pathofexile.com/trad
 ## Testing
 
 ```bash
-npm test          # 87 unit tests, no network required
+npm test          # 89 unit tests, no network required
 npm run typecheck
 ```
 
-The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), Magic base-type resolution (including `Prospero's Coin` and appended affix names), adaptive price denominations (divine/chaos/exalted/regal ladders), seller status modes and Instant Buyout normalization, seller-page trade URLs, stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
+The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), Magic base-type resolution (including `Prospero's Coin` and appended affix names), adaptive price denominations (divine/chaos/exalted/regal ladders), seller status modes and Instant Buyout normalization, seller-page trade URLs, Travel to Hideout response handling (success, in-demand confirmation, stale/expired session), stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
 
 An optional end-to-end browser smoke test is included: `npm run smoke` (Playwright + installed Edge/Chrome). It starts its own Vite server, exercises every view and prints page/console errors; it needs network access for live market steps.
 
@@ -289,14 +302,14 @@ An optional end-to-end browser smoke test is included: `npm run smoke` (Playwrig
 
 ## Status & roadmap
 
-Version **0.3.3** implements the full main workflow, including In Person / Instant Buyout seller modes with seller-page links for instant listings, editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, Magic item base-type resolution, adaptive currency denominations for estimates and listings, a system tray icon with close-to-tray dashboard behaviour, simultaneous standalone + Steam `Client.txt` detection for both games, `Ctrl + Q` Wiki / PoE2DB lookup links, a built-in `F5` hideout teleport and visible trade-site links. Honest notes on scope:
+Version **0.4.0** implements the full main workflow, including optional pathofexile.com sign-in with direct **Travel to Hideout** on Instant Buyout listings, In Person / Instant Buyout seller modes with seller-page fallback links, editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, Magic item base-type resolution, adaptive currency denominations for estimates and listings, a system tray icon with close-to-tray dashboard behaviour, simultaneous standalone + Steam `Client.txt` detection for both games, `Ctrl + Q` Wiki / PoE2DB lookup links, a built-in `F5` hideout teleport and visible trade-site links. Honest notes on scope:
 
 - **Instant estimates are live-listing based**, not a trained sale-history model. There is no public sale-history API for rare items, so Exile Trader shows the evidence (listings, range, modifier factors) instead of hiding it behind a single opaque number.
 - **No OCR / image recognition.** PoE 2 Well of Souls, Expedition Logbooks and Ritual Favours scanning are not included; they need reliable screenshot capture and per-patch image models.
 - **Service Board** is not included; it requires a moderated backend and provider reputation data.
 - **Live Watch uses polling every 15 seconds** rather than the private trade-site WebSocket. It is deliberately rate-limit friendly and works without cookies.
 - **PoE 2 has no public stash API**, so Stash Tracker for PoE 2 relies on Price Check / manual entries rather than automatic tab imports.
-- **Localization** is English-only in 0.3.3.
+- **Localization** is English-only in 0.4.0.
 - Planned: multi-language item parser (the parser is string-based and ready for translations), saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional account login for private leagues, and a signed release pipeline.
 
 ---

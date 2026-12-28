@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { parseRateLimit } from '../server/http';
-import { normalizeBulkResponse, normalizeFetchEntry } from '../server/trade';
+import {
+  interpretTravelResponse,
+  normalizeBulkResponse,
+  normalizeFetchEntry,
+  travelToHideout,
+  verifyTradeLogin,
+} from '../server/trade';
 
 describe('normalizeBulkResponse', () => {
   const fixture = {
@@ -129,6 +135,7 @@ describe('normalizeFetchEntry', () => {
     expect(listing.account.ign).toBe('Azeer');
     expect(listing.instant).toBeUndefined();
     expect(listing.fee).toBeUndefined();
+    expect(listing.hideoutReady).toBeUndefined();
     expect(listing.stash).toEqual({ name: 'sales', x: 6, y: 6 });
     expect(listing.item.name).toBe('Headhunter');
     expect(listing.item.typeLine).toBe('Heavy Belt');
@@ -186,6 +193,40 @@ describe('normalizeFetchEntry', () => {
     })!;
     expect(tokenOnly.instant).toBe(true);
     expect(tokenOnly.fee).toBeUndefined();
+    expect(tokenOnly.hideoutReady).toBe(true);
+    // The token itself is never included in the normalized listing sent to the renderer.
+    expect(JSON.stringify(tokenOnly)).not.toContain('abc123');
+  });
+});
+
+describe('Travel to Hideout session handling', () => {
+  it('returns not-signed-in without a cookie and rejects unsafe cookies before any request', async () => {
+    const result = await travelToHideout('poe2', 'listing-1');
+    expect(result.status).toBe('not-signed-in');
+    const bad = await verifyTradeLogin('abc; injected=1');
+    expect(bad.loggedIn).toBe(false);
+    expect(bad.error).toMatch(/invalid/i);
+  });
+
+  it('interprets success, in-demand continue confirmation and API errors', () => {
+    expect(interpretTravelResponse('poe2', 'l1', 200, '{"success":true}')).toMatchObject({ status: 'success' });
+    expect(interpretTravelResponse('poe2', 'l1', 200, '{"continue":"confirm-token"}')).toMatchObject({
+      status: 'in-demand',
+    });
+    // A second in-demand answer keeps the flow retryable.
+    expect(interpretTravelResponse('poe2', 'l1', 200, '{"continue":"confirm-token"}').status).toBe('in-demand');
+    expect(interpretTravelResponse('poe2', 'l1', 200, '{"success":true}').status).toBe('success');
+    expect(
+      interpretTravelResponse('poe2', 'l1', 400, '{"error":{"code":2,"message":"Invalid query; You must be online to use this feature"}}'),
+    ).toMatchObject({ status: 'failed', message: 'You must be online to use this feature' });
+    expect(
+      interpretTravelResponse('poe2', 'l1', 400, '{"error":{"code":8,"message":"Invalid query; Not logged in"}}'),
+    ).toMatchObject({ status: 'failed', message: expect.stringMatching(/session expired/i) });
+    expect(interpretTravelResponse('poe2', 'l1', 429, '{}')).toMatchObject({
+      status: 'failed',
+      message: expect.stringMatching(/rate limit/i),
+    });
+    expect(interpretTravelResponse('poe2', 'l1', 200, 'not json')).toMatchObject({ status: 'failed' });
   });
 });
 

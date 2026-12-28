@@ -55,6 +55,13 @@
   text-decoration: none;
 }
 
+.settings-account-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .item-panel__warning {
   display: flex;
   align-items: flex-start;

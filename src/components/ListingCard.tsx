@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, Clock3, Copy, ExternalLink, MessageSquareText, Sparkles } from 'lucide-react';
+import { ChevronDown, Clock3, Copy, ExternalLink, Home, MessageSquareText, Sparkles } from 'lucide-react';
 import { tradeSellerUrl } from '../core/constants';
 import type { PricedListing } from '../core/pricing';
 import {
@@ -12,6 +12,7 @@ import {
   shortCurrency,
 } from '../core/format';
 import type { ExchangeOverview } from '../core/types';
+import { useApp } from '../state/AppContext';
 import { ItemTooltip, tooltipFromTrade } from './ItemTooltip';
 
 interface ListingCardProps {
@@ -33,7 +34,11 @@ export function ListingCard({
   isNew = false,
   rank,
 }: ListingCardProps) {
+  const app = useApp();
   const [expanded, setExpanded] = useState(false);
+  const [traveling, setTraveling] = useState(false);
+  const [travelNotice, setTravelNotice] = useState<'sent' | 'in-demand' | null>(null);
+  const [travelUnavailable, setTravelUnavailable] = useState(false);
   const item = listing.item;
   const title = item.name || item.typeLine;
   const showSubtitle = Boolean(item.name && item.typeLine && item.name !== item.typeLine);
@@ -72,6 +77,30 @@ export function ListingCard({
   const instantTitle = listing.instant
     ? `Instant Buyout${listing.fee != null ? ` · gold fee ${listing.fee.toLocaleString('en-US')}` : ''} — buy at the seller's hideout`
     : undefined;
+  const canTravel = Boolean(
+    listing.instant && app.tradeAuth.loggedIn && listing.hideoutReady && overview && !travelUnavailable,
+  );
+
+  async function travelToHideout() {
+    if (!overview || !canTravel || traveling) return;
+    setTraveling(true);
+    try {
+      const res = await app.travelToHideout(overview.game, listing.id);
+      if (res.status === 'success') {
+        setTravelNotice('sent');
+        app.pushToast(res.message ?? 'Travelling to the seller hideout — check your game.', 'success', 'Travel to Hideout');
+      } else if (res.status === 'in-demand') {
+        setTravelNotice('in-demand');
+        app.pushToast(res.message ?? 'Item is in demand. Click Travel anyway to continue.', 'warning', 'In demand');
+      } else {
+        setTravelNotice(null);
+        if (res.status === 'no-token' || res.status === 'not-signed-in') setTravelUnavailable(true);
+        app.pushToast(res.message ?? 'Could not travel to the seller hideout.', 'error', 'Travel to Hideout failed');
+      }
+    } finally {
+      setTraveling(false);
+    }
+  }
 
   return (
     <div
@@ -166,13 +195,53 @@ export function ListingCard({
           </div>
           <div className="listing-card__actions">
             {listing.instant ? (
-              sellerUrl ? (
+              canTravel ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn--gold btn--sm"
+                    onClick={() => void travelToHideout()}
+                    disabled={traveling || travelNotice === 'sent'}
+                    title={
+                      travelNotice === 'in-demand'
+                        ? 'Confirm: travel to the seller hideout anyway'
+                        : travelNotice === 'sent'
+                          ? 'Travel request sent — check your game'
+                          : 'Travel to the seller hideout (Instant Buyout)'
+                    }
+                  >
+                    <Home size={13} />{' '}
+                    {traveling
+                      ? 'Travelling…'
+                      : travelNotice === 'in-demand'
+                        ? 'Travel anyway'
+                        : travelNotice === 'sent'
+                          ? 'Sent'
+                          : 'Travel'}
+                  </button>
+                  {sellerUrl && (
+                    <a
+                      className="icon-btn icon-btn--sm listing-card__seller-link"
+                      href={sellerUrl}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      title="Open this seller's listings on the official trade site"
+                    >
+                      <ExternalLink size={13} />
+                    </a>
+                  )}
+                </>
+              ) : sellerUrl ? (
                 <a
                   className="btn btn--gold btn--sm listing-card__seller-link"
                   href={sellerUrl}
                   target="_blank"
                   rel="noreferrer noopener"
-                  title="Open this seller's listings on the official trade site — use Travel to Hideout there for instant buyout"
+                  title={
+                    app.tradeAuth.loggedIn
+                      ? 'Search again while signed in to enable direct Travel to Hideout — this opens the seller on the official trade site'
+                      : "Open this seller's listings on the official trade site — use Travel to Hideout there for instant buyout"
+                  }
                 >
                   <ExternalLink size={13} /> Seller
                 </a>

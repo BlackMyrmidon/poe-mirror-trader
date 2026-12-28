@@ -222,8 +222,28 @@ export interface TradeListing {
   instant?: boolean;
   /** Gold fee for Instant Buyout listings, when the trade API provides it. */
   fee?: number;
+  /**
+   * True when the listing was fetched with a signed-in pathofexile.com session
+   * and has a hideout token, so the app can request Travel to Hideout directly.
+   * The token itself never leaves the main process.
+   */
+  hideoutReady?: boolean;
   item: NormalizedTradeItem;
   gone?: boolean;
+}
+
+export interface TradeAuthState {
+  loggedIn: boolean;
+  accountName?: string;
+  /** Set when a stored session could not be confirmed (expired, network, etc.). */
+  error?: string;
+}
+
+export type TravelStatus = 'success' | 'in-demand' | 'failed' | 'not-signed-in' | 'no-token';
+
+export interface TravelResult {
+  status: TravelStatus;
+  message?: string;
 }
 
 export interface BulkOffer {

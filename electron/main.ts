@@ -7,6 +7,7 @@ import {
   Menu,
   nativeImage,
   screen,
+  session,
   shell,
   Tray,
 } from 'electron';
@@ -15,6 +16,8 @@ import fs from 'node:fs';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { uIOhook, UiohookKey } from 'uiohook-napi';
 import { startExileTraderServer } from '../server/standalone';
+import { setTradeSessionCookie, travelToHideout, verifyTradeLogin } from '../server/trade';
+import type { TradeAuthState } from '../src/core/types';
 import { ClientLogWatcher, type LogStatus } from './clientLog';
 
 interface HostMacro {
@@ -63,7 +66,11 @@ let gameWatcherProc: ChildProcess | null = null;
 let quitting = false;
 let registeredAccelerators: string[] = [];
 let chatQueue: Promise<unknown> = Promise.resolve();
+let tradeAuth: TradeAuthState = { loggedIn: false };
+let tradeLoginWindow: BrowserWindow | null = null;
 const extraInfo: Record<string, unknown> = { logPath: null, logFound: false };
+const POE_TRADE_PARTITION = 'persist:poe-trade';
+const TRADE_LOGIN_TITLE = 'Sign in to pathofexile.com — Exile Trader';
 
 const VITE_DEV_URL = process.env.VITE_DEV_SERVER_URL || '';
 
@@ -561,6 +568,143 @@ function setGameActive(active: boolean): void {
   syncShortcuts();
 }
 
+// ───────────────────────────── Path of Exile account session ─────────────────────────────
+
+function poeTradeSession() {
+  return session.fromPartition(POE_TRADE_PARTITION);
+}
+
+async function readPoeSessionCookie(): Promise<string | null> {
+  try {
+    const cookies = await poeTradeSession().cookies.get({ name: 'POESESSID' });
+    const hit = cookies.find((cookie) => (cookie.domain ?? '').includes('pathofexile.com'));
+    return hit?.value ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Confirm the stored pathofexile.com cookie against /api/profile and hand it
+ * to the trade module only when the login is genuine. Never exposes the cookie
+ * value to renderer processes.
+ */
+async function refreshTradeAuth(broadcast = true): Promise<TradeAuthState> {
+  const cookie = await readPoeSessionCookie();
+  if (!cookie) {
+    setTradeSessionCookie(null);
+    tradeAuth = { loggedIn: false };
+  } else {
+    const checked = await verifyTradeLogin(cookie);
+    if (checked.loggedIn) {
+      setTradeSessionCookie(cookie);
+      tradeAuth = { loggedIn: true, accountName: checked.accountName };
+    } else {
+      setTradeSessionCookie(null);
+      tradeAuth = { loggedIn: false, ...(checked.error ? { error: checked.error } : {}) };
+    }
+  }
+  if (broadcast) sendToAll('trade-auth', tradeAuth);
+  return tradeAuth;
+}
+
+/**
+ * Open the official pathofexile.com login page in a dedicated persistent
+ * session partition. The window title deliberately contains "Exile Trader" so
+ * the game-window watcher never mistakes it for the game.
+ */
+function openTradeLogin(): Promise<TradeAuthState> {
+  if (tradeLoginWindow && !tradeLoginWindow.isDestroyed()) {
+    tradeLoginWindow.show();
+    tradeLoginWindow.focus();
+    return Promise.resolve(tradeAuth);
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    let poll: NodeJS.Timeout | null = null;
+    const win = new BrowserWindow({
+      width: 940,
+      height: 780,
+      show: true,
+      title: TRADE_LOGIN_TITLE,
+      autoHideMenuBar: true,
+      backgroundColor: '#0b0c11',
+      webPreferences: {
+        partition: POE_TRADE_PARTITION,
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+        spellcheck: false,
+      },
+    });
+    tradeLoginWindow = win;
+    const keepTitle = () => {
+      try {
+        if (!win.isDestroyed()) win.setTitle(TRADE_LOGIN_TITLE);
+      } catch {
+        // ignore
+      }
+    };
+    win.on('page-title-updated', (event) => {
+      event.preventDefault();
+      keepTitle();
+    });
+    win.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
+      return { action: 'deny' };
+    });
+    const closeIfLoggedIn = async () => {
+      if (win.isDestroyed()) return;
+      try {
+        const url = win.webContents.getURL();
+        if (!url || !/^https?:\/\//i.test(url)) return;
+        const parsed = new URL(url);
+        const onLoginPage = /\/login\b/i.test(parsed.pathname);
+        if (!/pathofexile\.com$/i.test(parsed.hostname) || onLoginPage) return;
+        const cookie = await readPoeSessionCookie();
+        if (cookie && !win.isDestroyed()) win.close();
+      } catch {
+        // ignore navigation races
+      }
+    };
+    win.webContents.on('did-navigate', () => {
+      keepTitle();
+      void closeIfLoggedIn();
+    });
+    win.webContents.on('did-navigate-in-page', () => keepTitle());
+    win.webContents.on('did-finish-load', () => {
+      keepTitle();
+      void closeIfLoggedIn();
+    });
+    poll = setInterval(() => void closeIfLoggedIn(), 900);
+    poll.unref?.();
+    win.on('closed', () => {
+      if (poll) clearInterval(poll);
+      tradeLoginWindow = null;
+      if (settled) return;
+      settled = true;
+      void refreshTradeAuth(true)
+        .then(resolve)
+        .catch(() => resolve(tradeAuth));
+    });
+    void win.loadURL('https://www.pathofexile.com/login').catch((error) => {
+      console.warn('[trade-auth] Could not open pathofexile.com login:', error);
+    });
+  });
+}
+
+async function logoutTradeSite(): Promise<TradeAuthState> {
+  try {
+    await poeTradeSession().clearStorageData({ storages: ['cookies'] });
+  } catch {
+    // ignore
+  }
+  setTradeSessionCookie(null);
+  tradeAuth = { loggedIn: false };
+  sendToAll('trade-auth', tradeAuth);
+  return tradeAuth;
+}
+
 // ───────────────────────────── IPC ─────────────────────────────
 
 function setupIpc(): void {
@@ -623,6 +767,24 @@ function setupIpc(): void {
   ipcMain.handle('app:log', (_event, message: unknown) => {
     console.log(`[renderer] ${String(message ?? '')}`);
     return true;
+  });
+
+  ipcMain.handle('trade:auth', async () => tradeAuth);
+  ipcMain.handle('trade:refresh-auth', async () => refreshTradeAuth(true));
+  ipcMain.handle('trade:login', async () => openTradeLogin());
+  ipcMain.handle('trade:logout', async () => logoutTradeSite());
+  ipcMain.handle('trade:travel', async (_event, game: unknown, listingId: unknown) => {
+    if (!tradeAuth.loggedIn) {
+      return {
+        status: 'not-signed-in',
+        message: 'Sign in to pathofexile.com in Settings to travel directly from Instant Buyout listings.',
+      };
+    }
+    const result = await travelToHideout(game, listingId);
+    if (result.status === 'failed' && /session expired|sign in again|session was rejected/i.test(result.message ?? '')) {
+      void refreshTradeAuth(true);
+    }
+    return result;
   });
 }
 
@@ -795,6 +957,9 @@ if (!gotLock) {
     createMainWindow();
     createTray();
     createOverlayWindow();
+
+    // Restore a previously signed-in pathofexile.com session (if any).
+    void refreshTradeAuth(true);
 
     logWatcher = new ClientLogWatcher(
       (line, game) => sendToAll('log:whisper', { line, game, at: Date.now() }),

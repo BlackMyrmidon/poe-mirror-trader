@@ -10,8 +10,9 @@ import {
 } from 'react';
 import { DEFAULT_SETTINGS, GAMES } from '../core/constants';
 import { displayOptionsFor } from '../core/format';
-import type { AppSettings, ExchangeOverview, GameId, LeagueInfo } from '../core/types';
+import type { AppSettings, ExchangeOverview, GameId, LeagueInfo, TradeAuthState, TravelResult } from '../core/types';
 import { api } from '../lib/api';
+import { desktop } from '../lib/desktop';
 import { clearAllStored, usePersistentState } from '../lib/storage';
 
 export type ViewId =
@@ -60,6 +61,12 @@ interface AppContextValue {
   toasts: ToastItem[];
   pushToast: (message: string, tone?: ToastItem['tone'], title?: string) => void;
   dismissToast: (id: string) => void;
+  /** Optional pathofexile.com login used for direct Travel to Hideout. */
+  tradeAuth: TradeAuthState;
+  loginTradeSite: () => Promise<void>;
+  logoutTradeSite: () => Promise<void>;
+  refreshTradeAuth: () => Promise<TradeAuthState>;
+  travelToHideout: (game: GameId, listingId: string) => Promise<TravelResult>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -267,6 +274,87 @@ export function AppProvider({ children }: { children: ReactNode }) {
     window.location.reload();
   }, []);
 
+  // Optional pathofexile.com session for Instant Buyout travel (desktop only).
+  const [tradeAuth, setTradeAuth] = useState<TradeAuthState>({ loggedIn: false });
+  useEffect(() => {
+    const bridge = desktop();
+    if (!bridge) return;
+    let cancelled = false;
+    bridge
+      .getTradeAuth()
+      .then((state) => {
+        if (!cancelled) setTradeAuth(state);
+      })
+      .catch(() => undefined);
+    const off = bridge.onTradeAuth((state) => setTradeAuth(state));
+    return () => {
+      cancelled = true;
+      off();
+    };
+  }, []);
+
+  const loginTradeSite = useCallback(async () => {
+    const bridge = desktop();
+    if (!bridge) {
+      pushToast('Signing in to pathofexile.com is available in the desktop app.', 'info');
+      return;
+    }
+    try {
+      const state = await bridge.loginTradeSite();
+      setTradeAuth(state);
+      if (state.loggedIn) {
+        pushToast(
+          `Signed in as ${state.accountName ?? 'your Path of Exile account'}. Instant Buyout listings can now use Travel to Hideout.`,
+          'success',
+          'Signed in',
+        );
+      } else if (state.error) {
+        pushToast(state.error, 'warning', 'Not signed in');
+      }
+    } catch (error) {
+      pushToast(error instanceof Error ? error.message : 'Could not open the sign-in window.', 'error');
+    }
+  }, [pushToast]);
+
+  const logoutTradeSite = useCallback(async () => {
+    const bridge = desktop();
+    if (!bridge) return;
+    try {
+      const state = await bridge.logoutTradeSite();
+      setTradeAuth(state);
+      pushToast('Signed out of pathofexile.com. Instant Buyout listings use the Seller link again.', 'info');
+    } catch (error) {
+      pushToast(error instanceof Error ? error.message : 'Could not sign out.', 'error');
+    }
+  }, [pushToast]);
+
+  const refreshTradeAuth = useCallback(async (): Promise<TradeAuthState> => {
+    const bridge = desktop();
+    if (!bridge) return tradeAuth;
+    try {
+      const state = await bridge.refreshTradeAuth();
+      setTradeAuth(state);
+      return state;
+    } catch {
+      return tradeAuth;
+    }
+  }, [tradeAuth]);
+
+  const travelToHideout = useCallback(async (targetGame: GameId, listingId: string): Promise<TravelResult> => {
+    const bridge = desktop();
+    if (!bridge) {
+      return { status: 'not-signed-in', message: 'Direct Travel to Hideout is available in the desktop app.' };
+    }
+    try {
+      return await bridge.travelToHideout(targetGame, listingId);
+    } catch (error) {
+      return {
+        status: 'failed',
+        message: error instanceof Error ? error.message : 'Could not reach the local desktop service.',
+      };
+    }
+  }, []);
+
   const value = useMemo<AppContextValue>(
     () => ({
       view,
@@ -296,6 +384,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toasts,
       pushToast,
       dismissToast,
+      tradeAuth,
+      loginTradeSite,
+      logoutTradeSite,
+      refreshTradeAuth,
+      travelToHideout,
     }),
     [
       view,
@@ -325,6 +418,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toasts,
       pushToast,
       dismissToast,
+      tradeAuth,
+      loginTradeSite,
+      logoutTradeSite,
+      refreshTradeAuth,
+      travelToHideout,
     ],
   );
 

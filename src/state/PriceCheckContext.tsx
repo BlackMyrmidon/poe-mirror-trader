@@ -122,7 +122,7 @@ function errorMessage(error: unknown): string {
 
 export function PriceCheckProvider({ children }: { children: ReactNode }) {
   const app = useApp();
-  const { game, overview, settings, displayCurrencyFor, leagueFor, setGame, pushToast } = app;
+  const { game, overview, settings, displayCurrencyFor, leagueFor, setGame, pushToast, tradeAuth } = app;
 
   const [rawText, setRawText] = useState('');
   const [parsed, setParsed] = useState<ParsedItem | null>(null);
@@ -425,6 +425,21 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
     if (sample) void checkItem(sample.text);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shellViewActive]);
+
+  // After signing in (or restoring a session), refresh the current search so
+  // Instant Buyout listings are re-fetched with hideout tokens for direct Travel.
+  const prevTradeLoggedIn = useRef(false);
+  useEffect(() => {
+    const loggedIn = Boolean(tradeAuth.loggedIn);
+    const was = prevTradeLoggedIn.current;
+    prevTradeLoggedIn.current = loggedIn;
+    if (!loggedIn || was) return;
+    const item = parsedRef.current;
+    if (item && item.rarity !== 'currency' && item.category !== 'currency') {
+      void runSearch();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tradeAuth.loggedIn]);
 
   const tradeUrl = queryId && parsed ? tradeWebUrl(parsed.game, leagueFor(parsed.game), queryId) : null;
   const hasMore = fetchedCount < resultIdsRef.current.length;

@@ -6,6 +6,8 @@ import {
   Gamepad2,
   Info,
   Keyboard,
+  LogIn,
+  LogOut,
   MonitorUp,
   RefreshCw,
   Save,
@@ -256,6 +258,68 @@ export function SettingsView() {
                 {savedFlash ? <CheckCircle2 size={14} /> : <Save size={14} />}
                 {savedFlash ? 'Applied' : 'Apply'}
               </button>
+            </div>
+          </section>
+
+          <section className="panel settings-panel">
+            <div className="panel__head panel__head--tight">
+              <div>
+                <span className="eyebrow">Instant Buyout</span>
+                <h2>Path of Exile account</h2>
+              </div>
+              <LogIn size={18} className="muted" />
+            </div>
+            <p className="offers-intro">
+              Sign in to pathofexile.com to use the trade site’s <strong>Travel to Hideout</strong> directly on Instant Buyout
+              listings. Exile Trader never sees your password: the official session stays in this app’s own profile, is used only
+              to fetch hideout tokens and send a travel request when you click <strong>Travel</strong>, and is cleared when you
+              sign out.
+            </p>
+            <div className="desktop-status">
+              <div className={cx('desktop-status__dot', app.tradeAuth.loggedIn ? 'is-on' : 'is-off')} />
+              <div className="desktop-status__text">
+                <strong>
+                  {app.tradeAuth.loggedIn
+                    ? `Signed in as ${app.tradeAuth.accountName ?? 'your Path of Exile account'}`
+                    : bridge
+                      ? 'Not signed in'
+                      : 'Sign-in requires the desktop app'}
+                </strong>
+                <span>
+                  {app.tradeAuth.loggedIn
+                    ? 'New Instant Buyout searches show a gold Travel button. The Seller link stays available as a fallback. Search again or press Refresh on existing results to fetch travel tokens.'
+                    : app.tradeAuth.error ??
+                      (bridge
+                        ? 'Without sign-in, Instant Buyout listings use the Seller link to open the official trade site, where you can press Travel to Hideout yourself.'
+                        : 'Run the desktop app to connect a pathofexile.com session for direct hideout travel.')}
+                </span>
+              </div>
+              <div className="settings-account-actions">
+                {app.tradeAuth.loggedIn ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn--outline btn--sm"
+                      onClick={() => void app.refreshTradeAuth()}
+                      title="Re-check the signed-in session"
+                    >
+                      <RefreshCw size={13} /> Refresh
+                    </button>
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => void app.logoutTradeSite()}>
+                      <LogOut size={13} /> Sign out
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn--gold btn--sm"
+                    onClick={() => void app.loginTradeSite()}
+                    disabled={!bridge}
+                  >
+                    <LogIn size={13} /> Sign in
+                  </button>
+                )}
+              </div>
             </div>
           </section>
         </div>

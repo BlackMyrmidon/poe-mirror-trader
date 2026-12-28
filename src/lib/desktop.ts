@@ -1,4 +1,4 @@
-import type { GameId } from '../core/types';
+import type { GameId, TradeAuthState, TravelResult } from '../core/types';
 
 export interface DesktopBridge {
   isDesktop: true;
@@ -18,6 +18,12 @@ export interface DesktopBridge {
   onWhisperLine: (cb: (payload: { line: string; at: number; game?: GameId }) => void) => () => void;
   onMacroTrigger: (cb: (payload: { id: string; text: string }) => void) => () => void;
   onOpenView: (cb: (payload: { view: string }) => void) => () => void;
+  onTradeAuth: (cb: (payload: TradeAuthState) => void) => () => void;
+  getTradeAuth: () => Promise<TradeAuthState>;
+  loginTradeSite: () => Promise<TradeAuthState>;
+  logoutTradeSite: () => Promise<TradeAuthState>;
+  refreshTradeAuth: () => Promise<TradeAuthState>;
+  travelToHideout: (game: GameId, listingId: string) => Promise<TravelResult>;
   hideOverlay: () => void;
   openOverlay: () => void;
   showDashboard: () => void;

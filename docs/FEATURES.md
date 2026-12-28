@@ -1,33 +1,32 @@
 # Exile Trader — feature guide
 
-This page describes what each part of Exile Trader does, how it compares with the two tools that inspired it, and where the deliberate boundaries are.
+This page describes what each part of Exile Trader does and where the deliberate boundaries are.
 
-## Feature matrix
+## Feature overview
 
-| Capability | Exiled Exchange 2 | PoE Overlay / II | Exile Trader 0.2 |
-| --- | --- | --- | --- |
-| PoE 1 price checking | No (PoE 2 only) | Yes (separate app) | **Yes — one app, automatic game detection** |
-| PoE 2 price checking | Yes | Yes | **Yes** |
-| Clipboard parser (advanced descriptions) | Yes | Yes (OCR + clipboard) | **Yes** — roll ranges, tiers, affix names, pseudo sums |
-| Pricing profiles | search presets | Quick / Exact / Broad / Crafting Base | **Quick Price · Exact Match · Broad · Crafting Base** |
-| Instant estimate | listing search | ML estimate + range + reliability | **median of live listings + range + confidence + modifier factors** |
-| Modifier impact | no | yes (ML model) | **observed with/without listing comparison** |
-| Trade-market live search | trade site tab | yes | **Live Watch (15 s polling, chime + inline feed)** |
-| Saved searches | no | yes | **Yes, per game + league** |
-| Currency Exchange + 7-day trend | via poe.ninja link | yes | **Yes, with converter and market pulse** |
-| Official bulk exchange offers | no | market | **Yes — live offers + whisper** |
-| Unique / item price tables | ninja link | market history | **poe.ninja stash overviews for both games** |
-| Trade tracker / whisper tools | chat commands only | yes | **Pipeline + chat actions + profit ledger** |
-| Stash tracker | no | yes | **PoE 1 official API import; PoE 2 Price Check / manual tracking** |
-| Campaign guide | no | yes (all acts) | **PoE 1 ten acts + PoE 2 six acts, checkable** |
-| Map / waystone check + stash regex | map check + stash widgets | no | **Yes with profiles, custom rules, regex copy** |
-| Stash regex presets | stash search widgets | no | **Yes + custom presets** |
-| Macros / notepad / stopwatch | yes | partially | **Yes + overlay mini tools** |
-| In-game overlay | yes | yes | **Yes — compact 4-tab HUD with editable affix ranges, quick 75–100% similar-item searches, `Ctrl + Q` Wiki/PoE2DB lookup and trade-site links** |
-| Ads / Overwolf / upsells | none | Overwolf + ads, Premium | **None** |
-| Price-history charts | no | yes (market history pages) | **7-day sparkline from poe.ninja; longer history not included** |
-| OCR-based scanning (Well of Souls, Ritual, Logbooks) | no | yes | **Not in 0.2 (see roadmap)** |
-| Service Board | no | yes | **Not in 0.2** |
+| Capability | What Exile Trader 0.3 provides |
+| --- | --- |
+| PoE 1 & PoE 2 price checking | **Both games in one app**, with automatic game detection, standalone and Steam installs |
+| Clipboard parser (advanced descriptions) | **Roll ranges, tiers, affix names, pseudo sums** |
+| Pricing profiles | **Quick Price · Exact Match · Broad · Crafting Base** |
+| Instant estimate | **Median of live listings + range + confidence + observed modifier factors** |
+| Modifier impact | **Observed with/without listing comparison** |
+| Trade-market live search | **Live Watch (15 s polling, chime + inline feed)** |
+| Saved searches | **Per game + league** |
+| Currency Exchange + 7-day trend | **Converter, market pulse and sparklines** |
+| Official bulk exchange offers | **Live offers + whisper** |
+| Unique / item price tables | **poe.ninja stash overviews for both games** |
+| Trade tracker / whisper tools | **Pipeline + chat actions + profit ledger** |
+| Stash tracker | **PoE 1 official API import; PoE 2 Price Check / manual tracking** |
+| Campaign guide | **PoE 1 ten acts + PoE 2 six acts, checkable** |
+| Map / waystone check + stash regex | **Profiles, custom rules and regex copy** |
+| Stash regex presets | **Built-in presets + custom presets** |
+| Macros / notepad / stopwatch | **Built-in `F5` hideout teleport, custom macros and overlay mini tools** |
+| In-game overlay | **Compact 4-tab HUD with editable affix ranges, quick 75–100% similar-item searches, `Ctrl + Q` Wiki/PoE2DB lookup and trade-site links** |
+| Ads / telemetry / upsells | **None** |
+| Price-history charts | **7-day sparkline from poe.ninja; longer history not included** |
+| OCR-based scanning (Well of Souls, Ritual, Logbooks) | **Not included (see limitations)** |
+| Service Board | **Not included (see limitations)** |
 
 ## Price Check
 
@@ -107,7 +106,7 @@ Currency and stackable exchange items skip trade search. The estimate shows the 
 
 ## Toolbox
 
-- **Chat macros:** label, chat text and optional global hotkey. Default macros include `/hideout` (F5), `/exit` (F9), `@last ty`, `/invite @last`, `/tradewith @last`, `/hideout @last` and `/kick @last`. Hotkeys are registered through the desktop shell and are active only while the game is focused. `@last` follows the same convention as Awakened PoE Trade / EE2: it is replaced by the last whisper partner when typing into chat.
+- **Chat macros:** label, chat text and optional global hotkey. Default macros include `/hideout` (F5), `/exit` (F9), `@last ty`, `/invite @last`, `/tradewith @last`, `/hideout @last` and `/kick @last`. Hotkeys are registered through the desktop shell and are active only while the game is focused. `@last` is replaced by the last whisper partner when typing into chat.
 - **`F5` hideout teleport** is also built into the desktop shell (Settings → *Hideout teleport*), independent of saved Toolbox macros. Pressing it while the game is focused sends `/hideout` once in chat; when the overlay is open over the game it hides first and restores focus before typing. If the overlay was opened from the dashboard or a browser, it only copies `/hideout` and never injects keys into another window.
 - **Stash search presets:** dump-tab and map/waystone-rolling regexes per game, click to copy, plus user-saved presets.
 - **Notepad:** persistent local text with copy/clear.
@@ -144,12 +143,12 @@ Currency and stackable exchange items skip trade search. The estimate shows the 
 - Desktop shell status, log detection status, cache entry count, refresh exchange rates, open overlay, and a two-step **Reset local data**.
 - About section with data sources, credits and version.
 
-## Deliberate differences & limitations in 0.2
+## Deliberate boundaries & limitations in 0.3
 
-| Topic | Exile Trader 0.2 | Why / what would be needed |
+| Topic | Exile Trader 0.3 | Why / what would be needed |
 | --- | --- | --- |
 | Instant rare pricing | Live-listing median + observed modifier factors | No public historical-sale dataset; the UI shows its evidence instead of hiding it behind an opaque model. |
-| OCR / screenshot scanning | Not included | Needs robust capture + per-patch icon models; OCR-based tools like PoE Overlay are strong here. |
+| OCR / screenshot scanning | Not included | Needs robust capture + per-patch icon models; this is a separate image-recognition feature. |
 | Service Board | Not included | Needs a moderated backend, provider accounts and reputation. |
 | Live search transport | 15 s polling + SSE | Reliable without trade-site cookies; below the rate-limit budget; WebSocket could be an opt-in later. |
 | PoE 2 stash import | Manual / Price Check tracking | GGG does not expose a public PoE 2 stash API. |

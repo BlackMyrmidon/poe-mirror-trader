@@ -2,7 +2,7 @@
 
 **A fast, ad-free Path of Exile 1 & 2 trade companion and in-game overlay.**
 
-Exile Trader combines the clipboard-driven price checking loved in **Awakened PoE Trade / Exiled Exchange 2** with the market, exchange, stash, campaign and overlay workflow of **PoE Overlay** — in one local-first desktop app, without Overwolf, ads, popups or forced auto-updaters.
+Exile Trader is a local-first desktop companion for Path of Exile 1 and Path of Exile 2. It brings clipboard price checking, a live market and currency exchange, trade tracking, stash tracking, campaign guides and a compact in-game overlay together in one fast app — with no ads, popups or forced auto-updaters.
 
 > Unofficial fan project. Not affiliated with or endorsed by Grinding Gear Games.
 
@@ -25,7 +25,7 @@ Exile Trader combines the clipboard-driven price checking loved in **Awakened Po
 | **Map & Waystone Check** | Locally evaluated danger/reward rules for PoE 1 maps and PoE 2 waystones, three profiles, custom regex rules, and a one-click stash search regex. |
 | **Toolbox** | Editable chat macros with desktop hotkeys, stash regex presets, custom stash searches, a persistent notepad and a stopwatch. |
 | **Overlay HUD** | Compact frameless overlay with **Price / Alerts / Trades / Tools** tabs. The Price tab includes an **Affix ranges** editor: every matched affix is listed with tick boxes and editable min/max boxes, plus one-click **Within 75% / 80% / 85% / 90% / 100%** buttons that re-run the similar-item search at that fraction of your rolls. The HUD has a visible **Open on trade site** link for the current search, and `Ctrl + Q` opens a lookup chooser with the PoE Wiki item-type page, PoE2DB/PoEDB item page and class modifiers page (`#ModifiersCalc`). Global hotkeys are only registered while a Path of Exile window is in the foreground, so they do not hijack your browser or other apps. |
-| **No noise** | No ads, no Overwolf, no telemetry, no “rate us” popups, no unsolicited auto-updates. Everything except live market data works from local storage. |
+| **No noise** | No ads, no telemetry, no “rate us” popups, no unsolicited auto-updates. Everything except live market data works from local storage. |
 
 More detail, including what is intentionally out of scope, is in [docs/FEATURES.md](docs/FEATURES.md).
 
@@ -189,7 +189,7 @@ On this PC, detection finds four logs and watches all of them simultaneously:
 
 - **Official Path of Exile trade API** – leagues, stat and item tables, search, fetch, bulk exchange (`/api/trade` for PoE 1, `/api/trade2` for PoE 2).
 - **poe.ninja documented economy API** – exchange overviews with 7-day sparklines, and stash-based item/unique overviews (`/poe1/api/economy/...`, `/poe2/api/economy/...`). Responses are cached five minutes; poe.ninja itself refreshing every 15–60 minutes.
-- **Clipboard** – copied item text from the game, exactly like Awakened PoE Trade / Exiled Exchange 2.
+- **Clipboard** – copied item text from the game.
 - **`Client.txt`** – appended whisper lines only, read locally, never uploaded.
 
 ### Price estimates
@@ -279,11 +279,11 @@ Version **0.3.0** implements the full main workflow, including editable overlay 
 
 MIT licensed — see [LICENSE](LICENSE). Third-party attributions are in [NOTICE](NOTICE).
 
-Inspired by:
+Built with and grateful for:
 
-- [Awakened PoE Trade](https://github.com/SnosMe/awakened-poe-trade) and [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT) — clipboard-driven overlay price checking, pseudo modifiers, profiles, widgets and a lot of community knowledge about the trade API.
-- [PoE Overlay](https://www.poeoverlay.com/) — pricing profiles, instant-estimate presentation, market, stash tracker, campaign guide and bulk exchange workflow.
 - [libuiohook](https://github.com/kwhat/libuiohook) / `uiohook-napi` for key simulation.
-- [poe.ninja](https://poe.ninja/) for documented economy endpoints, and Grinding Gear Games for the official trade API.
+- [poe.ninja](https://poe.ninja/) for documented economy endpoints.
+- Grinding Gear Games for the official trade API and the Path of Exile games.
+- The Path of Exile community for trade API knowledge and item-text documentation.
 
-Exile Trader is an independent implementation. It is not affiliated with, endorsed by, or associated with Grinding Gear Games, or the maintainers of the projects above.
+Exile Trader is an independent implementation. It is not affiliated with, endorsed by, or associated with Grinding Gear Games.

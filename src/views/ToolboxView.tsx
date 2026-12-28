@@ -149,8 +149,7 @@ export function ToolboxView() {
             </div>
             <p className="offers-intro">
               Click <strong>Send</strong> to run a macro. In the desktop app, macros with a hotkey fire while the game is focused.
-              Use <code>@last</code> to target the latest whisper partner — the same convention as Awakened PoE Trade and Exiled
-              Exchange 2.
+              Use <code>@last</code> to target the latest whisper partner in chat.
             </p>
 
             <div className="macro-list">

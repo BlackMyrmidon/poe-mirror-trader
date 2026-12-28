@@ -349,7 +349,7 @@ export function SettingsView() {
             <p className="offers-intro">
               A fast, local-first Path of Exile 1 &amp; 2 trade companion. Exile Trader combines clipboard price checks, market live
               watches, currency exchange, trade tracking, stash valuation, campaign routes and map checks in one overlay — without
-              ads, popups or Overwolf.
+              ads, popups or telemetry.
             </p>
             <ul className="tip-list">
               <li>
@@ -357,9 +357,8 @@ export function SettingsView() {
                 documented poe.ninja economy API (exchange and stash overviews).
               </li>
               <li>
-                <strong>Inspired by:</strong> Awakened PoE Trade and Exiled Exchange 2 (MIT) for clipboard-driven overlays, and PoE
-                Overlay for its pricing profiles, market and stash workflow. Exile Trader is an independent implementation and is not
-                affiliated with or endorsed by Grinding Gear Games.
+                <strong>Independent project:</strong> Exile Trader is an original implementation and is not affiliated with or
+                endorsed by Grinding Gear Games.
               </li>
               <li>
                 <strong>Price estimates are guidance, not guarantees.</strong> They are computed from live listings and observed

@@ -1,0 +1,49 @@
+{
+  "name": "exile-trader",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Fast, ad-free Path of Exile 1 & 2 trade companion and overlay.",
+  "type": "module",
+  "main": "dist-electron/main.cjs",
+  "license": "MIT",
+  "author": "Exile Trader contributors",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/build-electron.mjs --prod && node scripts/build-server.mjs",
+    "build:web": "tsc --noEmit && vite build",
+    "build:electron": "node scripts/build-electron.mjs --prod",
+    "preview": "vite preview",
+    "start": "node scripts/start-server.mjs",
+    "electron:dev": "node scripts/dev-electron.mjs",
+    "electron": "electron .",
+    "package": "npm run build && electron-builder",
+    "package:win": "npm run build && electron-builder --win",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "smoke": "node scripts/smoke.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/cinzel": "^6.0.0",
+    "@fontsource/inter": "^6.0.1",
+    "@fontsource/jetbrains-mono": "^6.0.1",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "uiohook-napi": "^1.5.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

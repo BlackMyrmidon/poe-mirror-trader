@@ -1,0 +1,30 @@
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+
+function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
+  const listener = (_event: IpcRendererEvent, payload: T) => callback(payload);
+  ipcRenderer.on(channel, listener);
+  return () => {
+    ipcRenderer.removeListener(channel, listener);
+  };
+}
+
+contextBridge.exposeInMainWorld('exileTrader', {
+  isDesktop: true,
+  platform: process.platform,
+  getAppInfo: () => ipcRenderer.invoke('app:info'),
+  onOverlayVisibility: (cb: (visible: boolean) => void) => subscribe('overlay:visibility', cb),
+  onClipboardItem: (cb: (payload: { text: string; pinned?: boolean; at: number }) => void) =>
+    subscribe('overlay:clipboard-item', cb),
+  onWhisperLine: (cb: (payload: { line: string; at: number; game?: 'poe1' | 'poe2' }) => void) =>
+    subscribe('log:whisper', cb),
+  onMacroTrigger: (cb: (payload: { id: string; text: string }) => void) => subscribe('macro:trigger', cb),
+  onOpenView: (cb: (payload: { view: string }) => void) => subscribe('app:open-view', cb),
+  hideOverlay: () => ipcRenderer.invoke('overlay:hide'),
+  openOverlay: () => ipcRenderer.invoke('overlay:show'),
+  showDashboard: () => ipcRenderer.invoke('dashboard:show'),
+  sendChat: (text: string) => ipcRenderer.invoke('chat:send', text),
+  copyText: (text: string) => ipcRenderer.invoke('clipboard:copy', text),
+  readClipboard: () => ipcRenderer.invoke('clipboard:read'),
+  configure: (payload: unknown) => ipcRenderer.invoke('host:configure', payload),
+  log: (message: string) => ipcRenderer.invoke('app:log', message),
+});

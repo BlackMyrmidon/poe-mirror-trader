@@ -1,0 +1,152 @@
+import { describe, expect, it } from 'vitest';
+import { detectGame, parseItem } from '../src/core/itemParser';
+import { SAMPLE_ITEMS, SAMPLE_MAPS } from '../src/core/sampleItems';
+
+describe('detectGame', () => {
+  it('detects PoE 2 from Item Class and PoE 1 from Rarity alone', () => {
+    expect(detectGame(SAMPLE_ITEMS.poe2[0].text)).toBe('poe2');
+    expect(detectGame(SAMPLE_ITEMS.poe1[0].text)).toBe('poe1');
+    expect(detectGame('just some text')).toBeNull();
+  });
+});
+
+describe('parseItem — Path of Exile 2', () => {
+  it('parses a rare ring with implicits, explicit mods, tiers and requirements', () => {
+    const item = parseItem(SAMPLE_ITEMS.poe2[0].text);
+    expect(item.game).toBe('poe2');
+    expect(item.itemClass).toBe('Rings');
+    expect(item.rarity).toBe('rare');
+    expect(item.name).toBe('Doom Loop');
+    expect(item.baseType).toBe('Sapphire Ring');
+    expect(item.category).toBe('accessory');
+    expect(item.itemLevel).toBe(82);
+    expect(item.requirements).toEqual({ level: 65 });
+    expect(item.implicitMods).toEqual(['+22% to Cold Resistance']);
+    expect(item.explicitMods).toHaveLength(6);
+    expect(item.explicitMods).toContain('+98 to maximum Life');
+    expect(item.mods.find((m) => m.text.includes('maximum Life'))?.value).toBe(98);
+    expect(item.mods.find((m) => m.text.includes('maximum Life'))?.tier).toBe('T5');
+    expect(item.mods.find((m) => m.text.includes('maximum Life'))?.rollRange).toEqual([90, 99]);
+    // Requirements must never leak into modifiers.
+    expect(item.mods.some((m) => /requirements|level:/i.test(m.text))).toBe(false);
+    expect(item.warning).toBeUndefined();
+  });
+
+  it('parses a unique belt and keeps a single name/base pair', () => {
+    const item = parseItem(SAMPLE_ITEMS.poe2[1].text);
+    expect(item.rarity).toBe('unique');
+    expect(item.name).toBe('Headhunter');
+    expect(item.baseType).toBe('Heavy Belt');
+    expect(item.explicitMods.length).toBe(5);
+    expect(item.implicitMods.length).toBe(2);
+    expect(item.isCorrupted).toBe(false);
+  });
+
+  it('parses a currency stack', () => {
+    const item = parseItem(SAMPLE_ITEMS.poe2[2].text);
+    expect(item.rarity).toBe('currency');
+    expect(item.category).toBe('currency');
+    expect(item.baseType).toBe('Divine Orb');
+    expect(item.stackSize).toEqual({ current: 20, max: 20 });
+    expect(item.mods).toHaveLength(0);
+  });
+
+  it('parses waystone tier and map properties', () => {
+    const item = parseItem(SAMPLE_MAPS.poe2[0].text);
+    expect(item.category).toBe('map');
+    expect(item.mapTier).toBe(15);
+    expect(item.properties.some((p) => p.label === 'Item Quantity' && p.value === '+38%')).toBe(true);
+    expect(item.properties.some((p) => p.label === 'Monster Pack Size')).toBe(true);
+    expect(item.explicitMods).toHaveLength(4);
+    expect(item.implicitMods).toHaveLength(0);
+  });
+});
+
+describe('parseItem — Path of Exile 1', () => {
+  it('parses a rare Sapphire Ring with advanced modifier descriptions', () => {
+    const item = parseItem(SAMPLE_ITEMS.poe1[0].text);
+    expect(item.game).toBe('poe1');
+    expect(item.rarity).toBe('rare');
+    expect(item.name).toBe('Doom Loop');
+    expect(item.baseType).toBe('Sapphire Ring');
+    expect(item.category).toBe('accessory');
+    expect(item.itemLevel).toBe(85);
+    expect(item.requirements).toEqual({ level: 64 });
+    expect(item.implicitMods).toEqual(['+22% to Cold Resistance']);
+    expect(item.explicitMods).toHaveLength(5);
+    expect(item.explicitMods).toContain('+48 to maximum Mana');
+    expect(item.mods.find((m) => m.text.includes('maximum Life'))?.value).toBe(64);
+    expect(item.mods.find((m) => m.text.includes('maximum Life'))?.rollRange).toEqual([60, 69]);
+  });
+
+  it('parses a PoE 1 currency stack', () => {
+    const item = parseItem(SAMPLE_ITEMS.poe1[2].text);
+    expect(item.rarity).toBe('currency');
+    expect(item.baseType).toBe('Divine Orb');
+    expect(item.stackSize).toEqual({ current: 12, max: 20 });
+  });
+
+  it('parses a PoE 1 map with map properties', () => {
+    const item = parseItem(SAMPLE_MAPS.poe1[0].text);
+    expect(item.category).toBe('map');
+    expect(item.mapTier).toBe(16);
+    expect(item.properties.find((p) => p.label === 'Item Quantity')?.value).toBe('+92%');
+    expect(item.explicitMods.length).toBe(5);
+  });
+
+  it('flags corrupted and mirrored items and strips annotations', () => {
+    const text = `Item Class: Body Armours
+Rarity: Rare
+Doom Shell
+Vaunted Plate
+--------
+Armour: 1000 (augmented)
+--------
+Item Level: 86
+--------
++120(100-120) to maximum Life
++35% to Fire Resistance (implicit)
+--------
+Corrupted
+`;
+    const item = parseItem(text);
+    expect(item.isCorrupted).toBe(true);
+    expect(item.implicitMods).toEqual(['+35% to Fire Resistance']);
+    expect(item.explicitMods).toEqual(['+120 to maximum Life']);
+    expect(item.mods.find((m) => m.text.includes('Life'))?.rollRange).toEqual([100, 120]);
+    expect(item.mods.find((m) => m.text.includes('Life'))?.value).toBe(120);
+  });
+
+  it('handles plain copies without annotations using section order', () => {
+    const text = `Rarity: Rare
+Doom Loop
+Opal Ring
+--------
+Item Level: 80
+--------
++20% to Cold Resistance
+--------
++70 to maximum Life
++40% to Fire Resistance
+`;
+    const item = parseItem(text);
+    expect(item.implicitMods).toEqual(['+20% to Cold Resistance']);
+    expect(item.explicitMods).toEqual(['+70 to maximum Life', '+40% to Fire Resistance']);
+  });
+
+  it('rejects non-item text', () => {
+    expect(() => parseItem('')).toThrow(/empty/i);
+    expect(() => parseItem('hello world')).toThrow(/Rarity/);
+  });
+
+  it('warns when an equipment item has no modifiers', () => {
+    const text = `Rarity: Rare
+Doom Loop
+Opal Ring
+--------
+Item Level: 80
+`;
+    const item = parseItem(text);
+    expect(item.warning).toMatch(/Advanced Descriptions/);
+  });
+});

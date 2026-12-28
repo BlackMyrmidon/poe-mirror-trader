@@ -1,0 +1,697 @@
+import { app, BrowserWindow, clipboard, globalShortcut, ipcMain, screen, shell } from 'electron';
+import path from 'node:path';
+import fs from 'node:fs';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { uIOhook, UiohookKey } from 'uiohook-napi';
+import { startExileTraderServer } from '../server/standalone';
+import { ClientLogWatcher, type LogStatus } from './clientLog';
+
+interface HostMacro {
+  id: string;
+  hotkey?: string;
+  text: string;
+}
+
+interface HostConfig {
+  overlayKey: string;
+  priceCheckKey: string;
+  macros: HostMacro[];
+  clientLogPath: string;
+  autoDetectLog: boolean;
+  closeOverlayOnBlur: boolean;
+}
+
+const DEFAULT_CONFIG: HostConfig = {
+  overlayKey: 'Shift+Space',
+  priceCheckKey: 'Ctrl+D',
+  macros: [],
+  clientLogPath: '',
+  autoDetectLog: true,
+  closeOverlayOnBlur: true,
+};
+
+let mainWindow: BrowserWindow | null = null;
+let overlayWindow: BrowserWindow | null = null;
+let overlayVisible = false;
+let overlayShownOverGame = false;
+let overlayLoaded = false;
+let hostConfig: HostConfig = { ...DEFAULT_CONFIG };
+let configPath = '';
+let embeddedServer: { close: () => Promise<void> } | null = null;
+let embeddedServerUrl: string | null = null;
+let logWatcher: ClientLogWatcher | null = null;
+let logStatus: LogStatus = { found: false, logPath: null, files: [] };
+let gameActive = false;
+let gameRunning = false;
+let gameWatcherProc: ChildProcess | null = null;
+let quitting = false;
+let registeredAccelerators: string[] = [];
+let chatQueue: Promise<unknown> = Promise.resolve();
+const extraInfo: Record<string, unknown> = { logPath: null, logFound: false };
+
+const VITE_DEV_URL = process.env.VITE_DEV_SERVER_URL || '';
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// ───────────────────────────── Config ─────────────────────────────
+
+function loadConfig(): void {
+  try {
+    configPath = path.join(app.getPath('userData'), 'host-config.json');
+    if (fs.existsSync(configPath)) {
+      const raw = JSON.parse(fs.readFileSync(configPath, 'utf8')) as Partial<HostConfig>;
+      hostConfig = {
+        ...DEFAULT_CONFIG,
+        ...raw,
+        macros: Array.isArray(raw.macros) ? raw.macros : [],
+      };
+    }
+  } catch {
+    hostConfig = { ...DEFAULT_CONFIG };
+  }
+}
+
+function saveConfig(): void {
+  try {
+    if (!configPath) return;
+    fs.mkdirSync(path.dirname(configPath), { recursive: true });
+    fs.writeFileSync(configPath, JSON.stringify(hostConfig, null, 2), 'utf8');
+  } catch (error) {
+    console.error('[config] failed to save', error);
+  }
+}
+
+// ───────────────────────────── Hotkeys ─────────────────────────────
+
+function toAccelerator(input: string): string | null {
+  const parts = input
+    .split('+')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (!parts.length) return null;
+  const mods: string[] = [];
+  let key = '';
+  for (const part of parts) {
+    const lower = part.toLowerCase();
+    if (['ctrl', 'control'].includes(lower)) mods.push('Control');
+    else if (['shift'].includes(lower)) mods.push('Shift');
+    else if (['alt', 'option'].includes(lower)) mods.push('Alt');
+    else if (['cmd', 'command', 'meta', 'super'].includes(lower)) mods.push('Super');
+    else key = part;
+  }
+  if (!key) return null;
+  let electronKey: string;
+  if (/^f([1-9]|1\d|2[0-4])$/i.test(key)) electronKey = key.toUpperCase();
+  else if (key.length === 1) electronKey = key.toUpperCase();
+  else {
+    const named: Record<string, string> = {
+      space: 'Space',
+      enter: 'Return',
+      return: 'Return',
+      tab: 'Tab',
+      escape: 'Escape',
+      esc: 'Escape',
+      backspace: 'Backspace',
+      delete: 'Delete',
+      insert: 'Insert',
+      home: 'Home',
+      end: 'End',
+      pageup: 'PageUp',
+      pagedown: 'PageDown',
+      up: 'Up',
+      down: 'Down',
+      left: 'Left',
+      right: 'Right',
+    };
+    electronKey = named[key.toLowerCase()] ?? key;
+  }
+  const dedupedMods = [...new Set(mods)];
+  return [...dedupedMods, electronKey].join('+');
+}
+
+function shouldRegisterShortcuts(): boolean {
+  return gameActive || overlayVisible;
+}
+
+function syncShortcuts(): void {
+  for (const accelerator of registeredAccelerators) {
+    try {
+      globalShortcut.unregister(accelerator);
+    } catch {
+      // ignore
+    }
+  }
+  registeredAccelerators = [];
+  if (!shouldRegisterShortcuts()) return;
+
+  const seen = new Set<string>();
+  const register = (accelerator: string | null, callback: () => void, label: string) => {
+    if (!accelerator || seen.has(accelerator)) return;
+    if (['Ctrl+C', 'Control+C', 'Control+V', 'Ctrl+V', 'Control+A', 'Ctrl+A', 'Return', 'Enter', 'Escape', 'Tab', 'Delete', 'Up', 'Down', 'Left', 'Right', 'Home', 'End'].includes(accelerator)) {
+      console.warn(`[hotkeys] "${label}" uses reserved key ${accelerator}; skipped.`);
+      return;
+    }
+    try {
+      const ok = globalShortcut.register(accelerator, () => {
+        void Promise.resolve(callback()).catch((error) => console.error(`[hotkeys] ${label} failed`, error));
+      });
+      if (ok) {
+        registeredAccelerators.push(accelerator);
+        seen.add(accelerator);
+      } else {
+        console.warn(`[hotkeys] Could not register ${accelerator} for ${label} (already in use).`);
+      }
+    } catch (error) {
+      console.warn(`[hotkeys] Invalid accelerator for ${label}: ${accelerator}`, error);
+    }
+  };
+
+  register(toAccelerator(hostConfig.overlayKey), () => toggleOverlay(), 'overlay toggle');
+  register(toAccelerator(hostConfig.priceCheckKey), () => priceCheckHotkey(), 'price check');
+  for (const macro of hostConfig.macros) {
+    if (!macro.hotkey || !macro.text) continue;
+    register(toAccelerator(macro.hotkey), () => sendChatText(macro.text, { fromHotkey: true, macroId: macro.id }), `macro ${macro.id}`);
+  }
+}
+
+// ───────────────────────────── Key simulation ─────────────────────────────
+
+function releaseModifiers(includeCtrl = true): void {
+  try {
+    if (includeCtrl) uIOhook.keyToggle(UiohookKey.Ctrl, 'up');
+    uIOhook.keyToggle(UiohookKey.Shift, 'up');
+    uIOhook.keyToggle(UiohookKey.Alt, 'up');
+  } catch {
+    // uiohook may be unavailable in some environments
+  }
+}
+
+async function simulateCopyItem(): Promise<void> {
+  try {
+    releaseModifiers(false);
+    uIOhook.keyToggle(UiohookKey.Ctrl, 'down');
+    await sleep(25);
+    uIOhook.keyToggle(UiohookKey.C, 'down');
+    await sleep(35);
+    uIOhook.keyToggle(UiohookKey.C, 'up');
+    await sleep(25);
+    uIOhook.keyToggle(UiohookKey.Ctrl, 'up');
+  } catch (error) {
+    console.warn('[keys] Could not simulate Ctrl+C:', error);
+  }
+}
+
+async function waitForGameFocus(timeoutMs: number): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (gameActive) return true;
+    await sleep(60);
+  }
+  return gameActive;
+}
+
+async function sendChatText(
+  text: string,
+  opts?: { fromHotkey?: boolean; macroId?: string },
+): Promise<'sent' | 'copied' | 'failed'> {
+  const run = async (): Promise<'sent' | 'copied' | 'failed'> => {
+    try {
+      let needFocusCheck = false;
+      if (overlayVisible) {
+        // Only hide the overlay and type into the game when the overlay was
+        // opened on top of the game. If it was opened from the dashboard or a
+        // browser, copying to the clipboard is the only safe action.
+        const openedOverGame = overlayShownOverGame;
+        hideOverlay();
+        if (!openedOverGame || !gameRunning) {
+          clipboard.writeText(text);
+          return 'copied';
+        }
+        // Wait for Windows to hand focus back to the game underneath.
+        needFocusCheck = true;
+      } else if (!gameActive || !gameRunning) {
+        // Never inject keys into a browser, the dashboard or another app.
+        clipboard.writeText(text);
+        return 'copied';
+      }
+      if (needFocusCheck && !(await waitForGameFocus(1200))) {
+        clipboard.writeText(text);
+        return 'copied';
+      }
+      if (opts?.fromHotkey) releaseModifiers(true);
+      clipboard.writeText(text);
+      await sleep(35);
+      uIOhook.keyToggle(UiohookKey.Enter, 'down');
+      await sleep(35);
+      uIOhook.keyToggle(UiohookKey.Enter, 'up');
+      await sleep(110);
+      uIOhook.keyToggle(UiohookKey.Ctrl, 'down');
+      await sleep(25);
+      uIOhook.keyToggle(UiohookKey.V, 'down');
+      await sleep(35);
+      uIOhook.keyToggle(UiohookKey.V, 'up');
+      await sleep(25);
+      uIOhook.keyToggle(UiohookKey.Ctrl, 'up');
+      await sleep(130);
+      uIOhook.keyToggle(UiohookKey.Enter, 'down');
+      await sleep(35);
+      uIOhook.keyToggle(UiohookKey.Enter, 'up');
+      await sleep(60);
+      if (opts?.macroId) {
+        mainWindow?.webContents.send('macro:trigger', { id: opts.macroId, text });
+      }
+      return 'sent';
+    } catch (error) {
+      console.warn('[keys] Could not send chat text:', error);
+      try {
+        clipboard.writeText(text);
+        return 'copied';
+      } catch {
+        return 'failed';
+      }
+    }
+  };
+  const next = chatQueue.then(run, run);
+  chatQueue = next.catch(() => undefined);
+  return next;
+}
+
+async function priceCheckHotkey(): Promise<void> {
+  // Copy the hovered item while the game still has focus, then show the overlay.
+  if (gameActive) {
+    await simulateCopyItem();
+    await sleep(160);
+  }
+  let text = '';
+  try {
+    text = await clipboard.readText();
+  } catch {
+    text = '';
+  }
+  showOverlay();
+  await waitForOverlayReady(2500);
+  overlayWindow?.webContents.send('overlay:clipboard-item', { text, pinned: true, at: Date.now() });
+}
+
+// ───────────────────────────── Overlay window ─────────────────────────────
+
+function waitForOverlayReady(timeoutMs: number): Promise<void> {
+  if (overlayLoaded || !overlayWindow) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, timeoutMs);
+    overlayWindow?.webContents.once('did-finish-load', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
+function overlayUrl(): string {
+  const base = VITE_DEV_URL || embeddedServerUrl || 'http://127.0.0.1:4173';
+  return `${base.replace(/\/+$/, '')}/?overlay=1`;
+}
+
+function dashboardUrl(): string {
+  const base = VITE_DEV_URL || embeddedServerUrl || 'http://127.0.0.1:4173';
+  return `${base.replace(/\/+$/, '')}/?desktop=1`;
+}
+
+function positionOverlay(): void {
+  if (!overlayWindow) return;
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const area = display.workArea;
+  const width = Math.min(580, area.width - 16);
+  const height = area.height;
+  overlayWindow.setBounds({
+    x: area.x + area.width - width,
+    y: area.y,
+    width,
+    height,
+  });
+}
+
+function createOverlayWindow(): void {
+  overlayWindow = new BrowserWindow({
+    width: 580,
+    height: 800,
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    focusable: true,
+    hasShadow: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      backgroundThrottling: false,
+    },
+  });
+  overlayWindow.setAlwaysOnTop(true, 'screen-saver');
+  overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  overlayWindow.setMenu(null);
+  overlayWindow.webContents.setWindowOpenHandler(({ url }) => {
+    void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  overlayWindow.webContents.on('did-finish-load', () => {
+    overlayLoaded = true;
+  });
+  overlayWindow.on('blur', () => {
+    if (!overlayVisible) return;
+    setTimeout(() => {
+      if (overlayVisible && overlayWindow && !overlayWindow.isFocused() && hostConfig.closeOverlayOnBlur) {
+        hideOverlay();
+      }
+    }, 160);
+  });
+  overlayWindow.on('close', (event) => {
+    if (!quitting) {
+      event.preventDefault();
+      hideOverlay();
+    }
+  });
+  overlayWindow.on('closed', () => {
+    overlayWindow = null;
+    overlayLoaded = false;
+  });
+  void overlayWindow.loadURL(overlayUrl());
+}
+
+function showOverlay(): void {
+  if (!overlayWindow) return;
+  overlayShownOverGame = gameActive;
+  positionOverlay();
+  overlayVisible = true;
+  overlayWindow.show();
+  overlayWindow.focus();
+  overlayWindow.webContents.send('overlay:visibility', true);
+  syncShortcuts();
+}
+
+function hideOverlay(): void {
+  if (!overlayWindow) return;
+  overlayWindow.hide();
+  overlayVisible = false;
+  overlayShownOverGame = false;
+  overlayWindow.webContents.send('overlay:visibility', false);
+  syncShortcuts();
+}
+
+function toggleOverlay(): void {
+  if (overlayVisible) hideOverlay();
+  else showOverlay();
+}
+
+// ───────────────────────────── Game detection ─────────────────────────────
+
+const IS_GAME_TITLE = /Path of Exile/i;
+const IS_OUR_TITLE = /Exile Trader/i;
+
+/**
+ * Watches the real Windows foreground window and running game windows through a
+ * single long-lived PowerShell helper. This is what lets hotkeys stay dormant
+ * while you browse or work in other apps and become active only when Path of
+ * Exile (or the overlay itself) has focus.
+ */
+function startGameWatcher(): void {
+  if (process.platform !== 'win32') {
+    // Window-title APIs differ on Linux/macOS; keep hotkeys available there.
+    gameRunning = true;
+    setGameActive(true);
+    return;
+  }
+  const parentPid = process.pid;
+  const script = `
+$sig = @"
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class ExileTraderForeground {
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
+  public static string Title() {
+    IntPtr h = GetForegroundWindow();
+    StringBuilder sb = new StringBuilder(512);
+    GetWindowText(h, sb, sb.Capacity);
+    return sb.ToString();
+  }
+}
+"@
+Add-Type -TypeDefinition $sig
+while (Get-Process -Id ${parentPid} -ErrorAction SilentlyContinue) {
+  try {
+    $fg = [ExileTraderForeground]::Title()
+    $titles = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -match 'Path of Exile' -and $_.MainWindowTitle -notmatch 'Exile Trader' } | ForEach-Object { $_.MainWindowTitle })
+    $payload = @{ fg = $fg; titles = $titles } | ConvertTo-Json -Compress
+    [Console]::Out.WriteLine($payload)
+  } catch {
+    [Console]::Out.WriteLine('{"fg":"","titles":[]}')
+  }
+  Start-Sleep -Milliseconds 850
+}
+`;
+  try {
+    gameWatcherProc = spawn(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-NoLogo', '-ExecutionPolicy', 'Bypass', '-Command', script],
+      { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+  } catch (error) {
+    console.warn('[game-watcher] Could not start PowerShell foreground watcher:', error);
+    return;
+  }
+  let buffer = '';
+  gameWatcherProc.stdout?.on('data', (chunk: Buffer) => {
+    buffer += chunk.toString('utf8');
+    let newline = buffer.indexOf('\n');
+    while (newline >= 0) {
+      const line = buffer.slice(0, newline).trim();
+      buffer = buffer.slice(newline + 1);
+      newline = buffer.indexOf('\n');
+      if (!line || !line.startsWith('{')) continue;
+      try {
+        const data = JSON.parse(line) as { fg?: string; titles?: string | string[] };
+        const titles = Array.isArray(data.titles) ? data.titles : data.titles ? [data.titles] : [];
+        gameRunning = titles.some((t) => IS_GAME_TITLE.test(t) && !IS_OUR_TITLE.test(t));
+        const fg = String(data.fg ?? '');
+        setGameActive(IS_GAME_TITLE.test(fg) && !IS_OUR_TITLE.test(fg));
+      } catch {
+        // Ignore partial/non-JSON lines from the helper.
+      }
+    }
+  });
+  gameWatcherProc.on('exit', () => {
+    gameWatcherProc = null;
+    if (!quitting) {
+      setTimeout(() => {
+        if (!quitting && !gameWatcherProc) startGameWatcher();
+      }, 5000);
+    }
+  });
+  gameWatcherProc.on('error', (error) => {
+    console.warn('[game-watcher] Helper error:', error);
+  });
+}
+
+function setGameActive(active: boolean): void {
+  if (gameActive === active) return;
+  gameActive = active;
+  syncShortcuts();
+}
+
+// ───────────────────────────── IPC ─────────────────────────────
+
+function setupIpc(): void {
+  ipcMain.handle('app:info', () => ({
+    version: app.getVersion(),
+    desktop: true,
+    platform: process.platform,
+    logPath: logStatus.logPath,
+    logFound: logStatus.found,
+  }));
+
+  ipcMain.handle('overlay:show', () => {
+    showOverlay();
+    return true;
+  });
+  ipcMain.handle('overlay:hide', () => {
+    hideOverlay();
+    return true;
+  });
+  ipcMain.handle('dashboard:show', () => {
+    if (!mainWindow) return false;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+    return true;
+  });
+  ipcMain.handle('clipboard:copy', (_event, text: unknown) => {
+    clipboard.writeText(String(text ?? ''));
+    return true;
+  });
+  ipcMain.handle('clipboard:read', () => clipboard.readText());
+  ipcMain.handle('chat:send', (_event, text: unknown) => sendChatText(String(text ?? '')));
+  ipcMain.handle('host:configure', (_event, input: unknown) => {
+    const patch = (input && typeof input === 'object' ? input : {}) as Partial<HostConfig>;
+    const beforeLogPath = hostConfig.clientLogPath;
+    const beforeAuto = hostConfig.autoDetectLog;
+    if (typeof patch.overlayKey === 'string' && patch.overlayKey.trim()) hostConfig.overlayKey = patch.overlayKey.trim();
+    if (typeof patch.priceCheckKey === 'string' && patch.priceCheckKey.trim()) hostConfig.priceCheckKey = patch.priceCheckKey.trim();
+    if (Array.isArray(patch.macros)) {
+      hostConfig.macros = patch.macros
+        .filter((m): m is HostMacro => Boolean(m) && typeof m === 'object' && typeof (m as HostMacro).id === 'string' && typeof (m as HostMacro).text === 'string')
+        .map((m) => ({ id: m.id, text: m.text, hotkey: typeof m.hotkey === 'string' ? m.hotkey : '' }));
+    }
+    if (typeof patch.clientLogPath === 'string') hostConfig.clientLogPath = patch.clientLogPath.trim();
+    if (typeof patch.autoDetectLog === 'boolean') hostConfig.autoDetectLog = patch.autoDetectLog;
+    if (typeof patch.closeOverlayOnBlur === 'boolean') hostConfig.closeOverlayOnBlur = patch.closeOverlayOnBlur;
+    saveConfig();
+    syncShortcuts();
+    if (logWatcher && (beforeLogPath !== hostConfig.clientLogPath || beforeAuto !== hostConfig.autoDetectLog)) {
+      logWatcher.start({ clientLogPath: hostConfig.clientLogPath, autoDetectLog: hostConfig.autoDetectLog });
+    }
+    return { ok: true, logPath: logStatus.logPath, logFound: logStatus.found };
+  });
+  ipcMain.handle('app:log', (_event, message: unknown) => {
+    console.log(`[renderer] ${String(message ?? '')}`);
+    return true;
+  });
+}
+
+function sendToAll(channel: string, payload: unknown): void {
+  try {
+    mainWindow?.webContents.send(channel, payload);
+  } catch {
+    // ignore destroyed window
+  }
+  try {
+    overlayWindow?.webContents.send(channel, payload);
+  } catch {
+    // ignore destroyed window
+  }
+}
+
+// ───────────────────────────── Startup ─────────────────────────────
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+
+  app.whenReady().then(async () => {
+    app.setAppUserModelId('dev.exiletrader.app');
+    loadConfig();
+    setupIpc();
+
+    if (!VITE_DEV_URL) {
+      try {
+        const started = await startExileTraderServer({
+          staticDir: path.join(__dirname, '..', 'dist'),
+          desktop: true,
+          platform: process.platform,
+          extraInfo,
+        });
+        embeddedServer = started;
+        embeddedServerUrl = started.url;
+      } catch (error) {
+        console.error('[server] Failed to start embedded server:', error);
+      }
+    }
+
+    mainWindow = new BrowserWindow({
+      width: 1460,
+      height: 940,
+      minWidth: 1040,
+      minHeight: 680,
+      show: false,
+      title: 'Exile Trader',
+      backgroundColor: '#0b0c11',
+      autoHideMenuBar: true,
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.cjs'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        spellcheck: false,
+      },
+    });
+    mainWindow.once('ready-to-show', () => mainWindow?.show());
+    mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
+      return { action: 'deny' };
+    });
+    mainWindow.on('closed', () => {
+      mainWindow = null;
+    });
+    void mainWindow.loadURL(dashboardUrl());
+
+    createOverlayWindow();
+
+    logWatcher = new ClientLogWatcher(
+      (line, game) => sendToAll('log:whisper', { line, game, at: Date.now() }),
+      (status) => {
+        logStatus = status;
+        extraInfo.logPath = status.logPath;
+        extraInfo.logFound = status.found;
+      },
+    );
+    logWatcher.start({ clientLogPath: hostConfig.clientLogPath, autoDetectLog: hostConfig.autoDetectLog });
+    const initial = logWatcher.status();
+    logStatus = initial;
+    extraInfo.logPath = initial.logPath;
+    extraInfo.logFound = initial.found;
+
+    try {
+      uIOhook.start();
+    } catch (error) {
+      console.warn('[keys] uiohook failed to start; macros will fall back to clipboard copy.', error);
+    }
+
+    startGameWatcher();
+    syncShortcuts();
+  });
+
+  app.on('before-quit', () => {
+    quitting = true;
+    try {
+      gameWatcherProc?.kill();
+    } catch {
+      // ignore
+    }
+    try {
+      globalShortcut.unregisterAll();
+    } catch {
+      // ignore
+    }
+    try {
+      uIOhook.stop();
+    } catch {
+      // ignore
+    }
+    logWatcher?.stop();
+    if (embeddedServer) void embeddedServer.close();
+  });
+
+  app.on('window-all-closed', () => {
+    app.quit();
+  });
+}

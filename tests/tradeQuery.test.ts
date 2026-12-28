@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import { parseItem } from '../src/core/itemParser';
+import { SAMPLE_ITEMS } from '../src/core/sampleItems';
+import { buildStatFilters } from '../src/core/stats';
+import { buildMarketQuery, buildTradeQuery, emptyTradeQuery } from '../src/core/tradeQuery';
+import type { StatFilter, TradeStat } from '../src/core/types';
+
+const STATS: TradeStat[] = [
+  { id: 'explicit.stat_life', text: '+# to maximum Life', type: 'explicit' },
+  { id: 'explicit.stat_mana', text: '+# to maximum Mana', type: 'explicit' },
+  { id: 'explicit.stat_strength', text: '+# to Strength', type: 'explicit' },
+  { id: 'explicit.stat_dex', text: '+# to Dexterity', type: 'explicit' },
+  { id: 'explicit.stat_int', text: '+# to Intelligence', type: 'explicit' },
+  { id: 'explicit.stat_fire_res', text: '+#% to Fire Resistance', type: 'explicit' },
+  { id: 'explicit.stat_cold_res', text: '+#% to Cold Resistance', type: 'explicit' },
+  { id: 'explicit.stat_light_res', text: '+#% to Lightning Resistance', type: 'explicit' },
+  { id: 'implicit.stat_cold_res', text: '+#% to Cold Resistance', type: 'implicit' },
+  { id: 'pseudo.pseudo_total_elemental_resistance', text: '+#% total Elemental Resistance', type: 'pseudo' },
+  { id: 'pseudo.pseudo_total_attributes', text: '+# total to Attributes', type: 'pseudo' },
+];
+
+const item = parseItem(SAMPLE_ITEMS.poe2[0].text);
+const quick = buildStatFilters(item, STATS, 'quick');
+
+describe('buildTradeQuery — item price checks', () => {
+  it('builds a quick price query with pseudo filters, rarity and no item level constraint', () => {
+    const query = buildTradeQuery(item, quick.filters, { profile: 'quick', listingType: 'online' });
+    expect(query.query.type).toBe('Sapphire Ring');
+    expect(query.query.name).toBeUndefined();
+    expect(query.query.status.option).toBe('online');
+    const typeFilters = (query.query.filters as any).type_filters.filters;
+    expect(typeFilters.rarity.option).toBe('rare');
+    expect(typeFilters.ilvl).toBeUndefined();
+    const stats = query.query.stats[0].filters;
+    expect(stats.map((s) => s.id)).toContain('pseudo.pseudo_total_elemental_resistance');
+    expect(stats.find((s) => s.id === 'pseudo.pseudo_total_elemental_resistance')?.value?.min).toBe(71);
+    expect(stats.every((s) => s.id !== 'pseudo.pseudo_total_all_attributes')).toBe(true);
+  });
+
+  it('omits all stats and sets nonunique rarity for PoE 1 crafting base', () => {
+    const poe1Item = parseItem(SAMPLE_ITEMS.poe1[0].text);
+    const query = buildTradeQuery(poe1Item, [], { profile: 'crafting', listingType: 'online' });
+    expect(query.query.stats[0].filters).toHaveLength(0);
+    const typeFilters = (query.query.filters as any).type_filters.filters;
+    expect(typeFilters.rarity.option).toBe('nonunique');
+    expect(typeFilters.ilvl.min).toBe(85);
+    // Crafting base never forces corrupted=false.
+    expect((query.query.filters as any).misc_filters).toBeUndefined();
+  });
+
+  it('keeps the current rarity for PoE 2 crafting base', () => {
+    const query = buildTradeQuery(item, [], { profile: 'crafting', listingType: 'online' });
+    const typeFilters = (query.query.filters as any).type_filters.filters;
+    expect(typeFilters.rarity.option).toBe('rare');
+    expect(typeFilters.ilvl.min).toBe(82);
+  });
+
+  it('adds item level, quality and corruption constraints in exact mode', () => {
+    const corrupted = parseItem(
+      SAMPLE_ITEMS.poe2[0].text.replace('+98(90-99) to maximum Life', '+98(90-99) to maximum Life\n--------\nCorrupted'),
+    );
+    const built = buildStatFilters(corrupted, STATS, 'exact');
+    const query = buildTradeQuery(corrupted, built.filters, { profile: 'exact', listingType: 'online', currency: 'divine' });
+    const filters = query.query.filters as any;
+    expect(filters.type_filters.filters.ilvl.min).toBe(82);
+    expect(filters.misc_filters.filters.corrupted.option).toBe('true');
+    expect(filters.trade_filters.filters.price.option).toBe('divine');
+    expect(query.query.stats[0].filters.length).toBe(built.filters.filter((f) => f.enabled).length);
+  });
+
+  it('uses name + type + unique rarity for unique items', () => {
+    const unique = parseItem(SAMPLE_ITEMS.poe2[1].text);
+    const query = buildTradeQuery(unique, [], { profile: 'quick', listingType: 'online' });
+    expect(query.query.name).toBe('Headhunter');
+    expect(query.query.type).toBe('Heavy Belt');
+    expect((query.query.filters as any).type_filters.filters.rarity.option).toBe('unique');
+  });
+
+  it('uses category for currency and keeps stack size out of the query', () => {
+    const currency = parseItem(SAMPLE_ITEMS.poe2[2].text);
+    const query = buildTradeQuery(currency, [], { profile: 'quick', listingType: 'online' });
+    expect(query.query.type).toBe('Divine Orb');
+    expect(query.query.name).toBeUndefined();
+    expect((query.query.filters as any).type_filters.filters.category.option).toBe('currency');
+  });
+});
+
+describe('buildMarketQuery', () => {
+  it('builds a name/price query with online status', () => {
+    const query = buildMarketQuery({
+      name: 'Headhunter',
+      type: '',
+      category: '',
+      rarity: 'unique',
+      priceMin: 100,
+      priceMax: 300,
+      priceCurrency: 'divine',
+      onlineOnly: true,
+    });
+    expect(query.query.name).toBe('Headhunter');
+    expect(query.query.status.option).toBe('online');
+    const filters = query.query.filters as any;
+    expect(filters.type_filters.filters.rarity.option).toBe('unique');
+    expect(filters.trade_filters.filters.price).toEqual({ option: 'divine', min: 100, max: 300 });
+  });
+
+  it('creates an empty base query', () => {
+    const q = emptyTradeQuery('any');
+    expect(q.query.status.option).toBe('any');
+    expect(q.sort.price).toBe('asc');
+  });
+});
+
+describe('filter thresholds', () => {
+  it('exposes editable numeric bounds on enabled filters', () => {
+    const enabled: StatFilter[] = quick.filters.filter((f) => f.enabled);
+    expect(enabled.length).toBeGreaterThan(0);
+    expect(enabled.every((f) => typeof f.min === 'number' || f.value == null)).toBe(true);
+  });
+});

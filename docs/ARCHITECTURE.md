@@ -1,0 +1,175 @@
+# Exile Trader — architecture
+
+Exile Trader is a single repository with four cooperating parts:
+
+1. `src/core` — pure TypeScript domain logic (no React, no Node APIs).
+2. `src/` — React renderer (dashboard + overlay HUD).
+3. `server/` — local Node HTTP service, exposed under `/api/*`.
+4. `electron/` — desktop shell that embeds the server, manages the overlay window, global hotkeys and `Client.txt`.
+
+The web preview runs the same renderer and server through Vite middleware, so every feature can be developed and tested in a browser except native overlay/hotkey/log integration.
+
+## Request flow
+
+```
+Renderer (browser or Electron)
+   │  fetch('/api/...') or EventSource('/api/live/:id/events')
+   ▼
+server/api.ts ──► trade.ts / ninja.ts / live.ts / stash.ts
+   │                    │
+   │                    ├─► www.pathofexile.com/api/trade*   (search, fetch, exchange, stats, leagues)
+   │                    └─► poe.ninja/poe{1,2}/api/economy/*  (exchange + stash item overviews)
+   ▼
+In-memory cache (TTL + stale-while-error + single-flight)
+```
+
+### Why a local Node service instead of calling upstream APIs from the browser?
+
+- CORS: GGG and poe.ninja do not allow arbitrary browser origins.
+- A single place for caching, request de-duplication, timeouts, retries and friendly error translation.
+- Bot/Cloudflare protection: the Node `https` client sends stable browser-like headers and can be swapped for a cookie-backed client later without touching the UI.
+- Desktop and web preview share exactly the same code path.
+
+### HTTP client (`server/http.ts`)
+
+- Uses Node’s `https` module (not `fetch`), IPv4 first with a fallback retry, 20 s default timeout, one automatic retry for transient network errors.
+- Sends browser-like `User-Agent`, `Accept` and `Accept-Language` headers for GGG; a descriptive `ExileTrader/0.1` agent for poe.ninja (per their API guidelines).
+- GGG non-2xx responses are translated: 429 becomes `Trade site rate limit: …`, 400 becomes `Trade search was rejected: …`, HTML/challenge pages become a bot-check hint. The original upstream status is preserved in `upstreamStatus`.
+- `parseRateLimit()` parses `x-rate-limit-ip` and `x-rate-limit-ip-state` headers into up to two rules (`used / max / windowSeconds / retrySeconds`) for the UI badge.
+
+### Caching (`server/cache.ts`)
+
+| Key | TTL | Stale fallback |
+| --- | --- | --- |
+| Trade leagues | 10 min | — |
+| Trade stat table per game | 24 h | 7 days |
+| poe.ninja economy overview per game/league/category | 5 min | 30 min (marked `stale`) |
+| Listing fetch chunk (`game:queryId:ids`) | 30 s | none |
+
+`getOrSet` de-duplicates concurrent loads (single-flight), bounds the store to roughly 400 entries, and can return a stale value when the upstream loader fails. `force=1` (used by the Refresh buttons) bypasses the fresh-hit fast path.
+
+### API routes
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | `/api/health` | Version, desktop flag, cache size, last rate-limit info |
+| GET | `/api/leagues?game=` | Trade leagues, falling back to poe.ninja economy leagues |
+| GET | `/api/ninja/economy?game=&league=&category=&force=1` | Normalized `exchange` or `items` overview |
+| GET | `/api/trade/stats?game=` | Normalized trade stat table (`id`, `text`, `type`) |
+| POST | `/api/trade/search` | `{game, league, query}` → `{id, total, result, complexity, rateLimit}` |
+| POST | `/api/trade/fetch` | `{game, ids, queryId}` → normalized listings (chunks of 10, max 30, partial results on later failures) |
+| POST | `/api/trade/exchange` | `{game, league, have:[id], want:[id]}` → normalized bulk offers |
+| POST | `/api/stash/poe1` | `{accountName, league, tabIndex, poesessid}` → normalized tab + item list |
+| POST | `/api/live/start` | Starts a Live Watch; forces `status.option = "securable"` for the underlying search |
+| GET | `/api/live/:id/events` | SSE stream: `hello`, `listings`, `error`, `stopped` |
+| DELETE | `/api/live/:id` | Stops a watch |
+| GET | `/api/live` | Lists active sessions |
+
+Bodies are capped at 1 MiB. Inputs are validated (game, league length, category membership, currency lists capped to 5). Upstream URLs are never accepted from the client.
+
+## Domain logic (`src/core`)
+
+### Item parser (`itemParser.ts`)
+
+- Splits normalized clipboard text into `--------`-delimited sections.
+- Header: optional `Item Class:`, `Rarity:`, name/base lines. Rarity mapping covers Normal, Magic, Rare, Unique, Currency, Gem, Divination Card, Quest Item.
+- Section classifiers, in order:
+  1. `Requires:` / `Requirements:` block → requirements.
+  2. Flag-only blocks → corrupted, mirrored, split, unidentified, fractured, synthesised, foil, influences, sanctified.
+  3. Property blocks → item level, quality, sockets/links, stack size, map/waystone tier, area level, gem level, etc.
+  4. Currency/divination/quest blocks → flavour/usage text (never modifiers).
+  5. Modifier blocks → lines with `{ … }` metadata, trailing annotations such as `(rune)`/`(implicit)`, and roll ranges like `79(70-79)` or `103(101-110)%`.
+- Untagged modifier blocks fall back by section order (a plain copy with two blocks is implicit + explicit; with three blocks enchant + implicit + explicit; four or more → enchant, implicit, … crafted). Metadata and explicit tags always win.
+- `ParsedMod` keeps cleaned text, raw line, kind, tier, affix, positive first value, all numbers and roll range × 2.
+- Category inference combines `Item Class` with base-type heuristics for PoE 1.
+
+### Stat canonicalization and matching (`stats.ts`)
+
+- `canonicalStatText()` strips tags/ranges/parentheses/signs, converts numbers to `#`, lowercases and normalizes whitespace. Both trade stats and item lines go through it.
+- `buildStatsIndex()` caches indexes per stats array (WeakMap).
+- `resolveStat()` prefers the modifier domain matching the source (`implicit`, `explicit`, `crafted`, `fractured`, `rune`, `enchant`, `desecrated`, …), then other real domains, never `pseudo`. `(Local)` candidates are preferred on weapons and avoided elsewhere.
+- Explicit-like kinds (`explicit`, `crafted`, `fractured`, `desecrated`) contribute to pseudo rules. Implicits and runes are not summed into pseudo thresholds because the trade site’s pseudo stats do not count them the same way.
+- Pseudo rules: total elemental resistance, total resistance (when chaos is present and replaces total elemental), all elemental resistances, total chaos resistance, total life/mana/energy shield, total attributes, individual attributes, total strength/dexterity/intelligence.
+- Weighting heuristics decide the **default enabled set**:
+  - +levels to skills, total elemental resistance, life, movement speed, attack/cast speed, crit, added/increased damage, ES, spirit, mana etc.
+  - Auto-enable threshold is weight ≥ 26; Quick enables up to 5 filters, Broad up to 2. Pseudo filters with weight ≥ 52 are enabled first and shadow their explicit contributors. Explicit filters with low weight remain available but do not over-constrain the query.
+  - `Exact` enables every matched explicit filter at exact rolls and disables pseudo sums. `Crafting` returns no stat filters.
+- Suggested minimums: 85% of roll for Quick, 65% for Broad, exact for Exact; small/discrete values (`≤ 3`, +levels, additional projectiles etc.) are not reduced. Pseudo sums use 90% / 72% / 100%.
+
+### Trade query builder (`tradeQuery.ts`)
+
+- `buildTradeQuery(item, filters, opts)`:
+  - Unique → `name` + `type`, rarity `unique` (`uniquefoil` for PoE 2 foil).
+  - Rare/magic/normal → `type` + current rarity. Crafting base → `nonunique` for PoE 1, current rarity for PoE 2.
+  - Currency/card/gem/map etc. → `type` + trade category option.
+  - Quick/Broad: no item-level constraint. Exact/Crafting: `ilvl.min = item.itemLevel`.
+  - Quality ≥ N for gems (and equipment in Exact / Quick when ≥ 15%). Gem level `min` for gems.
+  - Exact: `corrupted = true|false`; never sets other hidden filters.
+  - Enabled stat filters become one `{type:"and", filters:[{id, value:{min,max}}]}` group; other filters are not sent.
+  - Price currency/range written to `trade_filters.filters.price`.
+- `buildMarketQuery(form)` is a separate, straightforward mapper for the Market view.
+
+### Pricing (`pricing.ts`)
+
+- `priceListings()` converts each listing to primary and display currency.
+- `estimateFromListings()`:
+  - Drops lowest 10% (n ≥ 8) and highest max(1, 5%) (n ≥ 10).
+  - Median = estimate; 20th/80th percentile = range; IQR/median + sample size → reliability (`high`/`medium`/`low`) and a 0–100 confidence score.
+  - Modifier impact: for each candidate filter, split valid listings by presence of that canonical modifier in explicit/fractured/crafted lines and require at least 3 on each side, compute median ratio, clamp to 0.05–20, sort by |log factor|, keep 6. Pseudo filters match any of their contributing canonicals.
+- `estimateFromExchange()` multiplies the live exchange `primaryValue` by stack size with a ±7% spread range and reliability derived from 24 h volume.
+- `format.ts` owns conversion through league rates and exchange items, aliases, formatting and currency labels.
+
+### Whisper parsing (`whisper.ts`)
+
+- Standard trade whisper, bulk exchange whisper (`@From`), outgoing (`@To`), generic whisper and plain chat fallback.
+- Builds offers with league, buyer, item, amount, currency, raw message, status and source.
+- `fillBulkWhisper(template, getAmount, getWhisper, payAmount, payWhisper)` mirrors the trade API placeholder convention (`{0}` = item you buy, `{1}` = item you pay with).
+- `defaultMacros()` provides the macro set used by Toolbox and the overlay.
+
+### Map rules (`mapCheck.ts`)
+
+- `MAP_RULES` is a data array of regex source strings, labels, severities, kinds (`danger`, `xp`, `currency`) and stash tokens. IDs for PoE 1 rules start with `poe1-`, PoE 2 rules with `poe2-`; the analyzer excludes the other game’s rules.
+- Profiles filter reward kinds; danger rules are always active. Property-based rewards (quantity/rarity/pack size) are evaluated from parsed properties.
+- The analyzer returns per-mod results, verdict, counts, and a stash regex. Custom rules are appended as `danger`.
+
+### Campaign data (`campaign.ts`)
+
+Plain data for ten PoE 1 acts and six PoE 2 acts. Steps carry optional boss, reward, optional and note fields. PoE 2 acts 1–6 reflect the 1.0 full-release campaign (levels 1–64, Ziggurat Refuge after the Beast). PoE 1 acts follow the classic 1–70 route. This is planning content and can be edited without touching UI code.
+
+## Renderer state
+
+- **`AppContext`** — active view, game, per-game league, leagues fetch, currency overview (exchange rates), settings, toasts, overlay preview state, exchange focus.
+  - Settings are persisted in `localStorage` under `exileTrader.v1.*`; stored settings merge with defaults so new fields never break old configs.
+  - Overview reloads when game or league changes; results are tagged with game/league so stale data is never converted with another league’s rates.
+- **`PriceCheckContext`** — persists the current price-check session across view switches: raw text, parsed item, profile, listing type, filters, unmatched mods, raw listings, query ID, total, rate limit, dirty flag. Derived values (`priced`, `estimate`, currency match) are recomputed from the live overview/display currency, so changing display currency or waiting for rates updates everything automatically without another request.
+  - Stats are cached per game in a module map with single-flight.
+  - Every async run uses a token to ignore out-of-order responses.
+  - The first sample loads only when the Price Check view is actually opened (and not while the preview overlay is active).
+- **Local stores** (`lib/tracker.ts`, `lib/stash.ts`) use `localStorage` and emit `CustomEvent`s plus rely on the `storage` event for cross-window sync. They merge price-check items with identical value, dedupe whispers within 15 s, and cap history sizes.
+- **No global state library**: React context + `usePersistentState` keeps the bundle small.
+
+## Electron shell
+
+- Single-instance lock; second launch focuses the dashboard.
+- Dashboard window (native frame, preload bridge). Overlay window: frameless, transparent, skip-taskbar, always-on-top (`screen-saver`), visible on all workspaces, positioned on the right side of the display under the cursor, 580 px wide strip. It is hidden until toggled.
+- Context isolation is on, Node integration off, sandbox on. The preload exposes a narrow promise-based API: app info, overlay show/hide, dashboard show, copy/read clipboard, send chat, configure, log, and event subscriptions for overlay visibility, clipboard items, whispers, macro triggers and view requests.
+- **Hotkey registration** uses `globalShortcut`. Registration is synchronized to `gameActive || overlayVisible`. On Windows, a single long-lived PowerShell helper (started with the app and tied to its PID) calls `user32!GetForegroundWindow`/`GetWindowText` every ~850 ms and also reports running processes whose `MainWindowTitle` matches “Path of Exile”. This gives true foreground detection: hotkeys stay dormant while you browse or work in other apps, even if the game is running in the background. If the helper is unavailable (or on non-Windows), hotkeys remain registered.
+- **`Ctrl + D`:** while the game is focused, the main process taps `Ctrl+C` via `uiohook`, waits 160 ms, reads the clipboard, shows/focuses the overlay and sends `overlay:clipboard-item`. If the game is not active, it skips the simulated copy and sends the current clipboard.
+- **`sendChat`:** key injection is deliberately conservative. It only types when (a) a macro hotkey fired while the game was the foreground window, or (b) the overlay was opened *on top of the foreground game* — in which case the overlay is hidden and the app waits (up to 1.2 s) for foreground detection to confirm the game regained focus. In every other case (dashboard button, browser preview, overlay opened while another app was active, game not running) the text is only copied to the clipboard and `"copied"` is returned, so keys are never injected into a browser or unrelated window. When allowed, it enters chat, pastes from the clipboard, presses Enter and serializes through a promise queue. Modifier keys from macro hotkeys are released first.
+- **`Client.txt` watcher:** resolves common standalone/Steam paths for both games (or a custom path), tails appended bytes from the current file size (no historic import), handles rotation/truncation, splits lines, keeps partial lines, and emits lines containing `@From`/`@To` with the detected game. It polls every 900 ms.
+- **Config:** host keys/macros/log settings are mirrored to `userData/host-config.json`, so hotkeys and log watching work before the dashboard finishes loading. The dashboard also pushes settings after loading and whenever hotkeys/log settings change.
+- **Shutdown:** clears global shortcuts, timers, `uiohook`, log watchers and closes the embedded HTTP server.
+
+## Testing strategy
+
+- Unit suites run in Vitest (Node environment) with no network. Fixtures are realistic clipboard texts covering both games.
+- End-to-end browser checks use Playwright against the installed Edge/Chrome. The optional `scripts/smoke.mjs` script loads the app, checks that the sample price check produces listings, navigates all views, runs Market/Tracker/Stash interactions and prints console errors.
+- Electron is exercised with Playwright’s `_electron` launcher against the dev server: verifying the bridge, log status and overlay window.
+
+## Security notes and trade-offs
+
+- No remote code execution, eval, or dynamic HTML injection; React escapes all displayed item/user text.
+- Markdown/markup in trade item lines is reduced to visible text; images load from GGG/poe.ninja CDNs.
+- `POESESSID` is only accepted by `POST /api/stash/poe1`, validated for length and header-breaking characters, used in one HTTPS request, and never cached or echoed.
+- Content Security Policy is not yet set in the Vite HTML (development HMR and external item icons make that a separate hardening step); it is on the roadmap before signing release builds.
+- The overlay strip can intercept clicks over its 580 px region while visible; losing focus hides it when “Hide overlay when the game loses focus” is enabled (default). Set the option off only if you keep the overlay on a second monitor.

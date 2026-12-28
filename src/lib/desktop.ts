@@ -1,0 +1,46 @@
+import type { GameId } from '../core/types';
+
+export interface DesktopBridge {
+  isDesktop: true;
+  platform: string;
+  getAppInfo: () => Promise<{
+    version: string;
+    logPath?: string | null;
+    logFound?: boolean;
+    desktop: boolean;
+  }>;
+  onOverlayVisibility: (cb: (visible: boolean) => void) => () => void;
+  onClipboardItem: (cb: (payload: { text: string; pinned?: boolean; at: number }) => void) => () => void;
+  onWhisperLine: (cb: (payload: { line: string; at: number; game?: GameId }) => void) => () => void;
+  onMacroTrigger: (cb: (payload: { id: string; text: string }) => void) => () => void;
+  onOpenView: (cb: (payload: { view: string }) => void) => () => void;
+  hideOverlay: () => void;
+  openOverlay: () => void;
+  showDashboard: () => void;
+  sendChat: (text: string) => Promise<'sent' | 'copied' | 'failed'>;
+  copyText: (text: string) => Promise<boolean>;
+  readClipboard: () => Promise<string>;
+  configure: (payload: {
+    overlayKey?: string;
+    priceCheckKey?: string;
+    macros?: Array<{ id: string; hotkey?: string; text: string }>;
+    clientLogPath?: string;
+    autoDetectLog?: boolean;
+    closeOverlayOnBlur?: boolean;
+  }) => Promise<{ ok: boolean; logPath?: string | null; logFound?: boolean }>;
+  log: (message: string) => void;
+}
+
+declare global {
+  interface Window {
+    exileTrader?: DesktopBridge;
+  }
+}
+
+export function desktop(): DesktopBridge | undefined {
+  return typeof window !== 'undefined' ? window.exileTrader : undefined;
+}
+
+export function isDesktop(): boolean {
+  return Boolean(desktop()?.isDesktop);
+}

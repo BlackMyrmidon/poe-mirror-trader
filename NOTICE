@@ -1,0 +1,46 @@
+Exile Trader — third-party notices
+==================================
+
+Exile Trader is an independent MIT-licensed project. It is not affiliated with
+or endorsed by Grinding Gear Games, or the projects listed
+below.
+
+Inspiration and API/format references
+-------------------------------------
+- Awakened PoE Trade (https://github.com/SnosMe/awakened-poe-trade) — MIT
+  Clipboard-driven overlay price checking, pseudo modifiers and trade API usage
+  patterns. Exile Trader is a new implementation and does not include its source.
+- Exiled Exchange 2 (https://github.com/Kvan7/Exiled-Exchange-2) — MIT
+  Feature set and item-text conventions (advanced modifier descriptions,
+  pseudo filters, auto-applied item editor concepts, widget toolbox, game log).
+- PoE Overlay (https://www.poeoverlay.com/) — product concepts: pricing
+  profiles, instant estimates with modifier impact, Market, Stash Tracker,
+  Campaign Guide, Currency Exchange and bulk exchange workflow.
+
+Bundled open-source packages
+----------------------------
+- React / React DOM — MIT
+- Vite — MIT
+- Electron — MIT
+- electron-builder — MIT
+- esbuild — MIT
+- uiohook-napi (libuiohook) — MIT / LGPL-3.0 (libuiohook)
+- Lucide icons (lucide-react) — ISC
+- Inter, Cinzel, JetBrains Mono fonts via @fontsource — SIL Open Font License 1.1
+- Vitest, Playwright (development only) — MIT / Apache-2.0
+
+Full license texts are available in each package's directory under
+node_modules/ after `npm install`.
+
+Game data and services
+----------------------
+- Path of Exile and Path of Exile 2 are trademarks of Grinding Gear Games.
+  Trade API data is accessed through the public endpoints at
+  https://www.pathofexile.com/.
+- Economy overview data is accessed through the documented public poe.ninja
+  economy endpoints. poe.ninja is not affiliated with Grinding Gear Games.
+- Path of Exile 2 campaign route levels and rewards were cross-checked against
+  community documentation for the 1.0 full release (December 2026); see the
+  comments in src/core/campaign.ts. Always verify against the live game.
+- Item names, icons and currency data belong to Grinding Gear Games and are
+  shown for identification purposes only.

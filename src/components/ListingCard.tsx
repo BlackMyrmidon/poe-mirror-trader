@@ -1,0 +1,174 @@
+import { useState } from 'react';
+import { ChevronDown, Clock3, Copy, MessageSquareText, Sparkles } from 'lucide-react';
+import type { PricedListing } from '../core/pricing';
+import {
+  cx,
+  formatAmount,
+  formatPrice,
+  relativeTime,
+  shortCurrency,
+} from '../core/format';
+import type { ExchangeOverview } from '../core/types';
+import { ItemTooltip, tooltipFromTrade } from './ItemTooltip';
+
+interface ListingCardProps {
+  listing: PricedListing;
+  displayCurrency: string;
+  overview: ExchangeOverview | null;
+  onWhisper: (listing: PricedListing) => void;
+  compact?: boolean;
+  isNew?: boolean;
+  rank?: number;
+}
+
+export function ListingCard({
+  listing,
+  displayCurrency,
+  overview,
+  onWhisper,
+  compact = false,
+  isNew = false,
+  rank,
+}: ListingCardProps) {
+  const [expanded, setExpanded] = useState(false);
+  const item = listing.item;
+  const title = item.name || item.typeLine;
+  const showSubtitle = Boolean(item.name && item.typeLine && item.name !== item.typeLine);
+  const mods = [...item.explicitMods, ...item.implicitMods].slice(0, compact ? 1 : 2);
+  const hasDisplay = listing.displayValue != null;
+  const primaryCurrency = overview?.primary;
+  const showConverted =
+    listing.primaryValue != null && primaryCurrency && displayCurrency !== primaryCurrency;
+  const rawCurrency = listing.price?.currency?.toLowerCase();
+  const rawDiffersFromDisplay = Boolean(rawCurrency && rawCurrency !== displayCurrency.toLowerCase());
+  const statusClass =
+    listing.account.status === 'online'
+      ? 'online'
+      : listing.account.status === 'afk'
+        ? 'afk'
+        : 'offline';
+
+  return (
+    <div
+      className={cx('listing-wrap', isNew && 'is-new')}
+      tabIndex={0}
+      aria-label={`${title}, ${listing.price ? formatPrice(listing.price.amount, listing.price.currency) : 'no price'}`}
+    >
+      <div className={cx('listing-card', compact && 'listing-card--compact')}>
+        {rank != null && <div className="listing-card__rank">{rank}</div>}
+        <div className="listing-card__price">
+          {listing.price ? (
+            hasDisplay ? (
+              <>
+                <div className="listing-card__amount">
+                  {formatAmount(listing.displayValue)}
+                  <span>{shortCurrency(displayCurrency)}</span>
+                </div>
+                {showConverted ? (
+                  <div className="listing-card__subprice">
+                    ≈ {formatAmount(listing.primaryValue)} {shortCurrency(primaryCurrency)}
+                  </div>
+                ) : rawDiffersFromDisplay ? (
+                  <div className="listing-card__subprice">
+                    listed at {formatPrice(listing.price.amount, listing.price.currency)}
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <div className="listing-card__amount">
+                  {formatAmount(listing.price.amount)}
+                  <span>{shortCurrency(listing.price.currency)}</span>
+                </div>
+                <div className="listing-card__subprice">converting…</div>
+              </>
+            )
+          ) : (
+            <div className="listing-card__amount listing-card__amount--none">No price</div>
+          )}
+          {listing.indexed && (
+            <div className="listing-card__age">
+              <Clock3 size={11} /> {relativeTime(listing.indexed)}
+            </div>
+          )}
+        </div>
+
+        <div className="listing-card__item">
+          <div className={cx('listing-card__icon', `rarity-bg-${item.rarity.toLowerCase()}`)}>
+            {item.icon ? <img src={item.icon} alt="" loading="lazy" draggable={false} /> : null}
+          </div>
+          <div className="listing-card__body">
+            <div className={cx('listing-card__title', `rarity-text-${item.rarity.toLowerCase()}`)}>
+              {title}
+              {isNew && (
+                <span className="chip chip--new">
+                  <Sparkles size={11} /> new
+                </span>
+              )}
+            </div>
+            {showSubtitle && <div className="listing-card__subtitle">{item.typeLine}</div>}
+            <div className="listing-card__badges">
+              {item.corrupted && <span className="mini-badge mini-badge--danger">corrupted</span>}
+              {item.ilvl != null && <span className="mini-badge">ilvl {item.ilvl}</span>}
+              {item.stackSize != null && item.stackSize > 1 && (
+                <span className="mini-badge">×{item.stackSize}</span>
+              )}
+              {item.identified === false && <span className="mini-badge">unidentified</span>}
+            </div>
+            {!compact && mods.length > 0 && (
+              <div className="listing-card__mods">
+                {mods.map((m, i) => (
+                  <div key={i}>{m}</div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="listing-card__side">
+          <div className="listing-card__seller" title={listing.account.name}>
+            <span className={cx('status-dot', statusClass)} />
+            <span className="listing-card__ign">{listing.account.ign || listing.account.name}</span>
+          </div>
+          <div className="listing-card__actions">
+            <button
+              type="button"
+              className="btn btn--gold btn--sm"
+              onClick={() => onWhisper(listing)}
+              title="Copy or send the trade whisper"
+            >
+              <MessageSquareText size={13} /> Whisper
+            </button>
+            <button
+              type="button"
+              className="icon-btn icon-btn--sm"
+              onClick={() => setExpanded((v) => !v)}
+              title={expanded ? 'Hide item details' : 'Show item details'}
+              aria-expanded={expanded}
+            >
+              <ChevronDown size={15} className={cx('chevron', expanded && 'is-open')} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="listing-hover-tip" aria-hidden="true">
+        <ItemTooltip data={tooltipFromTrade(item)} />
+      </div>
+
+      {expanded && (
+        <div className="listing-expanded">
+          <ItemTooltip data={tooltipFromTrade(item)} />
+          {listing.stash?.name && (
+            <div className="listing-expanded__note">
+              <Copy size={12} /> Stash tab “{listing.stash.name}”
+              {listing.stash.x != null && listing.stash.y != null
+                ? ` · left ${listing.stash.x + 1}, top ${listing.stash.y + 1}`
+                : ''}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

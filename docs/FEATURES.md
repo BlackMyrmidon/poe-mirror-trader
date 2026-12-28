@@ -1,0 +1,139 @@
+# Exile Trader — feature guide
+
+This page describes what each part of Exile Trader does, how it compares with the two tools that inspired it, and where the deliberate boundaries are.
+
+## Feature matrix
+
+| Capability | Exiled Exchange 2 | PoE Overlay / II | Exile Trader 0.1 |
+| --- | --- | --- | --- |
+| PoE 1 price checking | No (PoE 2 only) | Yes (separate app) | **Yes — one app, automatic game detection** |
+| PoE 2 price checking | Yes | Yes | **Yes** |
+| Clipboard parser (advanced descriptions) | Yes | Yes (OCR + clipboard) | **Yes** — roll ranges, tiers, affix names, pseudo sums |
+| Pricing profiles | search presets | Quick / Exact / Broad / Crafting Base | **Quick Price · Exact Match · Broad · Crafting Base** |
+| Instant estimate | listing search | ML estimate + range + reliability | **median of live listings + range + confidence + modifier factors** |
+| Modifier impact | no | yes (ML model) | **observed with/without listing comparison** |
+| Trade-market live search | trade site tab | yes | **Live Watch (15 s polling, chime + inline feed)** |
+| Saved searches | no | yes | **Yes, per game + league** |
+| Currency Exchange + 7-day trend | via poe.ninja link | yes | **Yes, with converter and market pulse** |
+| Official bulk exchange offers | no | market | **Yes — live offers + whisper** |
+| Unique / item price tables | ninja link | market history | **poe.ninja stash overviews for both games** |
+| Trade tracker / whisper tools | chat commands only | yes | **Pipeline + chat actions + profit ledger** |
+| Stash tracker | no | yes | **PoE 1 official API import; PoE 2 Price Check / manual tracking** |
+| Campaign guide | no | yes (all acts) | **PoE 1 ten acts + PoE 2 six acts, checkable** |
+| Map / waystone check + stash regex | map check + stash widgets | no | **Yes with profiles, custom rules, regex copy** |
+| Stash regex presets | stash search widgets | no | **Yes + custom presets** |
+| Macros / notepad / stopwatch | yes | partially | **Yes + overlay mini tools** |
+| In-game overlay | yes | yes | **Yes — compact 4-tab HUD** |
+| Ads / Overwolf / upsells | none | Overwolf + ads, Premium | **None** |
+| Price-history charts | no | yes (market history pages) | **7-day sparkline from poe.ninja; longer history not included** |
+| OCR-based scanning (Well of Souls, Ritual, Logbooks) | no | yes | **Not in 0.1 (see roadmap)** |
+| Service Board | no | yes | **Not in 0.1** |
+
+## Price Check
+
+1. Copy an item in-game (`Ctrl + C`) and press **Paste clipboard**, or press `Ctrl + D` in the desktop overlay. You can also expand **Edit text** and paste manually.
+2. Exile Trader detects the game from the text (`Item Class:` → PoE 2, otherwise PoE 1). If the workspace is on the other game, it offers a one-click switch so the right league and exchange rates load.
+3. Modifiers are matched to the official trade stat table. Advanced-description metadata such as `{ Prefix Modifier "Virulent" (Tier: 5) — Life }` supplies tier, affix and roll range; plain copies still work using section order.
+4. **Pseudo filters** sum explicit-like modifiers into trade-site pseudo stats: total elemental resistance, total resistance, total life/mana/energy shield, total attributes. Implicits stay separate so they never inflate a pseudo threshold.
+5. **Default filters** are deliberately conservative: only high-impact modifiers (plus a pseudo total when it combines several resists) are enabled. Lower-impact mods and individual resistances remain one click away, so the first search returns comparable items instead of zero results.
+6. Edit any `min`/`max` value directly; right-click a box to clear it. The **Apply changes & search** button appears when edits are pending.
+7. **Profiles**
+   - *Quick Price* — high-impact mods at ~85% of their rolls; no item-level constraint; uses pseudo sums.
+   - *Exact Match* — every matched mod at its exact roll, item level, quality and corruption state.
+   - *Broad* — top two mods at ~65%; ignores item level.
+   - *Crafting Base* — base type only. PoE 1 searches `nonunique` bases with item level; PoE 2 keeps the item’s current rarity (normal/magic/rare) and item level.
+8. The **estimate panel** shows the trimmed median, a 20th–80th percentile range, confidence, sample count and *what moves the price*. A factor above 1 means listings with that modifier were more expensive among the fetched listings; it is an observed association, not a guarantee.
+9. **Listings** show converted prices, raw currency when it differs, seller status, age, item level, key modifiers and badges. Hover (wide screens) or use the chevron to inspect the full item tooltip. **Whisper** copies the official trade whisper in the browser, or sends it straight to game chat on desktop. Outgoing whispers are recorded in Trade Tracker.
+10. Rate-limit headers from GGG are displayed as a compact budget chip. Search results are fetched in batches of 20; **Load more** adds the next 20 with a 30-second fetch cache.
+
+### Currency items
+
+Currency and stackable exchange items skip trade search. The estimate shows the live Currency Exchange value multiplied by stack size, the 7-day change, a sparkline, direct conversions (e.g. `1 div = 21.18 chaos`) and an **Open in Exchange** shortcut. If an obscure currency is not on the exchange, the panel says so instead of showing a misleading trade search.
+
+## Market
+
+- **Name** matches unique and currency names (`Headhunter`, `Divine Orb`). **Base type** matches rare/magic/normal bases (`Sapphire Ring`, `Waystone`). Use category / rarity / item level / quality / price range to refine.
+- **Saved searches** are scoped to the current game + league and stored locally. Loading one restores the form and immediately runs it.
+- **Live Watch** starts a server-side session that re-runs the search every 15 seconds, remembers seen result IDs, fetches only unseen listings (up to 10 per tick) and streams them to the UI over Server-Sent Events. New hits appear in the live feed with a `NEW` badge and an optional chime. Up to three watches can run at once; sessions stop automatically when no client is connected for 20 seconds, and are cleaned up on page/game/league changes.
+- Polling was chosen over the private trade-site WebSocket because it works without trade-site cookies or browser sessions and stays comfortably inside search limits. One watch uses 4 searches/minute.
+- Recent search results are kept in memory for the session so switching views does not lose context.
+
+## Currency Exchange
+
+- **Converter** uses the live Currency overview and supports any listed currency (including cross-rates through the league primary). Quick amount chips: 1, 10, 100, 1000.
+- **Market pulse** lists the three best and three worst 7-day movers in the current category, with minimum liquidity filters.
+- **Tables** show primary and converted prices, 24-hour volume, sparkline, 7-day change, filtering and sorting. Categories include Currency, Fragments, Essences, Runes, Oils, Scarabs, Divination Cards and more (game-specific lists come from `NINJA_CATEGORIES`). Unique and stash-priced item categories use the stash overview endpoint.
+- **Bulk offers** call the official bulk exchange with one `have` and one `want` currency. Offers are ranked by rate; enter how much you want to give to see the effective amount received, including stock limits. **Whisper** uses the seller-specific whisper returned by GGG, filled in with the offer amounts.
+
+## Trade Tracker
+
+- On desktop, appended `Client.txt` lines containing `@From` / `@To` are parsed. Standard trade whispers and bulk exchange whispers are supported; ordinary chat is ignored. Only newly appended lines after launch are read.
+- Browser preview: use **Simulate whisper**, **Paste whisper**, or send a whisper from a listing to populate the tracker.
+- Pipeline actions send exactly one chat command per click/keypress:
+  - `New` → **Invite** (`/invite buyer`) or **Hideout** (`/hideout buyer`)
+  - `Invited` → **Trade** (`/tradewith buyer`) or **Hideout**
+  - `Trading` → **Mark sold**
+  - **Sold** skips the remaining steps and records the sale immediately
+- **Cost basis** is optional and entered in the display currency. Marking an incoming buyer as sold writes a ledger entry (`revenue − cost = profit`, margin). Outgoing purchases can be marked bought without touching the sales ledger.
+- **Log sale** records manual sales with quantity, revenue and cost in any supported currency.
+
+## Stash Tracker
+
+- Summary cards: estimated value in display and primary currency, total item count, top holding and share of stash.
+- **Load sample stash** populates a realistic set for either game.
+- **PoE 1 official import:** enter account name, paste `POESESSID`, choose a tab and import. The backend calls the official `character-window/get-stash-items` endpoint, then values currency, divination cards, scarabs, essences, fragments, omens, fossils and uniques using cached poe.ninja category overviews. Rare/magic rolls and gems are skipped (the public API doesn’t expose their mods), and the UI reports how many items were valued vs skipped. Importing the same tab replaces its previous snapshot.
+- **PoE 2:** no public stash API exists. Add items from Price Check (**Add to stash**), enter them manually, or keep the sample. Currency rates refresh automatically.
+- Credentials: `POESESSID` stays in the form’s React state, is forwarded only to pathofexile.com via the local backend for that one request, and is never persisted or logged. Account name is remembered locally for convenience.
+
+## Campaign Guide
+
+- PoE 1: all ten acts with hub, level band, act boss, summary, 7–13 checkable steps and permanent reward checklist.
+- PoE 2: all six acts of the 1.0 full-release campaign (area levels 1–64, act bosses, Spirit skulls, resistance rewards, Weapon Set points, optional steps) plus a permanent rewards table.
+- Progress is stored per game. Each act has **Mark act complete** / **Unmark act** and a progress ring; **Reset progress** clears the current game only.
+
+## Map & Waystone Check
+
+- Rules are readable regular expressions grouped as danger tiers (`T1` annoying, `T2` dangerous, `T3` deadly) or `Reward`. PoE 1 and PoE 2 rules are kept separate so e.g. PoE 2 waystone critical hits get their own T3 rule.
+- Profiles:
+  - **XP / Leveling** — all dangers plus density/XP/reward highlights.
+  - **Currency** — all dangers plus quantity, rarity, pack size, rare packs and league mechanics.
+  - **Safe run** — only dangerous modifiers.
+- Properties such as `Item Quantity`, `Item Rarity` and `Monster Pack Size` are evaluated separately from modifier lines.
+- **Stash regex** joins the matched stash tokens with `|` (capped at 240 chars) and copies with one click.
+- **Custom rules** let you flag build-specific lines (`cannot leech`, `reduced aura effect`, …) with your own tier. Invalid regexes are rejected with an explanatory toast and are not saved.
+
+## Toolbox
+
+- **Chat macros:** label, chat text and optional global hotkey. Default macros include `/hideout` (F5), `/exit` (F9), `@last ty`, `/invite @last`, `/tradewith @last`, `/hideout @last` and `/kick @last`. Hotkeys are registered through the desktop shell and are active only while the game is focused. `@last` follows the same convention as Awakened PoE Trade / EE2: it is replaced by the last whisper partner when typing into chat.
+- **Stash search presets:** dump-tab and map/waystone-rolling regexes per game, click to copy, plus user-saved presets.
+- **Notepad:** persistent local text with copy/clear.
+- **Stopwatch:** start, pause, reset; also available in the overlay Tools tab.
+
+## Overlay HUD
+
+- **Price:** check the clipboard, paste text, run a sample, view the compact estimate (range, reliability, up to two modifier factors) and the three cheapest listings with whisper buttons. **Watch** starts a 15-second Live Watch for the checked item; new listings chime and populate **Alerts**.
+- **Alerts:** active overlay watches and their feed.
+- **Trades:** active whispers for the current league with Invite / Hideout / Trade / Sold / Decline actions. Overlay and dashboard tracker state stay in sync via localStorage events.
+- **Tools:** quick currency converter, stopwatch, quick macro buttons, and a shortcut to open the matching full-app view.
+- The overlay is a separate transparent, frameless, always-on-top window positioned along the right edge of the display under the cursor. It hides when it loses focus (configurable). The renderer never receives Node access.
+- In the browser, **Preview overlay** renders the same HUD over a simulated game scene so you can explore it without launching Electron.
+
+## Settings
+
+- Per-game display currency, default pricing profile, compact listings, live-watch chime, reduced motion.
+- Overlay toggle key, price-check key, optional manual `Client.txt` path, auto-detection toggle, hide-on-blur toggle.
+- Desktop shell status, log detection status, cache entry count, refresh exchange rates, open overlay, and a two-step **Reset local data**.
+- About section with data sources, credits and version.
+
+## Deliberate differences & limitations in 0.1
+
+| Topic | Exile Trader 0.1 | Why / what would be needed |
+| --- | --- | --- |
+| Instant rare pricing | Live-listing median + observed modifier factors | No public historical-sale dataset; the UI shows its evidence instead of hiding it behind an opaque model. |
+| OCR / screenshot scanning | Not included | Needs robust capture + per-patch icon models; OCR-based tools like PoE Overlay are strong here. |
+| Service Board | Not included | Needs a moderated backend, provider accounts and reputation. |
+| Live search transport | 15 s polling + SSE | Reliable without trade-site cookies; below the rate-limit budget; WebSocket could be an opt-in later. |
+| PoE 2 stash import | Manual / Price Check tracking | GGG does not expose a public PoE 2 stash API. |
+| Multi-language parsing | English only | The parser is text-pattern based and can be extended with per-language section labels and stat tables. |
+| Price history beyond 7 days | 7-day sparkline | poe.ninja overview endpoints expose the 7-day sparkline; longer history needs a local snapshot recorder. |
+| Login-required features | Not included | Private leagues can still be queried when the league ID is entered/selected; trade-site login cookies are intentionally not handled. |

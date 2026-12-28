@@ -1,0 +1,431 @@
+export type GameId = 'poe1' | 'poe2';
+
+export type Rarity =
+  | 'normal'
+  | 'magic'
+  | 'rare'
+  | 'unique'
+  | 'currency'
+  | 'gem'
+  | 'divination'
+  | 'quest'
+  | 'other';
+
+export type ModKind =
+  | 'enchant'
+  | 'implicit'
+  | 'explicit'
+  | 'crafted'
+  | 'fractured'
+  | 'rune'
+  | 'desecrated'
+  | 'scourge'
+  | 'veiled';
+
+export type ItemCategory =
+  | 'weapon'
+  | 'armour'
+  | 'accessory'
+  | 'jewel'
+  | 'flask'
+  | 'quiver'
+  | 'gem'
+  | 'currency'
+  | 'map'
+  | 'tablet'
+  | 'card'
+  | 'other';
+
+export interface ParsedMod {
+  id: string;
+  /** Cleaned display text, e.g. "+79 to maximum Life" */
+  text: string;
+  /** Original line (without metadata) */
+  raw: string;
+  kind: ModKind;
+  tier?: string;
+  /** First numeric value, always positive (used for trade filters) */
+  value?: number;
+  /** All numeric values found in the line */
+  values: number[];
+  /** Rolled range for the first value, when advanced descriptions are enabled */
+  rollRange?: [number, number];
+  affix?: string;
+}
+
+export interface ItemProperty {
+  label: string;
+  value: string;
+  kind?: 'quality' | 'damage' | 'defence' | 'map' | 'gem' | 'misc';
+}
+
+export interface ParsedItem {
+  game: GameId;
+  rawText: string;
+  itemClass?: string;
+  rarity: Rarity;
+  rarityLine: string;
+  /** Unique / rare / magic name. Undefined for normal items. */
+  name?: string;
+  /** Base type (e.g. "Opal Ring", "Waystone") */
+  baseType: string;
+  typeLine: string;
+  category: ItemCategory;
+  itemLevel?: number;
+  quality?: number;
+  stackSize?: { current: number; max: number };
+  sockets?: string;
+  links?: number;
+  requirements?: { level?: number; str?: number; dex?: number; int?: number };
+  properties: ItemProperty[];
+  enchantMods: string[];
+  runeMods: string[];
+  implicitMods: string[];
+  explicitMods: string[];
+  craftedMods: string[];
+  fracturedMods: string[];
+  desecratedMods: string[];
+  /** Every mod line with kind/roll metadata, in display order. */
+  mods: ParsedMod[];
+  isCorrupted: boolean;
+  isMirrored: boolean;
+  isUnidentified: boolean;
+  isFractured: boolean;
+  isSynthesised: boolean;
+  isSplit: boolean;
+  isFoil: boolean;
+  influences: string[];
+  mapTier?: number;
+  areaLevel?: number;
+  gemLevel?: number;
+  flavourText: string[];
+  warning?: string;
+}
+
+export interface TradeStat {
+  id: string;
+  text: string;
+  type: string;
+}
+
+export interface StatFilter {
+  key: string;
+  statId: string;
+  text: string;
+  /** Canonical text used for matching listings */
+  canonical: string;
+  kind: ModKind | 'pseudo';
+  value?: number;
+  min?: number;
+  max?: number;
+  enabled: boolean;
+  pseudo?: boolean;
+  weight: number;
+  /** For pseudo filters: display names of the contributing mods */
+  contributors?: string[];
+  /** For pseudo filters: canonical forms that count as a match in a listing. */
+  pseudoCanonicals?: string[];
+  tier?: string;
+}
+
+export interface UnmatchedMod {
+  text: string;
+  kind: ModKind;
+}
+
+export type ProfileId = 'quick' | 'crafting' | 'broad' | 'exact';
+
+export interface TradeQuery {
+  query: {
+    status: { option: 'online' | 'securable' | 'available' | 'any' };
+    name?: string;
+    type?: string;
+    term?: string;
+    stats: Array<{
+      type: 'and' | 'count' | 'not';
+      value?: { min?: number; max?: number };
+      filters: Array<{
+        id: string;
+        value?: { min?: number; max?: number };
+        disabled?: boolean;
+      }>;
+      disabled?: boolean;
+    }>;
+    filters: Record<string, unknown>;
+  };
+  sort: { price: 'asc' };
+}
+
+export interface RateLimitRule {
+  rule?: string;
+  max: number;
+  windowSeconds: number;
+  used?: number;
+  stateWindowSeconds?: number;
+  retrySeconds?: number;
+}
+
+export interface RateLimitInfo {
+  rules: RateLimitRule[];
+  raw?: string;
+  hitAt: number;
+}
+
+export interface TradePrice {
+  amount: number;
+  currency: string;
+}
+
+export interface NormalizedTradeItem {
+  name?: string;
+  typeLine: string;
+  baseType?: string;
+  rarity: string;
+  ilvl?: number;
+  icon?: string;
+  w?: number;
+  h?: number;
+  corrupted?: boolean;
+  identified?: boolean;
+  stackSize?: number;
+  properties: ItemProperty[];
+  requirements: Array<{ label: string; value: string }>;
+  enchantMods: string[];
+  runeMods: string[];
+  implicitMods: string[];
+  explicitMods: string[];
+  craftedMods: string[];
+  fracturedMods: string[];
+  desecratedMods: string[];
+  mutatedMods?: string[];
+  veiledMods?: string[];
+  pseudoMods: string[];
+  note?: string;
+}
+
+export interface TradeListing {
+  id: string;
+  price?: TradePrice;
+  account: {
+    name: string;
+    ign?: string;
+    status: 'online' | 'afk' | 'offline';
+    league?: string;
+  };
+  indexed?: string;
+  whisper?: string;
+  stash?: { name?: string; x?: number; y?: number };
+  item: NormalizedTradeItem;
+  gone?: boolean;
+}
+
+export interface BulkOffer {
+  id: string;
+  account: { name: string; ign?: string; status: 'online' | 'afk' | 'offline' };
+  indexed?: string;
+  /** What you give (e.g. 10 divine) */
+  pay: TradePrice;
+  /** What you receive (e.g. 190 chaos) */
+  get: TradePrice;
+  stock: number;
+  whisper: string;
+  /** Raw trade API whisper template and item/pay phrases, for custom amounts. */
+  template?: string;
+  getWhisper?: string;
+  payWhisper?: string;
+  rate: number;
+}
+
+export interface TradeSearchResult {
+  id: string;
+  total: number;
+  result: string[];
+  complexity?: number;
+  rateLimit?: RateLimitInfo;
+}
+
+export interface ExchangeItem {
+  id: string;
+  name: string;
+  icon?: string;
+  category?: string;
+  detailsId?: string;
+  primaryValue: number;
+  volumePrimaryValue: number;
+  maxVolumeCurrency?: string;
+  maxVolumeRate?: number;
+  sparkline: number[];
+  changePercent: number;
+}
+
+export interface ExchangeOverview {
+  game: GameId;
+  league: string;
+  primary: string;
+  secondary: string;
+  rates: Record<string, number>;
+  items: ExchangeItem[];
+  fetchedAt: number;
+  stale?: boolean;
+}
+
+export interface NormalizedUnique {
+  id: string;
+  name: string;
+  baseType?: string;
+  variant?: string;
+  icon?: string;
+  primaryValue: number;
+  listingCount?: number;
+  corrupted?: boolean;
+  changePercent?: number;
+  sparkline: number[];
+  detailsId?: string;
+  category?: string;
+}
+
+export interface LeagueInfo {
+  id: string;
+  text: string;
+  isPopular?: boolean;
+}
+
+export interface LiveSessionInfo {
+  id: string;
+  game: GameId;
+  league: string;
+  total: number;
+  queryId: string;
+  createdAt: number;
+  status: 'watching' | 'stopped' | 'error';
+  error?: string;
+}
+
+export interface LiveEvent {
+  type: 'hello' | 'listings' | 'hit' | 'error' | 'stopped';
+  sessionId: string;
+  listing?: TradeListing;
+  listings?: TradeListing[];
+  total?: number;
+  message?: string;
+}
+
+/** Trade tracker */
+export type OfferStatus = 'new' | 'invited' | 'trading' | 'completed' | 'declined';
+
+export interface TradeOffer {
+  id: string;
+  game: GameId;
+  league: string;
+  direction: 'in' | 'out';
+  buyer: string;
+  item: string;
+  priceAmount: number;
+  priceCurrency: string;
+  message: string;
+  receivedAt: number;
+  status: OfferStatus;
+  /** Optional acquisition cost, in primary currency, for profit tracking. */
+  costPrimary?: number;
+  source: 'log' | 'manual' | 'listing';
+}
+
+export interface SaleEntry {
+  id: string;
+  game: GameId;
+  league: string;
+  item: string;
+  quantity: number;
+  revenuePrimary: number;
+  costPrimary: number;
+  createdAt: number;
+  note?: string;
+}
+
+/** Stash */
+export interface TrackedStashItem {
+  id: string;
+  game: GameId;
+  league: string;
+  name: string;
+  baseType?: string;
+  icon?: string;
+  rarity: string;
+  quantity: number;
+  unitValuePrimary: number;
+  stackSize?: number;
+  tab?: string;
+  source: 'price-check' | 'manual' | 'poe1-api' | 'sample';
+  addedAt: number;
+}
+
+export interface CampaignStep {
+  id?: string;
+  zone: string;
+  level?: string;
+  boss?: string;
+  reward?: string;
+  optional?: boolean;
+  note?: string;
+}
+
+export interface CampaignAct {
+  id: string;
+  act: number;
+  title: string;
+  hub: string;
+  levels: string;
+  boss: string;
+  summary: string;
+  steps: CampaignStep[];
+}
+
+export interface MapRule {
+  id: string;
+  pattern: string;
+  label: string;
+  tier: 1 | 2 | 3;
+  note?: string;
+  flags?: string;
+}
+
+export interface MacroItem {
+  id: string;
+  label: string;
+  text: string;
+  hotkey?: string;
+  send?: boolean;
+}
+
+export interface StashSearchEntry {
+  id: string;
+  label: string;
+  text: string;
+  group: string;
+  hotkey?: string;
+}
+
+export interface AppSettings {
+  /** Preferred display currency per game. */
+  displayCurrency: Record<GameId, string>;
+  defaultProfile: ProfileId;
+  compactListings: boolean;
+  soundAlerts: boolean;
+  reduceMotion: boolean;
+  overlayKey: string;
+  priceCheckKey: string;
+  clientLogPath: string;
+  autoDetectLog: boolean;
+  closeOverlayOnBlur: boolean;
+  showTrialBanner: boolean;
+}
+
+export interface AppInfo {
+  name: string;
+  version: string;
+  desktop: boolean;
+  platform: string;
+  cache: { keys: number };
+  logPath?: string | null;
+  logFound?: boolean;
+}

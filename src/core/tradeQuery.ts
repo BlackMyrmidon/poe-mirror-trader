@@ -1,0 +1,219 @@
+import { CATEGORY_TO_TRADE_OPTION } from './constants';
+import type {
+  ParsedItem,
+  ProfileId,
+  StatFilter,
+  TradeQuery,
+} from './types';
+
+export interface BuildQueryOptions {
+  profile: ProfileId;
+  listingType?: 'online' | 'securable' | 'available' | 'any';
+  currency?: string;
+  priceMin?: number;
+  priceMax?: number;
+  /** Skip ilvl / quality constraints (used by Market search). */
+  relaxItemFilters?: boolean;
+}
+
+function setFilter(
+  filters: Record<string, unknown>,
+  path: string[],
+  value: unknown,
+): void {
+  let node = filters;
+  for (let i = 0; i < path.length - 1; i++) {
+    const key = path[i];
+    if (typeof node[key] !== 'object' || node[key] == null) node[key] = {};
+    node = node[key] as Record<string, unknown>;
+  }
+  const last = path[path.length - 1];
+  if (value === undefined || value === null || value === '') return;
+  // Do not overwrite an existing group object when placing a leaf.
+  if (typeof node[last] === 'object' && node[last] != null && typeof value === 'object' && !Array.isArray(value)) {
+    node[last] = { ...(node[last] as object), ...(value as object) };
+  } else {
+    node[last] = value;
+  }
+}
+
+export function emptyTradeQuery(
+  listingType: BuildQueryOptions['listingType'] = 'online',
+): TradeQuery {
+  return {
+    query: {
+      status: { option: listingType ?? 'online' },
+      stats: [{ type: 'and', filters: [] }],
+      filters: {},
+    },
+    sort: { price: 'asc' },
+  };
+}
+
+/**
+ * Build an official trade-site query from a parsed item + selected filters.
+ */
+export function buildTradeQuery(
+  item: ParsedItem,
+  filters: StatFilter[],
+  opts: BuildQueryOptions,
+): TradeQuery {
+  const q = emptyTradeQuery(opts.listingType ?? 'online');
+  const { query } = q;
+  const profile = opts.profile;
+
+  const isEquipment = !['currency', 'card', 'gem'].includes(item.category);
+  const isUnique = item.rarity === 'unique';
+  const isRare = item.rarity === 'rare';
+  const isMagic = item.rarity === 'magic';
+  const isNormal = item.rarity === 'normal';
+
+  // Name / base type.
+  if (isUnique) {
+    query.name = item.name ?? item.baseType;
+    if (item.baseType) query.type = item.baseType;
+  } else {
+    query.type = item.baseType;
+  }
+
+  // Rarity + category.
+  const typeFilters: Record<string, any> = {};
+  if (isUnique) {
+    typeFilters.rarity = { option: item.isFoil && item.game === 'poe2' ? 'uniquefoil' : 'unique' };
+  } else if (isRare || isMagic || isNormal) {
+    if (profile === 'crafting') {
+      if (item.game === 'poe1') typeFilters.rarity = { option: 'nonunique' };
+      else typeFilters.rarity = { option: isNormal ? 'normal' : isMagic ? 'magic' : isRare ? 'rare' : 'nonunique' };
+    } else {
+      typeFilters.rarity = { option: isRare ? 'rare' : isMagic ? 'magic' : 'normal' };
+    }
+  }
+  if (!isUnique && !isRare && !isMagic && !isNormal) {
+    const category = CATEGORY_TO_TRADE_OPTION[item.game][item.category];
+    if (category) typeFilters.category = { option: category };
+    if (item.category === 'currency') typeFilters.rarity = undefined;
+  }
+
+  // Item level / quality (not for currency/cards; gems use quality only).
+  if (!opts.relaxItemFilters) {
+    // Item level matters for crafting bases and exact matches, but requiring it
+    // on ordinary rare price checks removes too many comparable listings.
+    if (item.itemLevel != null && isEquipment && (profile === 'exact' || profile === 'crafting')) {
+      typeFilters.ilvl = { ...(typeFilters.ilvl ?? {}), min: item.itemLevel };
+    }
+    if (item.quality != null && item.quality > 0) {
+      if (item.category === 'gem') {
+        typeFilters.quality = { min: item.quality };
+      } else if (isEquipment && (profile === 'exact' || (profile === 'quick' && item.quality >= 15))) {
+        typeFilters.quality = { min: item.quality };
+      }
+    }
+  }
+  if (Object.keys(typeFilters).length) {
+    setFilter(query.filters, ['type_filters', 'filters'], typeFilters);
+  }
+
+  // Gem level.
+  if (item.category === 'gem' && item.gemLevel != null && profile !== 'broad' && !opts.relaxItemFilters) {
+    setFilter(query.filters, ['misc_filters', 'filters', 'gem_level'], { min: item.gemLevel });
+  }
+
+  // Corruption / mirror state only when exact matching.
+  if (isEquipment && profile === 'exact' && !opts.relaxItemFilters) {
+    if (item.isCorrupted) {
+      setFilter(query.filters, ['misc_filters', 'filters', 'corrupted'], { option: 'true' });
+    } else {
+      setFilter(query.filters, ['misc_filters', 'filters', 'corrupted'], { option: 'false' });
+    }
+  }
+
+  // Stats (never in crafting-base mode).
+  if (profile !== 'crafting') {
+    const enabled = filters.filter((f) => f.enabled);
+    const statFilters = enabled.map((f) => {
+      const value: { min?: number; max?: number } = {};
+      if (typeof f.min === 'number' && Number.isFinite(f.min)) value.min = f.min;
+      if (typeof f.max === 'number' && Number.isFinite(f.max)) value.max = f.max;
+      return {
+        id: f.statId,
+        ...(Object.keys(value).length ? { value } : {}),
+      };
+    });
+    query.stats = [{ type: 'and', filters: statFilters }];
+  } else {
+    query.stats = [{ type: 'and', filters: [] }];
+  }
+
+  // Trade filters: price currency / range.
+  const tradeFilters: Record<string, any> = {};
+  if (opts.currency) {
+    tradeFilters.price = { option: opts.currency };
+    if (typeof opts.priceMin === 'number') tradeFilters.price.min = opts.priceMin;
+    if (typeof opts.priceMax === 'number') tradeFilters.price.max = opts.priceMax;
+  } else if (typeof opts.priceMin === 'number' || typeof opts.priceMax === 'number') {
+    const primary = item.game === 'poe1' ? 'chaos' : 'divine';
+    tradeFilters.price = { option: primary };
+    if (typeof opts.priceMin === 'number') tradeFilters.price.min = opts.priceMin;
+    if (typeof opts.priceMax === 'number') tradeFilters.price.max = opts.priceMax;
+  }
+  if (Object.keys(tradeFilters).length) {
+    setFilter(query.filters, ['trade_filters', 'filters'], tradeFilters);
+  }
+
+  return q;
+}
+
+export interface MarketSearchForm {
+  name: string;
+  type: string;
+  category: string;
+  rarity: string;
+  ilvlMin?: number;
+  qualityMin?: number;
+  priceMin?: number;
+  priceMax?: number;
+  priceCurrency?: string;
+  onlineOnly: boolean;
+  term?: string;
+}
+
+export function buildMarketQuery(form: MarketSearchForm): TradeQuery {
+  const q = emptyTradeQuery(form.onlineOnly ? 'online' : 'any');
+  const { query } = q;
+  if (form.name.trim()) query.name = form.name.trim();
+  if (form.type.trim()) query.type = form.type.trim();
+  if (form.term?.trim()) query.term = form.term.trim();
+
+  const typeFilters: Record<string, any> = {};
+  if (form.category) typeFilters.category = { option: form.category };
+  if (form.rarity && !form.category) {
+    typeFilters.rarity = { option: form.rarity };
+  } else if (form.rarity && form.category) {
+    typeFilters.rarity = { option: form.rarity };
+  }
+  if (form.ilvlMin != null && Number.isFinite(form.ilvlMin)) typeFilters.ilvl = { min: form.ilvlMin };
+  if (form.qualityMin != null && Number.isFinite(form.qualityMin)) typeFilters.quality = { min: form.qualityMin };
+  if (Object.keys(typeFilters).length) setFilter(query.filters, ['type_filters', 'filters'], typeFilters);
+
+  if (form.priceMin != null || form.priceMax != null) {
+    const price: Record<string, any> = { option: form.priceCurrency || 'chaos' };
+    if (form.priceMin != null && Number.isFinite(form.priceMin)) price.min = form.priceMin;
+    if (form.priceMax != null && Number.isFinite(form.priceMax)) price.max = form.priceMax;
+    setFilter(query.filters, ['trade_filters', 'filters', 'price'], price);
+  }
+  return q;
+}
+
+export function queryIsEmpty(query: TradeQuery, form?: MarketSearchForm): boolean {
+  if (form) {
+    return (
+      !form.name.trim() &&
+      !form.type.trim() &&
+      !form.category &&
+      !form.term?.trim() &&
+      !form.rarity
+    );
+  }
+  const q = query.query;
+  return !q.name && !q.type && !q.term && !(q.stats?.[0]?.filters?.length);
+}

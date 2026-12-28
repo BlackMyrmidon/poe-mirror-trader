@@ -1,0 +1,449 @@
+import type {
+  ModKind,
+  ParsedItem,
+  ParsedMod,
+  ProfileId,
+  StatFilter,
+  TradeStat,
+  UnmatchedMod,
+} from './types';
+
+export interface StatsIndex {
+  byCanonical: Map<string, TradeStat[]>;
+  byId: Map<string, TradeStat>;
+}
+
+const indexCache = new WeakMap<TradeStat[], StatsIndex>();
+
+/**
+ * Turn a trade stat or item mod line into a comparable form.
+ * "+#% to Fire Resistance", "+45% to Fire Resistance", "45(30-45)% to Fire Resistance"
+ * all become "#% to fire resistance".
+ */
+export function canonicalStatText(input: string): string {
+  let s = input.trim();
+  if (!s) return '';
+  // Trade-site markup: [Strength|Strength] / [Charm] -> visible text.
+  s = s.replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1');
+  s = s.replace(/\r?\n/g, ' ');
+  // Advanced-description roll ranges: 103(101-110)% -> 103%
+  s = s.replace(/\(\s*\d+(?:\.\d+)?\s*[-–—]\s*\d+(?:\.\d+)?\s*\)/g, '');
+  // Annotations: (rune), (implicit), (Local), (augmented)...
+  s = s.replace(/\([^()]*\)/g, ' ');
+  s = s.replace(/[–—−]/g, '-');
+  // Signs before a number or placeholder are not significant for matching.
+  s = s.replace(/[+\-]\s*(?=\d|#)/g, '');
+  // All numbers become '#'.
+  s = s.replace(/\d[\d,]*(?:\.\d+)?/g, '#');
+  s = s.replace(/#\s+#/g, '# to #');
+  s = s.toLowerCase();
+  // Normalize punctuation & whitespace.
+  s = s.replace(/[’']/g, "'").replace(/[.;:]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return s;
+}
+
+export function buildStatsIndex(stats: TradeStat[]): StatsIndex {
+  const cached = indexCache.get(stats);
+  if (cached) return cached;
+  const byCanonical = new Map<string, TradeStat[]>();
+  const byId = new Map<string, TradeStat>();
+  for (const stat of stats) {
+    byId.set(stat.id, stat);
+    const key = canonicalStatText(stat.text);
+    if (!key) continue;
+    const bucket = byCanonical.get(key);
+    if (bucket) {
+      if (!bucket.some((s) => s.id === stat.id)) bucket.push(stat);
+    } else {
+      byCanonical.set(key, [stat]);
+    }
+  }
+  const index = { byCanonical, byId };
+  indexCache.set(stats, index);
+  return index;
+}
+
+const PREFERRED_TYPE: Record<ModKind, string[]> = {
+  implicit: ['implicit', 'explicit'],
+  explicit: ['explicit', 'crafted', 'fractured', 'desecrated', 'rune'],
+  crafted: ['crafted', 'explicit'],
+  fractured: ['fractured', 'explicit'],
+  enchant: ['enchant', 'explicit'],
+  rune: ['rune', 'explicit', 'crafted'],
+  desecrated: ['desecrated', 'explicit'],
+  scourge: ['scourge', 'explicit', 'implicit'],
+  veiled: ['veiled', 'explicit'],
+};
+
+export function resolveStat(
+  modText: string,
+  kind: ModKind,
+  index: StatsIndex,
+  item?: Pick<ParsedItem, 'category'>,
+): TradeStat | undefined {
+  const canonical = canonicalStatText(modText);
+  if (!canonical) return undefined;
+  let candidates = index.byCanonical.get(canonical);
+  if (!candidates?.length) {
+    // Some stats include extra qualifiers on the item line; try a loose fallback
+    // only for exact "to all elemental resistances" style spelling differences.
+    return undefined;
+  }
+  const preferences = PREFERRED_TYPE[kind] ?? ['explicit'];
+  const filtered = candidates.filter((c) => c.type !== 'pseudo');
+  if (!filtered.length) return undefined;
+
+  const isWeapon = item?.category === 'weapon';
+  const localAware = filtered.filter((c) => {
+    const local = /\(local\)/i.test(c.text);
+    return isWeapon ? local : !local;
+  });
+  const pool = localAware.length ? localAware : filtered;
+
+  for (const type of preferences) {
+    const match = pool.find((c) => c.type === type);
+    if (match) return match;
+  }
+  // Any non-pseudo is better than nothing (e.g. mercenary/ultimatum stats).
+  return pool.find((c) => ['explicit', 'implicit', 'crafted', 'fractured', 'rune', 'enchant', 'desecrated'].includes(c.type)) ?? pool[0];
+}
+
+const EXPLICIT_LIKE: ModKind[] = ['explicit', 'crafted', 'fractured', 'desecrated'];
+
+interface PseudoRule {
+  id: string;
+  label: string;
+  weight: number;
+  /** Which canonical base stats count as a contributor */
+  matches: (canonical: string) => 'direct' | 'element' | 'attribute' | 'resistance' | null;
+  family: 'resistance' | 'attribute' | 'resource';
+}
+
+const PSEUDO_RULES: PseudoRule[] = [
+  {
+    id: 'pseudo.pseudo_total_elemental_resistance',
+    label: 'Total Elemental Resistance',
+    weight: 88,
+    family: 'resistance',
+    matches: (c) =>
+      c === '#% to fire resistance' ||
+      c === '#% to cold resistance' ||
+      c === '#% to lightning resistance' ||
+      c === '#% to all elemental resistances' ||
+      c === '#% to all resistances'
+        ? 'element'
+        : c === '#% to chaos resistance'
+          ? 'resistance'
+          : null,
+  },
+  {
+    id: 'pseudo.pseudo_total_resistance',
+    label: 'Total Resistance',
+    weight: 70,
+    family: 'resistance',
+    matches: (c) =>
+      /^#% to (fire|cold|lightning|chaos) resistance$/.test(c) ||
+      c === '#% to all elemental resistances' ||
+      c === '#% to all resistances'
+        ? 'resistance'
+        : null,
+  },
+  {
+    id: 'pseudo.pseudo_total_all_elemental_resistances',
+    label: 'All Elemental Resistances',
+    weight: 42,
+    family: 'resistance',
+    matches: (c) => (c === '#% to all elemental resistances' || c === '#% to all resistances' ? 'direct' : null),
+  },
+  {
+    id: 'pseudo.pseudo_total_chaos_resistance',
+    label: 'Total Chaos Resistance',
+    weight: 40,
+    family: 'resistance',
+    matches: (c) =>
+      c === '#% to chaos resistance' || c === '#% to all resistances' ? 'direct' : null,
+  },
+  {
+    id: 'pseudo.pseudo_total_life',
+    label: 'Total maximum Life',
+    weight: 52,
+    family: 'resource',
+    matches: (c) => (c === '# to maximum life' ? 'direct' : null),
+  },
+  {
+    id: 'pseudo.pseudo_total_mana',
+    label: 'Total maximum Mana',
+    weight: 34,
+    family: 'resource',
+    matches: (c) => (c === '# to maximum mana' ? 'direct' : null),
+  },
+  {
+    id: 'pseudo.pseudo_total_energy_shield',
+    label: 'Total maximum Energy Shield',
+    weight: 36,
+    family: 'resource',
+    matches: (c) => (c === '# to maximum energy shield' ? 'direct' : null),
+  },
+  {
+    id: 'pseudo.pseudo_total_attributes',
+    label: 'Total Attributes',
+    weight: 30,
+    family: 'attribute',
+    matches: (c) =>
+      c === '# to strength' ||
+      c === '# to dexterity' ||
+      c === '# to intelligence' ||
+      c === '# to all attributes'
+        ? 'attribute'
+        : null,
+  },
+  {
+    id: 'pseudo.pseudo_total_strength',
+    label: 'Total Strength',
+    weight: 26,
+    family: 'attribute',
+    matches: (c) => (c === '# to strength' || c === '# to all attributes' ? 'direct' : null),
+  },
+  {
+    id: 'pseudo.pseudo_total_dexterity',
+    label: 'Total Dexterity',
+    weight: 26,
+    family: 'attribute',
+    matches: (c) => (c === '# to dexterity' || c === '# to all attributes' ? 'direct' : null),
+  },
+  {
+    id: 'pseudo.pseudo_total_intelligence',
+    label: 'Total Intelligence',
+    weight: 26,
+    family: 'attribute',
+    matches: (c) => (c === '# to intelligence' || c === '# to all attributes' ? 'direct' : null),
+  },
+];
+
+function statWeight(canonical: string, mod: ParsedMod, item: ParsedItem): number {
+  let w = 8;
+  const c = canonical;
+  if (/to level of all .*skill gems|to level of all .*skills|to level of all skill gems/.test(c)) w = 105;
+  else if (/to level of (all|socketed)/.test(c)) w = 92;
+  else if (c === '# to maximum life') w = 64;
+  else if (c === '#% to all elemental resistances' || c === '#% to all resistances') w = 84;
+  else if (c === '#% to fire resistance' || c === '#% to cold resistance' || c === '#% to lightning resistance') w = 40;
+  else if (c === '#% to chaos resistance') w = 34;
+  else if (c === '# to maximum energy shield' || c === '#% increased maximum energy shield') w = 44;
+  else if (c === '# to maximum mana') w = 26;
+  else if (c === '# to spirit' || c === '# to maximum spirit' || c === '# maximum spirit') w = 58;
+  else if (c === '# to all attributes') w = 28;
+  else if (c === '# to strength' || c === '# to dexterity' || c === '# to intelligence') w = 22;
+  else if (/increased movement speed/.test(c) && !/monster|minion|enemy|while|when|if/.test(c)) w = 62;
+  else if (/increased attack speed/.test(c) && !/monster|minion|enemy|while|when|if/.test(c)) w = 54;
+  else if (/increased cast speed/.test(c) && !/monster|minion|enemy|while|when|if/.test(c)) w = 44;
+  else if (/critical strike chance|critical hit chance|critical damage bonus|critical strike multiplier/.test(c) && !/monster|enemy|minion/.test(c)) {
+    w = item.category === 'weapon' ? 46 : 36;
+  } else if (/adds # to # .*damage/.test(c) && !/monster|minion|enemy/.test(c)) w = 38;
+  else if (/increased .*damage/.test(c) && !/monster|minion|enemy|taken|against|when|while|if/.test(c)) {
+    w = item.category === 'weapon' ? 42 : 34;
+  } else if (/increased .*rarity/.test(c)) w = 14;
+  else if (/increased .*effect|flask/.test(c) && item.category === 'flask') w = 30;
+  else if (/increased .*armour|increased .*evasion/.test(c) && item.category === 'armour') w = 35;
+  else if (/regenerat|leech|gain .* on|life gained/.test(c)) w = 15;
+  else if (/reduced|less|fewer/.test(c)) w = 16;
+  else if (/light radius|stun recovery|thorns|reflect|blind|knockback|culling|rampage/.test(c)) w = 4;
+  else if (/additional|extra|chain|fork|pierce|projectile|totem|trap|mine|curse|golem|skeleton|zombie|spectre/.test(c)) w = 46;
+  else if (mod.kind === 'implicit') w = Math.max(w, 18);
+  return w + Math.min(mod.value ?? 0, 20) * 0.05;
+}
+
+function suggestedMin(value: number | undefined, canonical: string, factor: number): number | undefined {
+  if (value == null) return undefined;
+  if (factor >= 1) return value;
+  if (value <= 3) return value;
+  if (/to level of|# to level|maximum #|additional|chain|fork|pierce/.test(canonical)) return value;
+  return Math.max(1, Math.floor(value * factor));
+}
+
+export interface BuildFiltersResult {
+  filters: StatFilter[];
+  unmatched: UnmatchedMod[];
+  /** canonical -> stat id, for impact analysis */
+  canonicalById: Map<string, string>;
+}
+
+export function buildStatFilters(
+  item: ParsedItem,
+  stats: TradeStat[],
+  profile: ProfileId,
+): BuildFiltersResult {
+  const index = buildStatsIndex(stats);
+  const filters: StatFilter[] = [];
+  const unmatched: UnmatchedMod[] = [];
+  const canonicalById = new Map<string, string>();
+
+  if (profile === 'crafting') {
+    for (const mod of item.mods) {
+      if (!resolveStat(mod.text, mod.kind, index, item)) unmatched.push({ text: mod.text, kind: mod.kind });
+    }
+    return { filters, unmatched, canonicalById };
+  }
+
+  const factor = profile === 'quick' ? 0.85 : profile === 'broad' ? 0.65 : 1;
+  const enabledCount = profile === 'exact' ? Infinity : profile === 'broad' ? 2 : 5;
+  // Only auto-enable modifiers that materially affect price. Lower-weight mods
+  // stay available but do not over-constrain the first search.
+  const autoEnableThreshold = 26;
+
+  interface ExplicitCandidate {
+    filter: StatFilter;
+    canonical: string;
+    mod: ParsedMod;
+    index: number;
+  }
+  const explicitCandidates: ExplicitCandidate[] = [];
+  let order = 0;
+  for (const mod of item.mods) {
+    const stat = resolveStat(mod.text, mod.kind, index, item);
+    if (!stat) {
+      unmatched.push({ text: mod.text, kind: mod.kind });
+      continue;
+    }
+    const canonical = canonicalStatText(mod.text);
+    const weight = statWeight(canonical, mod, item);
+    const value = mod.value;
+    const filter: StatFilter = {
+      key: `stat:${mod.id}`,
+      statId: stat.id,
+      text: mod.text,
+      canonical,
+      kind: mod.kind,
+      value,
+      min: suggestedMin(value, canonical, factor),
+      max: undefined,
+      enabled: false,
+      weight,
+      tier: mod.tier,
+    };
+    if (!filter.min && filter.min !== 0) delete filter.min;
+    explicitCandidates.push({ filter, canonical, mod, index: order++ });
+    if (!canonicalById.has(canonical)) canonicalById.set(canonical, stat.id);
+  }
+
+  // Pseudo filters are sums of explicit-like modifiers.
+  const explicitLike = item.mods.filter((m) => EXPLICIT_LIKE.includes(m.kind) && m.value != null);
+  const contributorKeys = new Set<string>();
+  const pseudoCandidates: ExplicitCandidate[] = [];
+  for (const rule of PSEUDO_RULES) {
+    const stat = index.byId.get(rule.id);
+    if (!stat) continue;
+    const contributors: ParsedMod[] = [];
+    const canonicals = new Set<string>();
+    for (const mod of explicitLike) {
+      const canonical = canonicalStatText(mod.text);
+      if (rule.matches(canonical)) {
+        contributors.push(mod);
+        canonicals.add(canonical);
+      }
+    }
+    if (contributors.length < 2) continue;
+    const sum = contributors.reduce((acc, m) => acc + (m.value ?? 0), 0);
+    if (sum <= 0) continue;
+    // "Total Resistance" duplicates "Total Elemental Resistance" when there is no chaos res.
+    if (rule.id === 'pseudo.pseudo_total_resistance') {
+      const hasChaos = contributors.some((m) => canonicalStatText(m.text) === '#% to chaos resistance');
+      if (!hasChaos) continue;
+    }
+    const pseudoFactor = profile === 'broad' ? 0.72 : profile === 'exact' ? 1 : 0.9;
+    const filter: StatFilter = {
+      key: `pseudo:${rule.id}`,
+      statId: rule.id,
+      text: `#% ${rule.label}`.replace('#% Total', 'Total').replace('#% ', ''),
+      canonical: canonicalStatText(stat.text),
+      kind: 'pseudo',
+      value: sum,
+      min: Math.max(1, Math.floor(sum * pseudoFactor)),
+      enabled: false,
+      pseudo: true,
+      weight: rule.weight + Math.min(sum, 100) * 0.08,
+      contributors: contributors.map((m) => m.text),
+      pseudoCanonicals: [...canonicals],
+      tier: stat.text,
+    };
+    // Label cleanup: use a human-friendly fixed label.
+    filter.text = `${rule.label}: ${contributors.map((m) => m.text).join(' + ')}`;
+    pseudoCandidates.push({
+      filter,
+      canonical: filter.canonical,
+      mod: { ...contributors[0], id: 'pseudo' } as ParsedMod,
+      index: order++,
+    });
+    for (const c of canonicals) if (!contributorKeys.has(c) && rule.family !== 'resource') contributorKeys.add(c);
+  }
+
+  // Sort by weight, pseudo filters get priority when they combine many mods.
+  const all = [...pseudoCandidates, ...explicitCandidates];
+  all.sort((a, b) => b.filter.weight - a.filter.weight || a.index - b.index);
+
+  if (profile === 'exact') {
+    for (const c of explicitCandidates) c.filter.enabled = true;
+    for (const p of pseudoCandidates) p.filter.enabled = false;
+  } else {
+    let enabled = 0;
+    const enabledPseudoFamilies = new Set<string>();
+    for (const cand of all) {
+      if (enabled >= enabledCount) break;
+      const f = cand.filter;
+      if (f.pseudo) {
+        const rule = PSEUDO_RULES.find((r) => r.id === f.statId);
+        const hasTotalResistance = pseudoCandidates.some(
+          (p) => p.filter.statId === 'pseudo.pseudo_total_resistance',
+        );
+        const skipElemental = f.statId === 'pseudo.pseudo_total_elemental_resistance' && hasTotalResistance;
+        if (rule && !skipElemental && rule.weight >= 52) {
+          f.enabled = true;
+          enabledPseudoFamilies.add(rule.id);
+          enabled++;
+        }
+      }
+    }
+    // Enable explicit filters, skipping contributors of enabled pseudo filters.
+    const shadowed = new Set<string>();
+    for (const p of pseudoCandidates) {
+      if (!p.filter.enabled) continue;
+      for (const c of p.filter.pseudoCanonicals ?? []) shadowed.add(c);
+    }
+    for (const cand of all) {
+      if (enabled >= enabledCount) break;
+      const f = cand.filter;
+      if (f.pseudo || f.enabled) continue;
+      if (f.weight < autoEnableThreshold) continue;
+      if (shadowed.has(f.canonical) && f.kind !== 'implicit' && f.kind !== 'rune') continue;
+      f.enabled = true;
+      enabled++;
+    }
+    // Always enable at least one modifier when one was matched.
+    if (enabled === 0) {
+      const first = all.find(
+        (cand) =>
+          !cand.filter.pseudo &&
+          !(shadowed.has(cand.filter.canonical) && cand.filter.kind !== 'implicit' && cand.filter.kind !== 'rune'),
+      );
+      if (first) first.filter.enabled = true;
+    }
+  }
+
+  // Build final list in a sensible display order: enabled first, then pseudo, then weight.
+  const finalList = [...pseudoCandidates.map((c) => c.filter), ...explicitCandidates.map((c) => c.filter)];
+  finalList.sort((a, b) => Number(b.enabled) - Number(a.enabled) || Number(Boolean(b.pseudo)) - Number(Boolean(a.pseudo)) || b.weight - a.weight);
+  filters.push(...finalList);
+
+  return { filters, unmatched, canonicalById };
+}
+
+/** Suggest a minimum value for a user re-enabling a filter (keeps profile factor). */
+export function preferredMin(value: number | undefined, canonical: string, profile: ProfileId): number | undefined {
+  const factor = profile === 'quick' ? 0.85 : profile === 'broad' ? 0.65 : 1;
+  return suggestedMin(value, canonical, factor);
+}
+
+/** Rough check whether a stat is a pseudo sum. */
+export function isPseudoFilter(filter: StatFilter): boolean {
+  return Boolean(filter.pseudo);
+}

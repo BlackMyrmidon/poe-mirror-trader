@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { parseItem } from '../src/core/itemParser';
+import { SAMPLE_ITEMS } from '../src/core/sampleItems';
+import { buildStatFilters, buildStatsIndex, canonicalStatText, resolveStat } from '../src/core/stats';
+import type { TradeStat } from '../src/core/types';
+
+const STATS: TradeStat[] = [
+  { id: 'explicit.stat_life', text: '+# to maximum Life', type: 'explicit' },
+  { id: 'explicit.stat_mana', text: '+# to maximum Mana', type: 'explicit' },
+  { id: 'explicit.stat_strength', text: '+# to Strength', type: 'explicit' },
+  { id: 'explicit.stat_dex', text: '+# to Dexterity', type: 'explicit' },
+  { id: 'explicit.stat_int', text: '+# to Intelligence', type: 'explicit' },
+  { id: 'explicit.stat_fire_res', text: '+#% to Fire Resistance', type: 'explicit' },
+  { id: 'explicit.stat_cold_res', text: '+#% to Cold Resistance', type: 'explicit' },
+  { id: 'explicit.stat_light_res', text: '+#% to Lightning Resistance', type: 'explicit' },
+  { id: 'implicit.stat_cold_res', text: '+#% to Cold Resistance', type: 'implicit' },
+  { id: 'explicit.stat_as_local', text: '#% increased Attack Speed (Local)', type: 'explicit' },
+  { id: 'explicit.stat_as', text: '#% increased Attack Speed', type: 'explicit' },
+  { id: 'rune.stat_strength', text: '+# to Strength', type: 'rune' },
+  { id: 'pseudo.pseudo_total_elemental_resistance', text: '+#% total Elemental Resistance', type: 'pseudo' },
+  { id: 'pseudo.pseudo_total_attributes', text: '+# total to Attributes', type: 'pseudo' },
+  { id: 'pseudo.pseudo_total_life', text: '+# total maximum Life', type: 'pseudo' },
+];
+
+describe('canonicalStatText', () => {
+  it('normalizes signs, numbers, ranges, markup and annotations', () => {
+    expect(canonicalStatText('+45% to Fire Resistance')).toBe('#% to fire resistance');
+    expect(canonicalStatText('+#% to Fire Resistance')).toBe('#% to fire resistance');
+    expect(canonicalStatText('+59 to maximum Life')).toBe('# to maximum life');
+    expect(canonicalStatText('# to maximum Life')).toBe('# to maximum life');
+    expect(canonicalStatText('Adds 12(8-12) to 21(14-21) Physical Damage')).toBe('adds # to # physical damage');
+    expect(canonicalStatText('22% increased [StunThreshold|Stun Threshold]')).toBe(
+      '#% increased stun threshold',
+    );
+    expect(canonicalStatText('+5 to Strength (rune)')).toBe('# to strength');
+  });
+});
+
+describe('resolveStat', () => {
+  const index = buildStatsIndex(STATS);
+
+  it('prefers the matching modifier domain', () => {
+    expect(resolveStat('+22% to Cold Resistance', 'implicit', index)?.id).toBe('implicit.stat_cold_res');
+    expect(resolveStat('+38% to Fire Resistance', 'explicit', index)?.id).toBe('explicit.stat_fire_res');
+    expect(resolveStat('+5 to Strength', 'rune', index)?.id).toBe('rune.stat_strength');
+  });
+
+  it('only prefers (Local) modifiers on weapons', () => {
+    const weapon = { category: 'weapon' as const };
+    const ring = { category: 'accessory' as const };
+    expect(resolveStat('18% increased Attack Speed', 'explicit', index, weapon)?.id).toBe(
+      'explicit.stat_as_local',
+    );
+    expect(resolveStat('18% increased Attack Speed', 'explicit', index, ring)?.id).toBe(
+      'explicit.stat_as',
+    );
+  });
+
+  it('returns undefined for unknown modifiers', () => {
+    expect(resolveStat('Some totally made up modifier', 'explicit', index)).toBeUndefined();
+  });
+});
+
+describe('buildStatFilters', () => {
+  const item = parseItem(SAMPLE_ITEMS.poe2[0].text);
+  const index = buildStatsIndex(STATS);
+
+  it('creates an elemental resistance pseudo from implicit and explicit rolls', () => {
+    const { filters, unmatched } = buildStatFilters(item, STATS, 'quick');
+    const pseudo = filters.find((f) => f.statId === 'pseudo.pseudo_total_elemental_resistance');
+    expect(pseudo).toBeDefined();
+    expect(pseudo?.pseudo).toBe(true);
+    // Trade-site pseudo totals count explicit-like modifiers, not implicits.
+    expect(pseudo?.value).toBe(38 + 41);
+    expect(pseudo?.min).toBe(Math.floor(79 * 0.9));
+    expect(pseudo?.enabled).toBe(true);
+    expect(pseudo?.contributors?.length).toBe(2);
+    // Explicit resistances are shadowed by the enabled pseudo and disabled by default.
+    const fire = filters.find((f) => f.statId === 'explicit.stat_fire_res');
+    expect(fire?.enabled).toBe(false);
+    // Life and mana are high enough priority to be enabled, attributes are not.
+    expect(filters.find((f) => f.statId === 'explicit.stat_life')?.enabled).toBe(true);
+    expect(filters.find((f) => f.statId === 'explicit.stat_int')?.enabled).toBe(false);
+    // Unmatched only contains real leftovers, not Requirements/Level lines.
+    expect(unmatched.map((u) => u.text)).not.toContain('Requirements:');
+    expect(unmatched).toHaveLength(0);
+    expect(index.byId.get('pseudo.pseudo_total_attributes')).toBeDefined();
+  });
+
+  it('enables every matched stat in exact profile and disables pseudo sums', () => {
+    const { filters } = buildStatFilters(item, STATS, 'exact');
+    expect(filters.filter((f) => f.enabled).length).toBeGreaterThan(5);
+    expect(filters.some((f) => f.pseudo && f.enabled)).toBe(false);
+    const life = filters.find((f) => f.statId === 'explicit.stat_life');
+    expect(life?.min).toBe(98);
+  });
+
+  it('uses looser thresholds and fewer filters in broad profile', () => {
+    const { filters } = buildStatFilters(item, STATS, 'broad');
+    const enabled = filters.filter((f) => f.enabled);
+    expect(enabled.length).toBeLessThanOrEqual(2);
+    const pseudo = enabled.find((f) => f.pseudo);
+    expect(pseudo?.min).toBe(Math.floor(79 * 0.72));
+  });
+
+  it('returns no stat filters for crafting-base profile', () => {
+    const { filters } = buildStatFilters(item, STATS, 'crafting');
+    expect(filters).toHaveLength(0);
+  });
+
+  it('builds a Total Attributes pseudo instead of the non-summing all-attributes stat', () => {
+    const { filters } = buildStatFilters(item, STATS, 'exact');
+    const attrs = filters.find((f) => f.statId === 'pseudo.pseudo_total_attributes');
+    expect(attrs?.value).toBe(28 + 31);
+    expect(filters.some((f) => f.statId === 'pseudo.pseudo_total_all_attributes')).toBe(false);
+  });
+});

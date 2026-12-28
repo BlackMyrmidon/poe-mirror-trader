@@ -1,0 +1,472 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { tradeWebUrl } from '../core/constants';
+import { findExchangeMatch } from '../core/format';
+import { parseItem } from '../core/itemParser';
+import {
+  estimateFromExchange,
+  estimateFromListings,
+  priceListings,
+  withDisplayValues,
+  type PriceEstimate,
+  type PricedListing,
+} from '../core/pricing';
+import { SAMPLE_ITEMS } from '../core/sampleItems';
+import { buildStatFilters } from '../core/stats';
+import { buildTradeQuery } from '../core/tradeQuery';
+import type {
+  ExchangeItem,
+  GameId,
+  ParsedItem,
+  ProfileId,
+  RateLimitInfo,
+  StatFilter,
+  TradeListing,
+  TradeStat,
+  UnmatchedMod,
+} from '../core/types';
+import { api } from '../lib/api';
+import { useApp } from './AppContext';
+
+export type CheckStage = 'idle' | 'parsing' | 'searching' | 'fetching' | 'done' | 'error';
+export type ListingType = 'online' | 'any';
+
+interface PriceCheckContextValue {
+  rawText: string;
+  parsed: ParsedItem | null;
+  parseError: string | null;
+  profile: ProfileId;
+  listingType: ListingType;
+  filters: StatFilter[];
+  unmatched: UnmatchedMod[];
+  rawListings: TradeListing[];
+  priced: PricedListing[];
+  estimate: PriceEstimate | null;
+  exchangeItem: ExchangeItem | null;
+  total: number | null;
+  queryId: string | null;
+  tradeUrl: string | null;
+  stage: CheckStage;
+  error: string | null;
+  rateLimit?: RateLimitInfo;
+  isDirty: boolean;
+  hasMore: boolean;
+  checkingCurrency: boolean;
+  checkItem: (text: string, opts?: { profile?: ProfileId }) => Promise<void>;
+  selectProfile: (profile: ProfileId) => Promise<void>;
+  updateFilter: (key: string, patch: Partial<StatFilter>) => void;
+  selectListingType: (type: ListingType) => Promise<void>;
+  runSearch: () => Promise<void>;
+  loadMore: () => Promise<void>;
+  clear: () => void;
+  retry: () => void;
+}
+
+const PriceCheckContext = createContext<PriceCheckContextValue | null>(null);
+
+const statsCache = new Map<GameId, TradeStat[]>();
+const statsInflight = new Map<GameId, Promise<TradeStat[]>>();
+
+export async function loadTradeStats(game: GameId): Promise<TradeStat[]> {
+  const cached = statsCache.get(game);
+  if (cached) return cached;
+  const existing = statsInflight.get(game);
+  if (existing) return existing;
+  const promise = api
+    .tradeStats(game)
+    .then((stats) => {
+      statsCache.set(game, stats);
+      return stats;
+    })
+    .finally(() => {
+      statsInflight.delete(game);
+    });
+  statsInflight.set(game, promise);
+  return promise;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Something went wrong.';
+}
+
+export function PriceCheckProvider({ children }: { children: ReactNode }) {
+  const app = useApp();
+  const { game, overview, settings, displayCurrencyFor, leagueFor, setGame, pushToast } = app;
+
+  const [rawText, setRawText] = useState('');
+  const [parsed, setParsed] = useState<ParsedItem | null>(null);
+  const [parseError, setParseError] = useState<string | null>(null);
+  const [profile, setProfile] = useState<ProfileId>(settings.defaultProfile ?? 'quick');
+  const [listingType, setListingType] = useState<ListingType>('online');
+  const [filters, setFilters] = useState<StatFilter[]>([]);
+  const [unmatched, setUnmatched] = useState<UnmatchedMod[]>([]);
+  const [rawListings, setRawListings] = useState<TradeListing[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
+  const [queryId, setQueryId] = useState<string | null>(null);
+  const [stage, setStage] = useState<CheckStage>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const [rateLimit, setRateLimit] = useState<RateLimitInfo | undefined>(undefined);
+  const [isDirty, setIsDirty] = useState(false);
+  const [fetchedCount, setFetchedCount] = useState(0);
+
+  const parsedRef = useRef<ParsedItem | null>(null);
+  const filtersRef = useRef<StatFilter[]>([]);
+  const profileRef = useRef<ProfileId>(profile);
+  const listingTypeRef = useRef<ListingType>(listingType);
+  const resultIdsRef = useRef<string[]>([]);
+  const runToken = useRef(0);
+  const didAutoLoad = useRef(false);
+
+  useEffect(() => {
+    filtersRef.current = filters;
+  }, [filters]);
+  useEffect(() => {
+    parsedRef.current = parsed;
+  }, [parsed]);
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
+
+  const activeOverview = useMemo(() => {
+    if (!parsed || !overview) return null;
+    return overview.game === parsed.game ? overview : null;
+  }, [parsed, overview]);
+
+  const displayCurrency = parsed ? displayCurrencyFor(parsed.game) : displayCurrencyFor(game);
+
+  const priced = useMemo(
+    () => priceListings(rawListings, activeOverview, displayCurrency),
+    [rawListings, activeOverview, displayCurrency],
+  );
+
+  const checkingCurrency = Boolean(parsed && (parsed.rarity === 'currency' || parsed.category === 'currency'));
+
+  const exchangeItem = useMemo(() => {
+    if (!parsed || !checkingCurrency || !activeOverview) return null;
+    return findExchangeMatch(activeOverview, parsed.baseType) ?? null;
+  }, [parsed, checkingCurrency, activeOverview]);
+
+  const estimate = useMemo<PriceEstimate | null>(() => {
+    if (!parsed) return null;
+    if (checkingCurrency) {
+      if (exchangeItem && activeOverview) {
+        return estimateFromExchange(
+          exchangeItem,
+          activeOverview,
+          displayCurrency,
+          parsed.stackSize?.current ?? 1,
+        );
+      }
+      return null;
+    }
+    if (!activeOverview || !priced.length) return null;
+    const base = estimateFromListings(priced, displayCurrency, filters);
+    return base ? withDisplayValues(base, activeOverview) : null;
+  }, [parsed, checkingCurrency, exchangeItem, activeOverview, displayCurrency, priced, filters]);
+
+  const runSearchInternal = useCallback(
+    async (
+      item: ParsedItem,
+      filterList: StatFilter[],
+      activeProfile: ProfileId,
+      activeListingType: ListingType,
+      token: number,
+    ) => {
+      if (item.rarity === 'currency' || item.category === 'currency') {
+        setIsDirty(false);
+        setStage('done');
+        return;
+      }
+      setError(null);
+      setStage('searching');
+      setIsDirty(false);
+      setRawListings([]);
+      setTotal(null);
+      setQueryId(null);
+      setFetchedCount(0);
+      resultIdsRef.current = [];
+      try {
+        const query = buildTradeQuery(item, filterList, {
+          profile: activeProfile,
+          listingType: activeListingType,
+        });
+        const res = await api.search({ game: item.game, league: leagueFor(item.game), query });
+        if (token !== runToken.current) return;
+        setQueryId(res.id);
+        setTotal(res.total);
+        if (res.rateLimit) setRateLimit(res.rateLimit);
+        resultIdsRef.current = res.result;
+        if (!res.result.length) {
+          setStage('done');
+          return;
+        }
+        setStage('fetching');
+        const slice = res.result.slice(0, 20);
+        const fetched = await api.fetchListings({
+          game: item.game,
+          ids: slice,
+          queryId: res.id,
+        });
+        if (token !== runToken.current) return;
+        setRawListings(fetched.listings);
+        setFetchedCount(slice.length);
+        if (fetched.rateLimit) setRateLimit(fetched.rateLimit);
+        setStage('done');
+        if (fetched.partial) {
+          pushToast('Some listings could not be fetched because of a rate limit.', 'warning', 'Partial results');
+        }
+      } catch (err) {
+        if (token !== runToken.current) return;
+        setError(errorMessage(err));
+        setStage('error');
+      }
+    },
+    [leagueFor, pushToast],
+  );
+
+  const checkItem = useCallback(
+    async (text: string, opts?: { profile?: ProfileId }) => {
+      const token = ++runToken.current;
+      setRawText(text);
+      setParseError(null);
+      setError(null);
+      setRateLimit(undefined);
+      setRawListings([]);
+      setTotal(null);
+      setQueryId(null);
+      setFetchedCount(0);
+      setFilters([]);
+      setUnmatched([]);
+      setIsDirty(false);
+      resultIdsRef.current = [];
+      let item: ParsedItem;
+      try {
+        item = parseItem(text, { game });
+      } catch (err) {
+        setParsed(null);
+        setParseError(errorMessage(err));
+        setStage('idle');
+        return;
+      }
+      setParsed(item);
+      parsedRef.current = item;
+      if (item.game !== game) setGame(item.game);
+
+      const nextProfile = opts?.profile ?? profileRef.current;
+      profileRef.current = nextProfile;
+      setProfile(nextProfile);
+      setStage('parsing');
+      try {
+        const stats = await loadTradeStats(item.game);
+        if (token !== runToken.current) return;
+        const built = buildStatFilters(item, stats, nextProfile);
+        setFilters(built.filters);
+        filtersRef.current = built.filters;
+        setUnmatched(built.unmatched);
+        await runSearchInternal(item, built.filters, nextProfile, listingTypeRef.current, token);
+      } catch (err) {
+        if (token !== runToken.current) return;
+        setError(errorMessage(err));
+        setStage('error');
+      }
+    },
+    [game, runSearchInternal, setGame],
+  );
+
+  const selectProfile = useCallback(
+    async (nextProfile: ProfileId) => {
+      profileRef.current = nextProfile;
+      setProfile(nextProfile);
+      const item = parsedRef.current;
+      if (!item) return;
+      const token = ++runToken.current;
+      setError(null);
+      setStage('parsing');
+      try {
+        const stats = await loadTradeStats(item.game);
+        if (token !== runToken.current) return;
+        const built = buildStatFilters(item, stats, nextProfile);
+        setFilters(built.filters);
+        filtersRef.current = built.filters;
+        setUnmatched(built.unmatched);
+        await runSearchInternal(item, built.filters, nextProfile, listingTypeRef.current, token);
+      } catch (err) {
+        if (token !== runToken.current) return;
+        setError(errorMessage(err));
+        setStage('error');
+      }
+    },
+    [runSearchInternal],
+  );
+
+  const updateFilter = useCallback((key: string, patch: Partial<StatFilter>) => {
+    setFilters((prev) => {
+      const next = prev.map((f) => (f.key === key ? { ...f, ...patch } : f));
+      filtersRef.current = next;
+      return next;
+    });
+    setIsDirty(true);
+  }, []);
+
+  const runSearch = useCallback(async () => {
+    const item = parsedRef.current;
+    if (!item) return;
+    const token = ++runToken.current;
+    await runSearchInternal(item, filtersRef.current, profileRef.current, listingTypeRef.current, token);
+  }, [runSearchInternal]);
+
+  const selectListingType = useCallback(
+    async (type: ListingType) => {
+      listingTypeRef.current = type;
+      setListingType(type);
+      await runSearch();
+    },
+    [runSearch],
+  );
+
+  const loadMore = useCallback(async () => {
+    const item = parsedRef.current;
+    const qid = queryId;
+    if (!item || !qid) return;
+    const ids = resultIdsRef.current;
+    if (fetchedCount >= ids.length) return;
+    const token = runToken.current;
+    const next = ids.slice(fetchedCount, fetchedCount + 20);
+    try {
+      const fetched = await api.fetchListings({ game: item.game, ids: next, queryId: qid });
+      if (token !== runToken.current) return;
+      setRawListings((prev) => {
+        const seen = new Set(prev.map((l) => l.id));
+        return [...prev, ...fetched.listings.filter((l) => !seen.has(l.id))];
+      });
+      setFetchedCount(fetchedCount + next.length);
+      if (fetched.rateLimit) setRateLimit(fetched.rateLimit);
+    } catch (err) {
+      pushToast(errorMessage(err), 'error', 'Could not load more listings');
+    }
+  }, [fetchedCount, pushToast, queryId]);
+
+  const clear = useCallback(() => {
+    runToken.current++;
+    parsedRef.current = null;
+    filtersRef.current = [];
+    resultIdsRef.current = [];
+    setRawText('');
+    setParsed(null);
+    setParseError(null);
+    setFilters([]);
+    setUnmatched([]);
+    setRawListings([]);
+    setTotal(null);
+    setQueryId(null);
+    setStage('idle');
+    setError(null);
+    setRateLimit(undefined);
+    setIsDirty(false);
+    setFetchedCount(0);
+  }, []);
+
+  const retry = useCallback(() => {
+    const item = parsedRef.current;
+    if (!item) return;
+    if (error && item.mods.length === 0 && item.rarity !== 'currency') {
+      void checkItem(rawText, { profile: profileRef.current });
+      return;
+    }
+    void runSearch();
+  }, [checkItem, error, rawText, runSearch]);
+
+  // Load one sample the first time Price Check is opened so the workspace is
+  // immediately useful, without spending a search when the user starts on
+  // another view (Stash, Exchange, Campaign, ...).
+  const shellViewActive = app.view === 'price-check' && !app.overlayPreview;
+  useEffect(() => {
+    if (!shellViewActive || didAutoLoad.current) return;
+    didAutoLoad.current = true;
+    const sample = SAMPLE_ITEMS[game]?.[0];
+    if (sample) void checkItem(sample.text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shellViewActive]);
+
+  const tradeUrl = queryId && parsed ? tradeWebUrl(parsed.game, leagueFor(parsed.game), queryId) : null;
+  const hasMore = fetchedCount < resultIdsRef.current.length;
+
+  const value = useMemo<PriceCheckContextValue>(
+    () => ({
+      rawText,
+      parsed,
+      parseError,
+      profile,
+      listingType,
+      filters,
+      unmatched,
+      rawListings,
+      priced,
+      estimate,
+      exchangeItem,
+      total,
+      queryId,
+      tradeUrl,
+      stage,
+      error,
+      rateLimit,
+      isDirty,
+      hasMore,
+      checkingCurrency,
+      checkItem,
+      selectProfile,
+      updateFilter,
+      selectListingType,
+      runSearch,
+      loadMore,
+      clear,
+      retry,
+    }),
+    [
+      rawText,
+      parsed,
+      parseError,
+      profile,
+      listingType,
+      filters,
+      unmatched,
+      rawListings,
+      priced,
+      estimate,
+      exchangeItem,
+      total,
+      queryId,
+      tradeUrl,
+      stage,
+      error,
+      rateLimit,
+      isDirty,
+      hasMore,
+      checkingCurrency,
+      checkItem,
+      selectProfile,
+      updateFilter,
+      selectListingType,
+      runSearch,
+      loadMore,
+      clear,
+      retry,
+    ],
+  );
+
+  return <PriceCheckContext.Provider value={value}>{children}</PriceCheckContext.Provider>;
+}
+
+export function usePriceCheck(): PriceCheckContextValue {
+  const ctx = useContext(PriceCheckContext);
+  if (!ctx) throw new Error('usePriceCheck must be used inside PriceCheckProvider');
+  return ctx;
+}

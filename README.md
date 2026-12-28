@@ -1,0 +1,230 @@
+# Exile Trader
+
+**A fast, ad-free Path of Exile 1 & 2 trade companion and in-game overlay.**
+
+Exile Trader combines the clipboard-driven price checking loved in **Awakened PoE Trade / Exiled Exchange 2** with the market, exchange, stash, campaign and overlay workflow of **PoE Overlay** — in one local-first desktop app, without Overwolf, ads, popups or forced auto-updaters.
+
+> Unofficial fan project. Not affiliated with or endorsed by Grinding Gear Games.
+
+![Price Check](docs/screenshots/price-check.png)
+
+---
+
+## Highlights
+
+| Area | What you get |
+| --- | --- |
+| **Price Check** | Paste any PoE 1 or PoE 2 item (or press `Ctrl + D` in the overlay). Automatic game detection, item parser with advanced-description support, pseudo filters, roll ranges, four pricing profiles and live listing estimates. |
+| **Instant estimate** | Median of live listings with outlier trimming, a typical low–high range, confidence rating, and a **“what moves the price”** breakdown observed across the fetched listings. |
+| **Profiles** | `Quick Price`, `Exact Match`, `Broad`, and `Crafting Base` (PoE 1 non-unique bases; PoE 2 keeps current rarity). |
+| **Market** | Name, base type, category, rarity, item level, quality and price filters. Saved searches per league and **Live Watch** that re-checks every 15 seconds and alerts on new listings. |
+| **Currency Exchange** | Live exchange overview for both games, 7-day trends and sparklines, a currency converter, market pulse (gainers/losers), unique & item price tables, and **official bulk exchange offers** you can whisper directly. |
+| **Trade Tracker** | Buyer whispers become a pipeline (`New → Invited → Trading → Completed/Declined`). One-click invite, hideout, trade and thank macros; optional cost basis; sales ledger with revenue, cost, profit and margin. On desktop, `Client.txt` is tailed automatically. |
+| **Stash Tracker** | Track holdings and value them in league currency. PoE 1 can import a stash tab through the official API (account name + `POESESSID`). PoE 2 supports “Add to stash” from Price Check, manual entries and a sample stash. |
+| **Campaign Guide** | Checkable routes and permanent-reward checklists for the PoE 1 ten-act campaign and the PoE 2 six-act full-release campaign. Progress is saved per game. |
+| **Map & Waystone Check** | Locally evaluated danger/reward rules for PoE 1 maps and PoE 2 waystones, three profiles, custom regex rules, and a one-click stash search regex. |
+| **Toolbox** | Editable chat macros with desktop hotkeys, stash regex presets, custom stash searches, a persistent notepad and a stopwatch. |
+| **Overlay HUD** | Compact frameless overlay with **Price / Alerts / Trades / Tools** tabs. Global hotkeys are only registered while a Path of Exile window is in the foreground, so they do not hijack your browser or other apps. |
+| **No noise** | No ads, no Overwolf, no telemetry, no “rate us” popups, no unsolicited auto-updates. Everything except live market data works from local storage. |
+
+More detail, including what is intentionally out of scope for 0.1, is in [docs/FEATURES.md](docs/FEATURES.md).
+
+---
+
+## Screenshots
+
+| Exchange & bulk offers | Overlay preview |
+| --- | --- |
+| ![Exchange](docs/screenshots/exchange.png) | ![Overlay](docs/screenshots/overlay.png) |
+
+| Trade Tracker | Map & Waystone Check |
+| --- | --- |
+| ![Trade Tracker](docs/screenshots/tracker.png) | ![Map Check](docs/screenshots/map-check.png) |
+
+Path of Exile 1 uses the same workspace with its own league, rates and saved state:
+
+![PoE 1 Price Check](docs/screenshots/price-check-poe1.png)
+
+---
+
+## Quick start
+
+Requirements: **Node.js 20.19+ or 22.12+** (developed on Node 24) and npm. Windows 10/11 is the primary desktop target; the web app and server are cross-platform.
+
+```bash
+npm install
+
+# Web app (browser preview) + local API on http://127.0.0.1:5173
+npm run dev
+
+# Desktop app with overlay, global hotkeys and Client.txt tracking
+npm run electron:dev
+
+# Type-check + production build (renderer, Electron shell, standalone server)
+npm run build
+
+# Serve the production build at http://127.0.0.1:4173
+npm start
+
+# Windows installer + portable exe in ./release
+npm run package:win
+
+# Unit tests (59 tests)
+npm test
+
+# Optional end-to-end browser smoke test (needs Edge or Chrome installed)
+npm run smoke
+```
+
+> If your npm setup blocks Electron’s postinstall script, run `npx install-electron --no` once, or `npm approve-scripts electron` and reinstall. Everything else (web preview, server, tests) works without the Electron binary.
+
+### Keyboard shortcuts (desktop)
+
+| Shortcut | Action |
+| --- | --- |
+| `Shift + Space` | Show / hide the overlay HUD |
+| `Ctrl + D` | Copy the item under the cursor and open it in the overlay |
+| `Esc` | Hide the overlay / close the preview |
+| `F5` / `F9` | Default chat macros (`/hideout`, `/exit`) — editable in Toolbox |
+| `Ctrl + Shift + 1…` | Example macro hotkeys; assign any in Toolbox |
+
+Hotkeys are registered **only while a Path of Exile window is the foreground window** (real foreground-window detection on Windows), or while the overlay itself is open. You can change the overlay and price-check keys in Settings.
+
+> **Display mode:** use *Windowed Fullscreen* (borderless) or *Windowed* in Path of Exile so the overlay can draw above the game. Exclusive fullscreen bypasses desktop compositing and will hide any external overlay. If the game runs as administrator, start Exile Trader as administrator too so it can read the clipboard and simulate hotkeys.
+
+---
+
+## How it works
+
+```
+ ┌──────────────────────────── Electron main ────────────────────────────┐
+ │  embedded HTTP server (API + built renderer)      global hotkeys      │
+ │  Overlay BrowserWindow (transparent, right strip)  uiohook key taps   │
+ │  Client.txt tailer  ──► log:whisper ──► dashboard + overlay renderers │
+ │  foreground game helper ──► register shortcuts only while PoE is active│
+ └───────────────▲───────────────────────────────────────────┬───────────┘
+                 │ IPC (contextBridge, no nodeIntegration)    │
+ ┌───────────────┴───────────────────────────────────────────▼───────────┐
+ │                         React renderer (Vue-free)                     │
+ │  Price Check · Market · Exchange · Trade Tracker · Stash · Campaign   │
+ │  Map Check · Toolbox · Settings · Overlay HUD                          │
+ └───────────────────────────────┬───────────────────────────────────────┘
+                                 │ /api/* (same origin)
+ ┌───────────────────────────────▼───────────────────────────────────────┐
+ │                    Local Node service (server/)                        │
+ │  trade.ts  search / fetch / bulk exchange / stats   + rate headers     │
+ │  live.ts   Live Watch: search every 15 s, dedupe, fetch only new       │
+ │  ninja.ts  poe.ninja economy overviews (5 min cache, ETag-friendly)    │
+ │  stash.ts  official PoE 1 character-window import (POESESSID only fwd) │
+ │  MemoryCache · single-flight · stale fallback · friendly errors        │
+ └───────────────────────────────┬───────────────────────────────────────┘
+                                 ▼
+        www.pathofexile.com/api/trade*        poe.ninja/poe{1,2}/api/economy
+```
+
+- The **same local API** powers the Vite dev server, the Vite preview server and the embedded Electron server. There is no separate cloud backend to deploy or trust.
+- The renderer talks to `fetch('/api/...')`; in Electron the HUD and dashboard are simply two windows from the same local origin and share localStorage (settings, tracker, stash, saved searches).
+- Full architecture notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+### Data sources
+
+- **Official Path of Exile trade API** – leagues, stat and item tables, search, fetch, bulk exchange (`/api/trade` for PoE 1, `/api/trade2` for PoE 2).
+- **poe.ninja documented economy API** – exchange overviews with 7-day sparklines, and stash-based item/unique overviews (`/poe1/api/economy/...`, `/poe2/api/economy/...`). Responses are cached five minutes; poe.ninja itself refreshing every 15–60 minutes.
+- **Clipboard** – copied item text from the game, exactly like Awakened PoE Trade / Exiled Exchange 2.
+- **`Client.txt`** – appended whisper lines only, read locally, never uploaded.
+
+### Price estimates
+
+Exile Trader does not pretend to have a proprietary ML model. An estimate is computed live from the listings your search returns:
+
+1. Convert each listing price to the league’s primary reference currency (`chaos` in PoE 1, `divine` in PoE 2) using live exchange rates from poe.ninja.
+2. Sort ascending, drop the cheapest 10% and most expensive 5% (once there are enough listings) to remove troll and placeholder prices.
+3. Report the median as the estimate, the 20th–80th percentile as the typical range, and a confidence score based on sample size and price spread.
+4. For each matched modifier, compare the median price of listings **with** the modifier against those **without** it. The resulting factors are shown as “what moves the price”, with sample counts.
+
+Currency items skip the trade search entirely and use the live Currency Exchange rate, multiplied by stack size. Estimates are guidance, not guaranteed sale prices — always compare listings before trading.
+
+---
+
+## Project layout
+
+```
+src/
+  core/          pure logic shared by UI and server: parser, stat matching, pricing, map rules, whispers, campaign data
+  state/         React contexts: app settings/leagues/rates, persistent price-check session
+  components/    layout, listing cards, tooltips, sparkline, toasts, feedback
+  views/         Price Check, Market, Exchange, Tracker, Stash, Campaign, Map Check, Toolbox, Settings, Overlay
+  lib/           API client, clipboard, local storage helpers, tracker & stash stores, desktop bridge types
+  styles/        hand-written CSS design system (no Tailwind runtime)
+server/
+  http.ts        Node https client (browser-like headers, retries, timeouts) + GGG rate-limit header parser
+  trade.ts       trade API calls + normalization of fetch/bulk responses
+  ninja.ts       poe.ninja economy normalization
+  live.ts        Live Watch polling manager + SSE bridge
+  stash.ts       PoE 1 stash import
+  api.ts         /api/* router
+  standalone.ts  static + API HTTP server used by Electron and `npm start`
+electron/
+  main.ts        windows, embedded server, overlay lifecycle, hotkeys, IPC, game-window detection
+  preload.ts     contextBridge API (no Node access in renderer)
+  clientLog.ts   Client.txt tailer with rotation handling
+tests/           Vitest suites for parser, stat matching, pricing, query building, map rules, whispers
+scripts/         esbuild scripts, dev Electron launcher, icon generator
+```
+
+For a deeper dive see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+---
+
+## Privacy & safety
+
+- **No ads, no telemetry, no analytics, no remote logging.** There is no Exile Trader server; your data stays on the machine running the app.
+- **GGG third-party policy friendly:** one key press produces at most one clipboard read or one chat line. Exile Trader never reads game memory, injects into the game process, automates gameplay or chains commands into one hotkey.
+- **Clipboard & `Client.txt` only.** `Ctrl + D` simulates a single `Ctrl + C` on the hovered item, reads the clipboard, then opens the overlay.
+- **`POESESSID`** (optional, PoE 1 stash import only) is typed by you, held in component state, forwarded only to `www.pathofexile.com` through the local backend for that request, and never written to disk, cache or logs.
+- **Renderer isolation:** Electron runs with `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`; only the explicit bridge in `electron/preload.ts` is exposed.
+- **Local data reset:** Settings → *Reset local data* clears settings, saved searches, tracker, stash, notes and campaign progress.
+
+If the trade site shows a bot-check page, open <https://www.pathofexile.com/trade> in your normal browser, complete the check, then retry in Exile Trader. Trade API rate limits are surfaced in the UI; Live Watch is capped (three sessions in Market, two in the overlay) and stops automatically when nobody is watching.
+
+---
+
+## Testing
+
+```bash
+npm test          # 59 unit tests, no network required
+npm run typecheck
+```
+
+The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), stat canonicalization and matching, pseudo-filter construction, profile behavior, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, trade API fetch/bulk normalization and GGG rate-limit header parsing.
+
+An optional end-to-end browser smoke test is included: `npm run smoke` (Playwright + installed Edge/Chrome). It starts its own Vite server, exercises every view and prints page/console errors; it needs network access for live market steps.
+
+---
+
+## Status & roadmap
+
+Version **0.1.0** implements the full main workflow. Honest notes on scope:
+
+- **Instant estimates are live-listing based**, not a trained sale-history model. There is no public sale-history API for rare items, so Exile Trader shows the evidence (listings, range, modifier factors) instead of hiding it behind a single opaque number.
+- **No OCR / image recognition.** PoE 2 Well of Souls, Expedition Logbooks and Ritual Favours scanning are not included; they need reliable screenshot capture and per-patch image models.
+- **Service Board** is not included; it requires a moderated backend and provider reputation data.
+- **Live Watch uses polling every 15 seconds** rather than the private trade-site WebSocket. It is deliberately rate-limit friendly and works without cookies.
+- **PoE 2 has no public stash API**, so Stash Tracker for PoE 2 relies on Price Check / manual entries rather than automatic tab imports.
+- **Localization** is English-only in 0.1.
+- Planned: multi-language item parser (the parser is string-based and ready for translations), saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional account login for private leagues, and a signed release pipeline.
+
+---
+
+## Credits & license
+
+MIT licensed — see [LICENSE](LICENSE). Third-party attributions are in [NOTICE](NOTICE).
+
+Inspired by:
+
+- [Awakened PoE Trade](https://github.com/SnosMe/awakened-poe-trade) and [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT) — clipboard-driven overlay price checking, pseudo modifiers, profiles, widgets and a lot of community knowledge about the trade API.
+- [PoE Overlay](https://www.poeoverlay.com/) — pricing profiles, instant-estimate presentation, market, stash tracker, campaign guide and bulk exchange workflow.
+- [libuiohook](https://github.com/kwhat/libuiohook) / `uiohook-napi` for key simulation.
+- [poe.ninja](https://poe.ninja/) for documented economy endpoints, and Grinding Gear Games for the official trade API.
+
+Exile Trader is an independent implementation. It is not affiliated with, endorsed by, or associated with Grinding Gear Games, or the maintainers of the projects above.

@@ -1,0 +1,287 @@
+import type {
+  AppSettings,
+  GameId,
+  ItemCategory,
+  ProfileId,
+  Rarity,
+} from './types';
+
+export const GAMES: Record<
+  GameId,
+  {
+    id: GameId;
+    short: string;
+    name: string;
+    tradeSite: string;
+    wiki: string;
+    poedb: string;
+    defaultLeague: string;
+    primaryCurrency: string;
+    hubCurrency: string;
+    accent: string;
+  }
+> = {
+  poe1: {
+    id: 'poe1',
+    short: 'PoE 1',
+    name: 'Path of Exile',
+    tradeSite: 'https://www.pathofexile.com/trade',
+    wiki: 'https://www.poewiki.net/wiki/',
+    poedb: 'https://poedb.tw/us/',
+    defaultLeague: 'Covens',
+    primaryCurrency: 'chaos',
+    hubCurrency: 'divine',
+    accent: '#d9a84e',
+  },
+  poe2: {
+    id: 'poe2',
+    short: 'PoE 2',
+    name: 'Path of Exile 2',
+    tradeSite: 'https://www.pathofexile.com/trade2',
+    wiki: 'https://www.poe2wiki.net/wiki/',
+    poedb: 'https://poe2db.tw/us/',
+    defaultLeague: 'Conquerors of Wraeclast',
+    primaryCurrency: 'divine',
+    hubCurrency: 'exalted',
+    accent: '#d9a84e',
+  },
+};
+
+export const CURRENCY_META: Record<
+  string,
+  { name: string; short: string; color?: string }
+> = {
+  chaos: { name: 'Chaos Orb', short: 'chaos', color: '#d9b56b' },
+  divine: { name: 'Divine Orb', short: 'div', color: '#f4e3a1' },
+  exalted: { name: 'Exalted Orb', short: 'exalted', color: '#e8c36a' },
+  mirror: { name: 'Mirror of Kalandra', short: 'mirror', color: '#b7d7ff' },
+  alch: { name: 'Orb of Alchemy', short: 'alch', color: '#c9b27a' },
+  aug: { name: 'Orb of Augmentation', short: 'aug', color: '#8db8e8' },
+  alt: { name: 'Orb of Alteration', short: 'alt', color: '#8db8e8' },
+  regal: { name: 'Regal Orb', short: 'regal', color: '#c58ee8' },
+  annul: { name: 'Orb of Annulment', short: 'annul', color: '#d9a0a0' },
+  vaal: { name: 'Vaal Orb', short: 'vaal', color: '#e06c6c' },
+  chance: { name: 'Orb of Chance', short: 'chance', color: '#b9c4d6' },
+  ex: { name: 'Exalted Orb', short: 'ex', color: '#e8c36a' },
+  'divine-orb': { name: 'Divine Orb', short: 'div', color: '#f4e3a1' },
+  'chaos-orb': { name: 'Chaos Orb', short: 'chaos', color: '#d9b56b' },
+  'exalted-orb': { name: 'Exalted Orb', short: 'exalted', color: '#e8c36a' },
+  'mirror-of-kalandra': { name: 'Mirror of Kalandra', short: 'mirror', color: '#b7d7ff' },
+};
+
+export const CURRENCY_ALIASES: Record<string, string> = {
+  div: 'divine',
+  divine: 'divine',
+  exalted: 'exalted',
+  ex: 'exalted',
+  chaos: 'chaos',
+  c: 'chaos',
+  mirror: 'mirror',
+  'mirror of kalandra': 'mirror',
+  alch: 'alch',
+  alchemy: 'alch',
+  'orb of alchemy': 'alch',
+  aug: 'aug',
+  'orb of augmentation': 'aug',
+  alt: 'alt',
+  'orb of alteration': 'alt',
+  regal: 'regal',
+  annul: 'annul',
+  vaal: 'vaal',
+  chance: 'chance',
+};
+
+export interface NinjaCategory {
+  id: string;
+  label: string;
+  group: 'Exchange' | 'Unique' | 'Other';
+}
+
+export const NINJA_CATEGORIES: Record<GameId, NinjaCategory[]> = {
+  poe1: [
+    { id: 'Currency', label: 'Currency', group: 'Exchange' },
+    { id: 'Fragment', label: 'Fragments', group: 'Exchange' },
+    { id: 'DivinationCard', label: 'Divination Cards', group: 'Exchange' },
+    { id: 'Scarab', label: 'Scarabs', group: 'Exchange' },
+    { id: 'Essence', label: 'Essences', group: 'Exchange' },
+    { id: 'Oil', label: 'Oils', group: 'Exchange' },
+    { id: 'Fossil', label: 'Fossils', group: 'Exchange' },
+    { id: 'Resonator', label: 'Resonators', group: 'Exchange' },
+    { id: 'DeliriumOrb', label: 'Delirium Orbs', group: 'Exchange' },
+    { id: 'Omen', label: 'Omens', group: 'Exchange' },
+    { id: 'Tattoo', label: 'Tattoos', group: 'Exchange' },
+    { id: 'Artifact', label: 'Artifacts', group: 'Exchange' },
+    { id: 'UniqueWeapon', label: 'Unique Weapons', group: 'Unique' },
+    { id: 'UniqueArmour', label: 'Unique Armour', group: 'Unique' },
+    { id: 'UniqueAccessory', label: 'Unique Accessories', group: 'Unique' },
+    { id: 'UniqueFlask', label: 'Unique Flasks', group: 'Unique' },
+    { id: 'UniqueJewel', label: 'Unique Jewels', group: 'Unique' },
+    { id: 'SkillGem', label: 'Skill Gems', group: 'Other' },
+    { id: 'Map', label: 'Maps', group: 'Other' },
+    { id: 'BaseType', label: 'Base Types', group: 'Other' },
+    { id: 'ForbiddenJewel', label: 'Forbidden Jewels', group: 'Other' },
+  ],
+  poe2: [
+    { id: 'Currency', label: 'Currency', group: 'Exchange' },
+    { id: 'Fragments', label: 'Fragments', group: 'Exchange' },
+    { id: 'Runes', label: 'Runes', group: 'Exchange' },
+    { id: 'SoulCores', label: 'Soul Cores', group: 'Exchange' },
+    { id: 'Essences', label: 'Essences', group: 'Exchange' },
+    { id: 'UncutGems', label: 'Uncut Gems', group: 'Exchange' },
+    { id: 'LineageSupportGems', label: 'Lineage Gems', group: 'Exchange' },
+    { id: 'Expedition', label: 'Expedition', group: 'Exchange' },
+    { id: 'Delirium', label: 'Liquid Emotions', group: 'Exchange' },
+    { id: 'Breach', label: 'Catalysts', group: 'Exchange' },
+    { id: 'Ritual', label: 'Omens', group: 'Exchange' },
+    { id: 'Abyss', label: 'Abyssal Bones', group: 'Exchange' },
+    { id: 'Idols', label: 'Idols', group: 'Exchange' },
+    { id: 'Verisium', label: 'Verisium', group: 'Exchange' },
+    { id: 'Forgemarks', label: 'Forgemarks & Bloodmarks', group: 'Exchange' },
+    { id: 'UniqueWeapons', label: 'Unique Weapons', group: 'Unique' },
+    { id: 'UniqueArmours', label: 'Unique Armours', group: 'Unique' },
+    { id: 'UniqueAccessories', label: 'Unique Accessories', group: 'Unique' },
+    { id: 'UniqueFlasks', label: 'Unique Flasks', group: 'Unique' },
+    { id: 'UniqueCharms', label: 'Unique Charms', group: 'Unique' },
+    { id: 'UniqueJewels', label: 'Unique Jewels', group: 'Unique' },
+    { id: 'UniqueTablets', label: 'Unique Tablets', group: 'Unique' },
+  ],
+};
+
+export const PROFILES: Array<{
+  id: ProfileId;
+  label: string;
+  hint: string;
+}> = [
+  {
+    id: 'quick',
+    label: 'Quick Price',
+    hint: 'Best mods at ~85% of their rolls — the fastest useful search.',
+  },
+  {
+    id: 'exact',
+    label: 'Exact Match',
+    hint: 'Every mod at its exact roll, plus item level, quality and corruption.',
+  },
+  {
+    id: 'broad',
+    label: 'Broad',
+    hint: 'Top three mods at ~65% of their rolls. More listings, looser match.',
+  },
+  {
+    id: 'crafting',
+    label: 'Crafting Base',
+    hint:
+      'Base type only. PoE 1 includes non-unique bases; PoE 2 keeps the current rarity.',
+  },
+];
+
+export const RARITY_LABEL: Record<Rarity, string> = {
+  normal: 'Normal',
+  magic: 'Magic',
+  rare: 'Rare',
+  unique: 'Unique',
+  currency: 'Currency',
+  gem: 'Gem',
+  divination: 'Divination Card',
+  quest: 'Quest Item',
+  other: 'Other',
+};
+
+export const KIND_LABEL: Record<string, string> = {
+  explicit: 'Explicit',
+  implicit: 'Implicit',
+  crafted: 'Crafted',
+  fractured: 'Fractured',
+  enchant: 'Enchanted',
+  rune: 'Rune / Augment',
+  desecrated: 'Desecrated',
+  scourge: 'Scourged',
+  veiled: 'Veiled',
+  pseudo: 'Pseudo',
+};
+
+export const DEFAULT_RULES: string[] = [
+  'One server action per key press.',
+  'Clipboard and Client.txt are the only game inputs — no memory reading, no injection.',
+  'POESESSID is only forwarded to pathofexile.com when you explicitly import a stash tab.',
+  'No analytics, no ads, no auto-updater popups. Your data stays on this PC.',
+];
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  displayCurrency: { poe1: 'chaos', poe2: 'divine' },
+  defaultProfile: 'quick',
+  compactListings: false,
+  soundAlerts: true,
+  reduceMotion: false,
+  overlayKey: 'Shift+Space',
+  priceCheckKey: 'Ctrl+D',
+  clientLogPath: '',
+  autoDetectLog: true,
+  closeOverlayOnBlur: true,
+  showTrialBanner: false,
+};
+
+/** Trade category option by internal category, used for non-equipment searches. */
+export const CATEGORY_TO_TRADE_OPTION: Record<GameId, Partial<Record<ItemCategory, string>>> = {
+  poe1: {
+    currency: 'currency',
+    card: 'card',
+    gem: 'gem',
+    map: 'map',
+    flask: 'flask',
+    jewel: 'jewel',
+    quiver: 'armour.quiver',
+  },
+  poe2: {
+    currency: 'currency',
+    card: 'card',
+    gem: 'gem',
+    map: 'map.waystone',
+    tablet: 'map.tablet',
+    flask: 'flask',
+    jewel: 'jewel',
+  },
+};
+
+export const TRADE_SITE_BASE = 'https://www.pathofexile.com';
+
+export function tradeApiBase(game: GameId): string {
+  return game === 'poe1'
+    ? 'https://www.pathofexile.com/api/trade'
+    : 'https://www.pathofexile.com/api/trade2';
+}
+
+export function tradeSearchUrl(game: GameId, league: string): string {
+  const l = encodeURIComponent(league);
+  return game === 'poe1'
+    ? `${tradeApiBase(game)}/search/${l}`
+    : `${tradeApiBase(game)}/search/poe2/${l}`;
+}
+
+export function tradeExchangeUrl(game: GameId, league: string): string {
+  const l = encodeURIComponent(league);
+  return game === 'poe1'
+    ? `${tradeApiBase(game)}/exchange/${l}`
+    : `${tradeApiBase(game)}/exchange/poe2/${l}`;
+}
+
+export function tradeWebUrl(game: GameId, league: string, queryId?: string): string {
+  const l = encodeURIComponent(league);
+  const base =
+    game === 'poe1'
+      ? `${TRADE_SITE_BASE}/trade/search/${l}`
+      : `${TRADE_SITE_BASE}/trade2/search/poe2/${l}`;
+  return queryId ? `${base}/${queryId}` : base;
+}
+
+export function ninjaBase(game: GameId): string {
+  return `https://poe.ninja/${game}/api/economy`;
+}
+
+export function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}

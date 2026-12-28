@@ -321,6 +321,55 @@ Item Level: 85`);
     expect(f1.equipment_filters).toBeUndefined();
   });
 
+  it('derives Runic Ward and Spirit thresholds for PoE 2 and routes them as equipment filters', () => {
+    const item = parseItem(`Item Class: Shields
+Rarity: Rare
+Doom Wall
+Grand Targe
+--------
+Armour: 112 (augmented)
+Evasion Rating: 102 (augmented)
+Energy Shield: 45 (augmented)
+Runic Ward: 185 (augmented)
+Spirit: 120 (augmented)
+Block chance: 25%
+--------
+Item Level: 82`);
+    expect(item.properties.find((p) => p.label === 'Runic Ward')?.value).toBe('185');
+    expect(item.properties.find((p) => p.label === 'Spirit')?.value).toBe('120');
+    const derived = deriveEquipmentFilters(item, 'quick');
+    expect(derived.map((f) => [f.text, f.value, f.tradeGroup, f.tradeFilterId])).toEqual([
+      ['Armour', 112, 'equipment_filters', 'ar'],
+      ['Evasion Rating', 102, 'equipment_filters', 'ev'],
+      ['Energy Shield', 45, 'equipment_filters', 'es'],
+      ['Runic Ward', 185, 'equipment_filters', 'ward'],
+      ['Spirit', 120, 'equipment_filters', 'spirit'],
+      ['Chance to Block', 25, 'equipment_filters', 'block'],
+    ]);
+    expect(derived.every((f) => !f.enabled && f.min === f.value)).toBe(true);
+    const enabled = derived.map((f) => ({ ...f, enabled: true }));
+    const query = buildTradeQuery(item, enabled, { profile: 'quick' });
+    expect((query.query.filters as any).equipment_filters.filters).toEqual({
+      ar: { min: 112 },
+      ev: { min: 102 },
+      es: { min: 45 },
+      ward: { min: 185 },
+      spirit: { min: 120 },
+      block: { min: 25 },
+    });
+    // PoE 1 does not derive the PoE 2-only Runic Ward / Spirit thresholds.
+    const poe1 = parseItem(`Rarity: Rare
+Doom Wall
+Grand Targe
+--------
+Armour: 112
+Spirit: 50
+Runic Ward: 20
+--------
+Item Level: 82`);
+    expect(deriveEquipmentFilters(poe1, 'quick').map((f) => f.tradeFilterId)).toEqual(['ar']);
+  });
+
   it('derives nothing for items without weapon or defence properties', () => {
     const item = parseItem(`Item Class: Rings\nRarity: Rare\nDoom Loop\nSapphire Ring\n--------\nItem Level: 82`);
     expect(deriveEquipmentFilters(item, 'quick')).toEqual([]);

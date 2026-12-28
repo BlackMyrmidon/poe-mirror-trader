@@ -1344,6 +1344,12 @@
   background: linear-gradient(90deg, rgba(228, 179, 90, 0.09), rgba(255, 255, 255, 0.025));
 }
 
+.listing-wrap.is-hotkey .listing-card {
+  border-color: rgba(228, 179, 90, 0.58);
+  background: rgba(228, 179, 90, 0.075);
+  box-shadow: 0 0 0 2px rgba(228, 179, 90, 0.14);
+}
+
 .listing-card__rank {
   flex: none;
   width: 22px;

@@ -152,6 +152,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [setRawSettings],
   );
 
+  // The dashboard and overlay are separate renderer windows sharing localStorage.
+  // Sync settings across windows so overlay opacity/behaviour changes apply live.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== 'exileTrader.v1.settings' || !event.newValue) return;
+      try {
+        setRawSettings(JSON.parse(event.newValue) as AppSettings);
+      } catch {
+        // ignore malformed storage events
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [setRawSettings]);
+
   const displayCurrencyFor = useCallback(
     (g: GameId) => {
       const options = displayOptionsFor(g);

@@ -59,7 +59,7 @@ export function formatDerivedValue(value: number): string {
 
 function derivedFilter(
   item: ParsedItem,
-  id: 'pdps' | 'edps' | 'ar' | 'ev' | 'es' | 'block',
+  id: 'pdps' | 'edps' | 'ar' | 'ev' | 'es' | 'ward' | 'spirit' | 'block',
   label: string,
   rawValue: number,
   contributors: string[],
@@ -134,8 +134,14 @@ export function deriveEquipmentFilters(item: ParsedItem, _profile: ProfileId): S
     }
   }
 
-  const defence = (id: 'ar' | 'ev' | 'es', label: string, propertyLabel: string) => {
-    const value = firstNumber(propertyValue(item, propertyLabel));
+  const defence = (
+    id: 'ar' | 'ev' | 'es' | 'ward' | 'spirit',
+    label: string,
+    propertyLabel: string,
+    altLabel?: string,
+  ) => {
+    const raw = propertyValue(item, propertyLabel) ?? (altLabel ? propertyValue(item, altLabel) : undefined);
+    const value = firstNumber(raw);
     if (value == null || value <= 0) return;
     const filter = derivedFilter(item, id, label, value, [`Item ${label.toLowerCase()}`]);
     if (filter) out.push(filter);
@@ -143,6 +149,10 @@ export function deriveEquipmentFilters(item: ParsedItem, _profile: ProfileId): S
   defence('ar', 'Armour', 'Armour');
   defence('ev', 'Evasion Rating', 'Evasion Rating');
   defence('es', 'Energy Shield', 'Energy Shield');
+  if (item.game === 'poe2') {
+    defence('ward', 'Runic Ward', 'Runic Ward', 'Ward');
+    defence('spirit', 'Spirit', 'Spirit');
+  }
 
   // Shields (and similar off-hands) list their intrinsic block chance.
   const block = firstNumber(propertyValue(item, 'Chance to Block') ?? propertyValue(item, 'Block Chance'));

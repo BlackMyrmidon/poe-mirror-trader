@@ -26,6 +26,7 @@ const KNOWN_PROPERTY_LABELS = new Set([
   'evasion rating',
   'energy shield',
   'ward',
+  'runic ward',
   'block chance',
   'chance to block',
   'sockets',

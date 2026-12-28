@@ -144,6 +144,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   const [listingType, setListingType] = useState<ListingType>('available');
   const [listingAge, setListingAge] = useState<ListingAge>(DEFAULT_LISTING_AGE);
   const [sampleIndex, setSampleIndex] = useState(0);
+  const [listingFocus, setListingFocus] = useState(-1);
   const runToken = useRef(0);
   const watchesRef = useRef<WatchUi[]>([]);
   const listingTypeRef = useRef<ListingType>('available');
@@ -476,6 +477,51 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     () => priceListings(quick.listings, overviewFor, displayCurrency),
     [quick.listings, overviewFor, displayCurrency],
   );
+  const topListings = priced.slice(0, 3);
+  const listingKey = topListings.map((listing) => listing.id).join('|');
+
+  useEffect(() => {
+    setListingFocus(-1);
+  }, [listingKey]);
+
+  useEffect(() => {
+    if (listingFocus < 0) return;
+    const wrap = document.querySelectorAll<HTMLElement>('.hud-listings .listing-wrap')[listingFocus];
+    wrap?.scrollIntoView({ block: 'nearest' });
+  }, [listingFocus]);
+
+  // Keyboard navigation of the overlay price listings: Up/Down highlights a
+  // listing, Enter triggers its primary action (Whisper, Travel or Seller).
+  useEffect(() => {
+    if (tab !== 'price') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (lookupRef.current.open) return;
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (e.key === 'Enter' && target?.closest('button, a')) return;
+      const wrappers = Array.from(document.querySelectorAll<HTMLElement>('.hud-listings .listing-wrap'));
+      if (!wrappers.length) return;
+      if (e.key === 'Enter') {
+        if (listingFocus < 0 || listingFocus >= wrappers.length) return;
+        const action = wrappers[listingFocus].querySelector<HTMLElement>(
+          '.listing-card__actions .btn, .listing-card__actions a.btn',
+        );
+        if (!action) return;
+        e.preventDefault();
+        action.click();
+        return;
+      }
+      e.preventDefault();
+      setListingFocus((prev) => {
+        if (e.key === 'ArrowDown') return prev < 0 ? 0 : (prev + 1) % wrappers.length;
+        return prev <= 0 ? wrappers.length - 1 : prev - 1;
+      });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [tab, listingFocus]);
+
   const estimate = useMemo<PriceEstimate | null>(() => {
     if (!parsed) return null;
     if (checkingCurrency) {
@@ -839,7 +885,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         </div>
       )}
 
-      <div className="hud">
+      <div className="hud" style={{ opacity: Math.min(1, Math.max(0.5, app.settings.overlayOpacity ?? 1)) }}>
         <header className="hud__head">
           <div className="hud__brand">
             <BrandMark size={26} />
@@ -1173,7 +1219,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                       </div>
 
                       <div className="hud-listings">
-                        {priced.slice(0, 3).map((listing) => (
+                        {topListings.map((listing, index) => (
                           <ListingCard
                             key={listing.id}
                             listing={listing}
@@ -1181,10 +1227,19 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                             overview={overviewFor}
                             onWhisper={(l) => void whisperListing(l)}
                             compact
+                            hotkeyActive={listingFocus === index}
                           />
                         ))}
                       </div>
-                      {priced.length === 0 && (
+                      {topListings.length > 0 && (
+                        <div
+                          className="hud-listings__hint"
+                          title="Up/Down selects a listing; Enter triggers Whisper, Travel or Seller"
+                        >
+                          ↑/↓ select · Enter whisper / travel
+                        </div>
+                      )}
+                      {topListings.length === 0 && (
                         <div className="hud-muted">
                           Listings came back without usable prices. Press Watch or open the full app.
                         </div>

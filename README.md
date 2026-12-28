@@ -24,7 +24,7 @@ PoE Mirror Trader is a local-first desktop companion for Path of Exile 1 and Pat
 | **Campaign Guide** | Checkable routes and permanent-reward checklists for the PoE 1 ten-act campaign and the PoE 2 six-act full-release campaign. Progress is saved per game. |
 | **Map & Waystone Check** | Locally evaluated danger/reward rules for PoE 1 maps and PoE 2 waystones, three profiles, custom regex rules, and a one-click stash search regex. |
 | **Toolbox** | Editable chat macros with desktop hotkeys, stash regex presets, custom stash searches, a persistent notepad and a stopwatch. |
-| **Overlay HUD** | Compact frameless overlay with **Price / Alerts / Trades / Tools** tabs. The Price tab includes an **Affix ranges** editor: every matched affix is listed with tick boxes and editable min/max boxes, plus one-click **Within 75% / 80% / 85% / 90% / 100%** buttons that re-run the similar-item search at that fraction of your rolls. **Sample** cycles through the built-in examples (Rare Ring, Unique Belt, Currency) instead of always loading the same ring. A **Sellers** selector switches between In Person, Instant Buyout, Both and Any. The HUD has a visible **Open on trade site** link for the current search, and `Ctrl + Q` opens a lookup chooser with the PoE Wiki item-type page, PoE2DB/PoEDB item page and class modifiers page (`#ModifiersCalc`). Global hotkeys are only registered while a Path of Exile window is in the foreground, so they do not hijack your browser or other apps. |
+| **Overlay HUD** | Compact frameless overlay with **Price / Alerts / Trades / Tools** tabs. The Price tab includes an **Affix ranges** editor: every matched affix is listed with tick boxes and editable min/max boxes, plus one-click **Within 75% / 80% / 85% / 90% / 100%** buttons that re-run the similar-item search at that fraction of your rolls. **Sample** cycles through the built-in examples (Rare Ring, Unique Belt, Currency) instead of always loading the same ring. Listings support keyboard flow (`↑/↓` highlights, `Enter` triggers Whisper / Travel / Seller) and the HUD opacity is adjustable in Settings. A **Sellers** selector switches between In Person, Instant Buyout, Both and Any. The HUD has a visible **Open on trade site** link for the current search, and `Ctrl + Q` opens a lookup chooser with the PoE Wiki item-type page, PoE2DB/PoEDB item page and class modifiers page (`#ModifiersCalc`). Global hotkeys are only registered while a Path of Exile window is in the foreground, so they do not hijack your browser or other apps. |
 | **No noise** | No ads, no telemetry, no “rate us” popups, no unsolicited auto-updates. Everything except live market data works from local storage. |
 
 More detail, including what is intentionally out of scope, is in [docs/FEATURES.md](docs/FEATURES.md).
@@ -69,7 +69,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (119 tests)
+# Unit tests (121 tests)
 npm test
 
 # Optional formatting check (Prettier)
@@ -139,7 +139,7 @@ Every price check and the overlay HUD can search the seller statuses exposed by 
 | **Both** (default) | `available` | Whisper, Travel or Seller per listing | Instant Buyout and In Person listings together |
 | **Any** | `any` | Whisper, Travel or Seller per listing | Includes offline sellers and older trade notes |
 
-- Instant Buyout listings are marked with an **instant · gold-fee** badge and a gold status dot; they never show Whisper.
+- Instant Buyout listings are marked with an **instant · gold-fee** badge and a gold status dot; they never show Whisper. Expanding the listing shows the full gold fee total, and every listing card shows its posted age with the exact date and time on hover.
 - After signing in to pathofexile.com in **Settings → Path of Exile account**, newly fetched Instant Buyout listings get a gold **Travel** button that asks the official trade site to teleport your character to the seller's hideout (same request as the site's own **Travel to Hideout**). A small **Seller** link icon remains beside it as a fallback. If the site reports the item is in demand, the button changes to **Travel anyway** for the confirmation click.
 - Without sign-in (or for listings fetched before signing in), the card shows **Seller**, which opens a seller-filtered search on the official trade site (`?q=` stateless query for that account) where the site's own **Travel to Hideout** action is available.
 - In Price Check the selector is in the bar above the results next to the pricing profiles; in the overlay HUD it is the **Sellers** dropdown next to **Check clipboard / Paste text / Sample**. Changing it re-runs the current search immediately. The default is **Both** so instant buyouts are included out of the box.
@@ -171,6 +171,8 @@ Price Check and the overlay affix editor append extra **PSEUDO** threshold rows 
 | `Armour` | **Armour** | `ar` |
 | `Evasion Rating` | **Evasion Rating** | `ev` |
 | `Energy Shield` | **Energy Shield** | `es` |
+| `Runic Ward` (PoE 2 only) | **Runic Ward** | `ward` |
+| `Spirit` (PoE 2 only) | **Spirit** | `spirit` |
 | `Chance to Block` (shields, targes, bucklers, foci, etc.) | **Chance to Block** (intrinsic block) | `block` |
 
 - The rows are **grayed out and ticked off by default** in every profile (including Exact Match) — they are never auto-enabled. While off, the min box previews the row's **exact calculated value** (for example `345.95` for Physical DPS, matching the `= 345.95` badge). **Ticking one puts that value into the min box and immediately re-runs the search**, sending it as the official equipment/weapon/armour filter and updating the **Open on trade site** link to the new query — no typing or extra Apply click needed. Unticking one excludes it and searches again. Manual min/max edits afterwards still use **Apply changes & search** / **Apply & search** (the 75–100% chips also search immediately).
@@ -189,8 +191,8 @@ Price Check and the overlay affix editor append extra **PSEUDO** threshold rows 
 | Chaos `19–29` | not in PDPS/EDPS | Chaos is neither Physical nor Elemental DPS |
 
 The clipboard's `Physical Damage` property is the game's final displayed value (base + local flat + local increased + quality). That is why there is no separate "multiply by 1.2 quality" step in the app: doing that again would double-count quality. The row's contributor line now reads e.g. `121–286 phys (quality & mods incl.) × 1.7 APS = 345.95 DPS`.
-- DPS keeps up to 2 decimals (e.g. `279.6`); Armour, Evasion, Energy Shield and Chance to Block are whole numbers. Each derived row displays its **raw calculated value** as a gold `= value` badge and in the contributor line (for example `121–286 physical damage × 1.7 attacks per second = 345.95 DPS`). While the row is still off, its grayed-out min box previews that **same exact calculated value** (`345.95`). **Ticking it enables the row and searches immediately with that value**; edit min/max freely afterwards. The **75/80/85/90/100%** tolerance chips scale these thresholds like other numeric filters when you choose to loosen them (for example 25% block at 80% becomes min 20, 345.95 PDPS at 85% becomes 294, and 100% stays full value).
-- Query routing follows the official trade API: PoE 2 sends `equipment_filters.filters.{pdps,edps,ar,ev,es,block}`; PoE 1 sends `weapon_filters.filters.{pdps,edps}` and `armour_filters.filters.{ar,ev,es,block}`. They are not mixed into `stats`.
+- DPS keeps up to 2 decimals (e.g. `279.6`); Armour, Evasion, Energy Shield, Runic Ward, Spirit and Chance to Block are whole numbers. Each derived row displays its **raw calculated value** as a gold `= value` badge and in the contributor line (for example `121–286 physical damage × 1.7 attacks per second = 345.95 DPS`). While the row is still off, its grayed-out min box previews that **same exact calculated value** (`345.95`). **Ticking it enables the row and searches immediately with that value**; edit min/max freely afterwards. The **75/80/85/90/100%** tolerance chips scale these thresholds like other numeric filters when you choose to loosen them (for example 25% block at 80% becomes min 20, 345.95 PDPS at 85% becomes 294, and 100% stays full value). Deflection and Stun Threshold are not available as official trade filters, so they are not derived.
+- Query routing follows the official trade API: PoE 2 sends `equipment_filters.filters.{pdps,edps,ar,ev,es,ward,spirit,block}`; PoE 1 sends `weapon_filters.filters.{pdps,edps}` and `armour_filters.filters.{ar,ev,es,block}`. They are not mixed into `stats`.
 
 ### Craft of Exile export
 
@@ -369,7 +371,7 @@ If the trade site shows a bot-check page, open <https://www.pathofexile.com/trad
 ## Testing
 
 ```bash
-npm test          # 119 unit tests, no network required
+npm test          # 121 unit tests, no network required
 npm run typecheck
 npm run format:check
 ```
@@ -384,10 +386,10 @@ The regression suite runs without network or trade-API rate limits:
 
 ```bash
 npm run build            # required first: the suites run the built app
-npm run test:e2e         # browser UI: price check, derived DPS preview/auto-search/link, seller modes, listed-age filter, Craft of Exile, overlay, sample cycling, Settings hotkeys (39 assertions)
+npm run test:e2e         # browser UI: price check, derived DPS preview/auto-search/link, seller modes, listed-age filter, Craft of Exile, overlay, keyboard listing selection, sample cycling, Settings hotkeys & opacity (48 assertions)
 npm run test:e2e:electron # desktop shell: signed-out state, Settings account & hotkeys panels, hotkey recording/registration, safe login window title, travel rejection (16 assertions)
 npm run test:e2e:all     # both suites
-npm run ci               # format check + typecheck + 119 unit tests + build + mocked browser E2E
+npm run ci               # format check + typecheck + 121 unit tests + build + mocked browser E2E
 ```
 
 - `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes, so it is deterministic and offline-safe. It uses Edge/Chrome locally or falls back to Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).

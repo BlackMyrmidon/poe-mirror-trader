@@ -50,7 +50,7 @@ import {
   type PricedListing,
 } from '../core/pricing';
 import { SAMPLE_ITEMS } from '../core/sampleItems';
-import { applyTolerance, buildStatFilters, toleranceMinimum } from '../core/stats';
+import { applyFilterUpdate, applyTolerance, buildStatFilters, toleranceMinimum } from '../core/stats';
 import { buildTradeQuery } from '../core/tradeQuery';
 import type {
   GameId,
@@ -527,7 +527,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     const target = prev.filters.find((f) => f.key === key);
     const filters = prev.filters.map((filter) => {
       if (filter.key !== key) return filter;
-      const merged: StatFilter = { ...filter, ...patch };
+      const merged = applyFilterUpdate(filter, patch);
       // When a previously disabled affix is switched on, fill a sensible
       // minimum from the currently selected tolerance (or 85% by default).
       if (patch.enabled === true && merged.value != null && merged.min == null && merged.max == null) {

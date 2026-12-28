@@ -447,6 +447,25 @@ export function preferredMin(value: number | undefined, canonical: string, profi
 }
 
 /**
+ * Apply a modifier-editor update. Enabling a derived pseudo threshold
+ * (Physical DPS, Elemental DPS, Armour, Evasion, Energy Shield, Chance to
+ * Block) fills the min box with its calculated value so the immediate search
+ * uses the value shown on the row. Enabling a pseudo sum whose min/max were
+ * cleared restores its rolled sum as the starting minimum.
+ */
+export function applyFilterUpdate(filter: StatFilter, patch: Partial<StatFilter>): StatFilter {
+  const merged: StatFilter = { ...filter, ...patch };
+  if (patch.enabled === true && merged.value != null) {
+    if (merged.derived) {
+      merged.min = merged.value;
+    } else if (merged.pseudo && merged.min == null && merged.max == null) {
+      merged.min = merged.value;
+    }
+  }
+  return merged;
+}
+
+/**
  * Minimum value when matching "within N%" of an item's roll.
  * 100% = exact roll; discrete values (+1 to Level, low counts) are never shrunk;
  * pseudo sums use a straight percentage. `percent` is clamped to 1..100.

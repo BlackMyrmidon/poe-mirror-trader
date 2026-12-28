@@ -12,7 +12,7 @@ import {
   type PricedListing,
 } from '../core/pricing';
 import { SAMPLE_ITEMS } from '../core/sampleItems';
-import { buildStatFilters } from '../core/stats';
+import { applyFilterUpdate, buildStatFilters } from '../core/stats';
 import { buildTradeQuery } from '../core/tradeQuery';
 import type {
   ExchangeItem,
@@ -338,7 +338,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
     (key: string, patch: Partial<StatFilter>) => {
       const prev = filtersRef.current;
       const target = prev.find((f) => f.key === key);
-      const next = prev.map((f) => (f.key === key ? { ...f, ...patch } : f));
+      const next = prev.map((f) => (f.key === key ? applyFilterUpdate(f, patch) : f));
       filtersRef.current = next;
       setFilters(next);
       // Ticking (or unticking) a derived DPS / defence / block threshold runs

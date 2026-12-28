@@ -95,9 +95,9 @@ export function FiltersPanel({
       <div className="filters-footnote">
         <Info size={12} /> Pseudo filters sum similar modifiers (for example, all elemental resistances). Untick one to
         search for a specific modifier instead. Physical DPS / Elemental DPS and Armour / Evasion Rating / Energy Shield
-        / Chance to Block options at the bottom are off by default — ticking one searches immediately with that
-        calculated threshold and updates the trade-site link. Values start at ~85% of the roll; edit min/max freely then
-        press Apply.
+        / Chance to Block options at the bottom are off by default — ticking one fills the min box with its calculated
+        value and searches immediately, updating the trade-site link. Edit min/max freely then press Apply, or use the
+        overlay tolerance chips to loosen the threshold.
       </div>
     </aside>
   );
@@ -162,7 +162,7 @@ function FilterRow({
             {filter.derived && filter.value != null && (
               <span
                 className="tag tag--calc"
-                title="Calculated from the item's shown damage (quality and local modifiers already included) × attacks per second, before tolerance scaling. The min box starts at the profile percentage of this value."
+                title="Calculated from the item's shown damage (quality and local modifiers already included) × attacks per second. Ticking this row fills the calculated value into the min box and searches immediately."
               >
                 = {formatDerivedValue(filter.value)}
               </span>

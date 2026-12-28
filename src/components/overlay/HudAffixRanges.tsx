@@ -91,9 +91,9 @@ export function HudAffixRanges({
                     ? `rolled sum ${filter.value}`
                     : `rolled ${filter.value}`;
               const title = filter.derived
-                ? `${filter.text} — calculated ${filter.value != null ? formatDerivedValue(filter.value) : '—'} from ${filter.contributors?.join(' ') ?? 'item properties'}. The min box starts at the profile percentage of this value. ${
+                ? `${filter.text} — calculated ${filter.value != null ? formatDerivedValue(filter.value) : '—'} from ${filter.contributors?.join(' ') ?? 'item properties'}. Ticking this row fills the calculated value into the min box and searches immediately; edit min / max or use the Within chips to adjust. ${
                     filter.enabled ? 'Included' : 'Excluded'
-                  }; tick to include and search immediately, or edit min / max then Apply.`
+                  }.`
                 : `${filter.text} — ${rolled}. ${
                     filter.enabled ? 'Included' : 'Excluded'
                   }; edit min / max, leave a box blank for no limit.`;

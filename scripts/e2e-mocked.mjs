@@ -245,7 +245,14 @@ try {
   const afterToggle = searches.length;
   const pdpsSearch = searches.at(-1)?.body?.query?.query?.filters?.equipment_filters?.filters?.pdps;
   assert(afterToggle === beforeToggle + 1, 'ticking Physical DPS immediately runs one search');
-  assert(pdpsSearch?.min === 294, 'search request includes equipment_filters.filters.pdps.min = 294');
+  assert(pdpsSearch?.min === 345.95, 'search request uses the calculated pdps.min = 345.95');
+  const pdpsMinAfterEnable = await page
+    .locator('.filter-row.is-derived')
+    .first()
+    .locator('input[type=number]')
+    .first()
+    .inputValue();
+  assert(pdpsMinAfterEnable === '345.95', 'enabling Physical DPS fills the calculated value into the min box');
   assert((await page.locator('.apply-btn').count()) === 0, 'no Apply click is needed for the derived toggle');
   const tradeHref = await page.locator('a.trade-link-btn').getAttribute('href');
   assert(
@@ -341,9 +348,16 @@ try {
   const hudAfter = await page.locator('.hud-tradelink a').getAttribute('href');
   assert(searches.length === overlaySearchCount + 1, 'overlay derived toggle runs one immediate search');
   assert(
-    searches.at(-1)?.body?.query?.query?.filters?.equipment_filters?.filters?.pdps?.min === 294,
-    'overlay search sends pdps min 294',
+    searches.at(-1)?.body?.query?.query?.filters?.equipment_filters?.filters?.pdps?.min === 345.95,
+    'overlay search uses the calculated pdps.min = 345.95',
   );
+  const hudMinAfterEnable = await page
+    .locator('.hud-affix.is-derived')
+    .first()
+    .locator('input[type=number]')
+    .first()
+    .inputValue();
+  assert(hudMinAfterEnable === '345.95', 'overlay fills the calculated value into the min box on enable');
   assert(
     Boolean(hudBefore && hudAfter && hudBefore !== hudAfter && hudAfter.endsWith(`/${searches.at(-1).id}`)),
     'overlay trade link updates to the new query',

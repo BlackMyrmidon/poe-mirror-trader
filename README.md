@@ -69,7 +69,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (115 tests)
+# Unit tests (119 tests)
 npm test
 
 # Optional formatting check (Prettier)
@@ -173,7 +173,7 @@ Price Check and the overlay affix editor append extra **PSEUDO** threshold rows 
 | `Energy Shield` | **Energy Shield** | `es` |
 | `Chance to Block` (shields, targes, bucklers, foci, etc.) | **Chance to Block** (intrinsic block) | `block` |
 
-- The rows are **grayed out and ticked off by default** in every profile (including Exact Match) — they are never auto-enabled. **Ticking (or unticking) one immediately re-runs the search** with that calculated threshold sent as the official equipment/weapon/armour filter, and updates the **Open on trade site** link to the new query — no extra Apply click needed. Manual min/max edits still use **Apply changes & search** / **Apply & search** (the 75–100% chips also search immediately).
+- The rows are **grayed out and ticked off by default** in every profile (including Exact Match) — they are never auto-enabled. **Ticking one fills its min box with the row's calculated value** (for example `345.95` for Physical DPS) and immediately re-runs the search, sending that value as the official equipment/weapon/armour filter and updating the **Open on trade site** link to the new query — no typing or extra Apply click needed. Unticking one excludes it and searches again. Manual min/max edits afterwards still use **Apply changes & search** / **Apply & search** (the 75–100% chips also search immediately).
 - **Accuracy / quality / increased / flat damage / attack speed:** DPS is calculated from the clipboard's already **fully modified hit damage** (`Physical Damage`, `Elemental Damage`, or the separate `Fire/Cold/Lightning Damage` lines) multiplied by the displayed `Attacks Per Second`. In Path of Exile 2, local `% increased Physical Damage` and flat `Adds X to Y Physical Damage` are applied to the weapon's base hit damage, and 20% weapon quality is a separate **20% more Physical Damage** multiplier (1% more per quality for martial weapons). All of that is already reflected in the shown `Physical Damage: 121-286` line, so multiplying it by `1.70` APS includes every one of those factors exactly once. A 20% quality weapon's shown hit damage already includes the quality bonus, so it is counted exactly once, not doubled; local attack-speed modifiers are already in the shown attacks-per-second value. For example, `177-289` physical at `1.20` APS → **279.6 Physical DPS**, and `39-75` cold at `1.20` APS → **68.4 Elemental DPS**.
 
 #### Worked example — `Soul Skewer` Ritual Dagger
@@ -184,12 +184,12 @@ Price Check and the overlay affix editor append extra **PSEUDO** threshold rows 
 | Add local flat physical (`Adds 18 to 37`) | 38–90 | base + flat |
 | Apply `165% increased Physical Damage` | 100.7–238.5 | × 2.65 (local increased is additive with itself, not with global stats) |
 | Apply 20% quality | 120.84–286.2 | × 1.20 **more** Physical (PoE 2 martial weapon quality) → shown as **121–286** |
-| Multiply by `Attacks per Second: 1.70` | avg `203.5 × 1.70` = **345.95 PDPS** | shown as `= 345.95`; Quick min 85% = `294` |
+| Multiply by `Attacks per Second: 1.70` | avg `203.5 × 1.70` = **345.95 PDPS** | shown as `= 345.95`; ticking fills `345.95` into the min box and searches immediately |
 | Lightning `Adds 3 to 80` | avg `41.5 × 1.70` = **70.55 EDPS** | no increased lightning or quality multiplier on elemental |
 | Chaos `19–29` | not in PDPS/EDPS | Chaos is neither Physical nor Elemental DPS |
 
 The clipboard's `Physical Damage` property is the game's final displayed value (base + local flat + local increased + quality). That is why there is no separate "multiply by 1.2 quality" step in the app: doing that again would double-count quality. The row's contributor line now reads e.g. `121–286 phys (quality & mods incl.) × 1.7 APS = 345.95 DPS`.
-- DPS keeps up to 2 decimals (e.g. `279.6`); Quick ~85% / Broad ~65% / Exact 100% scaling keeps 1 decimal for Quick/Broad while Exact keeps the full value. Each derived row displays the **raw calculated value** as a gold `= value` badge and in the contributor line (for example `121–286 physical damage × 1.7 attacks per second = 345.95 DPS`); the **min box** starts at the profile percentage of that value, so at Quick it shows `294` for a `345.95` DPS weapon — that is 85%, not the raw DPS. Click **100%** or switch to **Exact Match** to get the full `345.95`. Armour, Evasion, Energy Shield and Chance to Block are whole numbers. Edit min/max freely. The **75/80/85/90/100%** tolerance chips scale these thresholds exactly like other numeric filters (for example 25% block at 80% becomes min 20, and 100% stays 25).
+- DPS keeps up to 2 decimals (e.g. `279.6`); Armour, Evasion, Energy Shield and Chance to Block are whole numbers. Each derived row displays its **raw calculated value** as a gold `= value` badge and in the contributor line (for example `121–286 physical damage × 1.7 attacks per second = 345.95 DPS`). While the row is still off, its grayed-out min box previews the profile percentage (Quick ~85% shows `294` for a `345.95` DPS weapon). **Ticking it puts the full calculated value (`345.95`) into the min box and searches immediately**; edit min/max freely afterwards. The **75/80/85/90/100%** tolerance chips scale these thresholds exactly like other numeric filters (for example 25% block at 80% becomes min 20, 345.95 PDPS at 85% becomes 294, and 100% stays full value).
 - Query routing follows the official trade API: PoE 2 sends `equipment_filters.filters.{pdps,edps,ar,ev,es,block}`; PoE 1 sends `weapon_filters.filters.{pdps,edps}` and `armour_filters.filters.{ar,ev,es,block}`. They are not mixed into `stats`.
 
 ### Craft of Exile export
@@ -369,12 +369,12 @@ If the trade site shows a bot-check page, open <https://www.pathofexile.com/trad
 ## Testing
 
 ```bash
-npm test          # 115 unit tests, no network required
+npm test          # 119 unit tests, no network required
 npm run typecheck
 npm run format:check
 ```
 
-The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), Magic base-type resolution (including `Prospero's Coin` and appended affix names), adaptive price denominations (divine/chaos/exalted/regal ladders), seller status modes and Instant Buyout normalization, listed-age filtering (default 12h, every window and Any), seller-page trade URLs, Travel to Hideout response handling (success, in-demand confirmation, stale/expired session), pseudo DPS / defence / block threshold derivation and query routing (including quality-adjusted hit damage, attack speed, element lines and decimal scaling), Craft of Exile copy helpers, hotkey recording / normalization / reserved-key and duplicate validation, stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
+The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), Magic base-type resolution (including `Prospero's Coin` and appended affix names), adaptive price denominations (divine/chaos/exalted/regal ladders), seller status modes and Instant Buyout normalization, listed-age filtering (default 12h, every window and Any), seller-page trade URLs, Travel to Hideout response handling (success, in-demand confirmation, stale/expired session), pseudo DPS / defence / block threshold derivation and query routing (including quality-adjusted hit damage, attack speed, element lines and decimal scaling), Craft of Exile copy helpers, hotkey recording / normalization / reserved-key and duplicate validation, stat canonicalization and matching, enabling derived pseudo thresholds (min auto-filled with the calculated value), pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
 
 An optional end-to-end browser smoke test is included: `npm run smoke` (Playwright + installed Edge/Chrome). It starts its own Vite server, exercises every view and prints page/console errors; it needs network access for live market steps.
 
@@ -384,10 +384,10 @@ The regression suite runs without network or trade-API rate limits:
 
 ```bash
 npm run build            # required first: the suites run the built app
-npm run test:e2e         # browser UI: price check, derived DPS auto-search/link, seller modes, listed-age filter, Craft of Exile, overlay, Settings hotkeys (36 assertions)
+npm run test:e2e         # browser UI: price check, derived DPS auto-fill/auto-search/link, seller modes, listed-age filter, Craft of Exile, overlay, Settings hotkeys (38 assertions)
 npm run test:e2e:electron # desktop shell: signed-out state, Settings account & hotkeys panels, hotkey recording/registration, safe login window title, travel rejection (16 assertions)
 npm run test:e2e:all     # both suites
-npm run ci               # format check + typecheck + 115 unit tests + build + mocked browser E2E
+npm run ci               # format check + typecheck + 119 unit tests + build + mocked browser E2E
 ```
 
 - `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes, so it is deterministic and offline-safe. It uses Edge/Chrome locally or falls back to Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).

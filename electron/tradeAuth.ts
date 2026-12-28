@@ -3,7 +3,7 @@ import { setTradeSessionCookie, travelToHideout, verifyTradeLogin } from '../ser
 import type { TradeAuthState, TravelResult } from '../src/core/types';
 
 const POE_TRADE_PARTITION = 'persist:poe-trade';
-const TRADE_LOGIN_TITLE = 'Sign in to pathofexile.com — Exile Trader';
+const TRADE_LOGIN_TITLE = 'Sign in to pathofexile.com — PoE Mirror Trader';
 
 export interface TradeAuthService {
   getState: () => TradeAuthState;

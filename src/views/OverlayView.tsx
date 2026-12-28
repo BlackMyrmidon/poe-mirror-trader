@@ -444,7 +444,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   // Tracker live updates (including whispers captured by the main process).
   useEffect(() => {
     const refresh = () => setOffers(loadOffers());
-    window.addEventListener('exile-trader:tracker-changed', refresh);
+    window.addEventListener('poe-mirror-trader:tracker-changed', refresh);
     window.addEventListener('storage', refresh);
     const offWhisper = bridge?.onWhisperLine((payload) => {
       const parsed = parseWhisperLine(payload.line);
@@ -457,7 +457,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       refresh();
     });
     return () => {
-      window.removeEventListener('exile-trader:tracker-changed', refresh);
+      window.removeEventListener('poe-mirror-trader:tracker-changed', refresh);
       window.removeEventListener('storage', refresh);
       offWhisper?.();
     };
@@ -844,7 +844,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
           <div className="hud__brand">
             <BrandMark size={26} />
             <div>
-              <div className="hud__title">EXILE TRADER</div>
+              <div className="hud__title">POE MIRROR TRADER</div>
               <div className="hud__sub">Overlay · {app.league}</div>
             </div>
           </div>

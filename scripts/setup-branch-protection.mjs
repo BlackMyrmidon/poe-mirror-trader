@@ -5,7 +5,7 @@
 // repository it works out of the box.
 import { execFileSync } from 'node:child_process';
 
-const repo = process.argv[2] || 'BlackMyrmidon/Exile-Trader';
+const repo = process.argv[2] || 'BlackMyrmidon/poe-mirror-trader';
 const branch = process.argv[3] || 'master';
 const requiredChecks = ['Typecheck, format, unit tests, build, mocked E2E', 'Electron shell E2E'];
 

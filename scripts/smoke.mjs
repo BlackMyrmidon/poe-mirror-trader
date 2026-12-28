@@ -14,7 +14,7 @@ process.chdir(root);
 const port = 5175;
 const vite = await createServer({ server: { port, strictPort: true, host: '127.0.0.1' }, logLevel: 'error' });
 await vite.listen();
-const base = process.env.EXILE_TRADER_URL || `http://127.0.0.1:${port}`;
+const base = process.env.POE_MIRROR_TRADER_URL || process.env.EXILE_TRADER_URL || `http://127.0.0.1:${port}`;
 
 let browser;
 try {

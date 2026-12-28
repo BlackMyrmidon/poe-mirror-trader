@@ -31,7 +31,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
       {!compact && (
         <div className="brand__text">
           <div className="brand__name">
-            <span>EXILE</span> <span className="brand__accent">TRADER</span>
+            <span>POE MIRROR</span> <span className="brand__accent">TRADER</span>
           </div>
           <div className="brand__sub">PoE 1 &amp; 2 · Trade Companion</div>
         </div>

@@ -8,7 +8,7 @@ function subscribe<T>(channel: string, callback: (payload: T) => void): () => vo
   };
 }
 
-contextBridge.exposeInMainWorld('exileTrader', {
+contextBridge.exposeInMainWorld('poeMirrorTrader', {
   isDesktop: true,
   platform: process.platform,
   getAppInfo: () => ipcRenderer.invoke('app:info'),

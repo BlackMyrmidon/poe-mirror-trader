@@ -1,10 +1,10 @@
-# Exile Trader — feature guide
+# PoE Mirror Trader — feature guide
 
-This page describes what each part of Exile Trader does and where the deliberate boundaries are.
+This page describes what each part of PoE Mirror Trader does and where the deliberate boundaries are.
 
 ## Feature overview
 
-| Capability | What Exile Trader 0.3 provides |
+| Capability | What PoE Mirror Trader 0.3 provides |
 | --- | --- |
 | PoE 1 & PoE 2 price checking | **Both games in one app**, with automatic game detection, standalone and Steam installs |
 | Clipboard parser (advanced descriptions) | **Roll ranges, tiers, affix names, pseudo sums** |
@@ -37,7 +37,7 @@ This page describes what each part of Exile Trader does and where the deliberate
    - **Craft of Exile export:** the **Craft of Exile** button in the item panel footer (and in the overlay action row) copies the advanced item text and opens `https://beta.craftofexile.com/?game=poe2` for PoE 2 (`https://www.craftofexile.com/?game=poe1` for PoE 1); paste into **Import an item**. If the current text looks like a plain Ctrl+C copy without modifier metadata or roll ranges, the app warns that Ctrl+D in-game gives a Craft of Exile-compatible copy.
    - After a search, the results header has **Open on PoE 1 / PoE 2 trade site** and **Copy link** buttons. They open the exact search URL for the current league and query (`pathofexile.com/trade/search/<league>/<id>` for PoE 1, `pathofexile.com/trade2/search/poe2/<league>/<id>` for PoE 2).
    - Under the item tooltip, **PoE Wiki / PoE2 Wiki**, **PoEDB / PoE2DB** and the class modifiers link (e.g. *Daggers mods*) open the matching item-type pages.
-2. Exile Trader detects the game from the text (`Item Class:` → PoE 2, otherwise PoE 1). If the workspace is on the other game, it offers a one-click switch so the right league and exchange rates load.
+2. PoE Mirror Trader detects the game from the text (`Item Class:` → PoE 2, otherwise PoE 1). If the workspace is on the other game, it offers a one-click switch so the right league and exchange rates load.
    - **Magic item base types** are resolved against the official trade base-type table (`/api/trade/items`), so prefixes/suffixes are not sent as part of the base type. For example, `Frosted Amethyst Ring of the Salamander` searches as `Amethyst Ring` with Magic rarity, and `Prospero's Coin - Intricate Sigils` (PoE 2 `Coin` class) searches as `Prospero's Coin` with Magic rarity and its matched modifiers such as `+1 Charm Slot`. Coin items link to their wiki, PoE2DB item page and Coin class page in `Ctrl + Q` lookups.
 3. Modifiers are matched to the official trade stat table. Advanced-description metadata such as `{ Prefix Modifier "Virulent" (Tier: 5) — Life }` supplies tier, affix and roll range; plain copies still work using section order.
 4. **Pseudo filters** sum explicit-like modifiers into trade-site pseudo stats: total elemental resistance, total resistance, total life/mana/energy shield, total attributes. Implicits stay separate so they never inflate a pseudo threshold.
@@ -140,11 +140,11 @@ Currency and stackable exchange items skip trade search. The estimate shows the 
 
 ### Taskbar, tray and restarting
 
-- The dashboard is a normal taskbar window with the Exile Trader icon. **Closing it hides it to the system tray** (notification area) instead of leaving a hidden process with no icon.
-- **Click the tray icon** (or launch Exile Trader again) to reopen the dashboard. Right-click for **Open Exile Trader**, **Toggle overlay** and **Quit Exile Trader**.
+- The dashboard is a normal taskbar window with the PoE Mirror Trader icon. **Closing it hides it to the system tray** (notification area) instead of leaving a hidden process with no icon.
+- **Click the tray icon** (or launch PoE Mirror Trader again) to reopen the dashboard. Right-click for **Open PoE Mirror Trader**, **Toggle overlay** and **Quit PoE Mirror Trader**.
 - A second launch never starts a duplicate: it restores the already-running dashboard.
 - If the tray icon cannot be created (for example, on a stripped-down desktop session without a system tray), the app falls back to quitting when its windows close.
-- To fully exit, use **Quit Exile Trader** in the tray menu (or end the process from Task Manager if the tray is unavailable).
+- To fully exit, use **Quit PoE Mirror Trader** in the tray menu (or end the process from Task Manager if the tray is unavailable).
 
 ## Settings
 
@@ -164,7 +164,7 @@ Currency and stackable exchange items skip trade search. The estimate shows the 
 
 ## Deliberate boundaries & limitations in 0.4
 
-| Topic | Exile Trader 0.4 | Why / what would be needed |
+| Topic | PoE Mirror Trader 0.4 | Why / what would be needed |
 | --- | --- | --- |
 | Instant rare pricing | Live-listing median + observed modifier factors | No public historical-sale dataset; the UI shows its evidence instead of hiding it behind an opaque model. |
 | OCR / screenshot scanning | Not included | Needs robust capture + per-patch icon models; this is a separate image-recognition feature. |

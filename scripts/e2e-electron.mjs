@@ -23,7 +23,7 @@ function assert(condition, message) {
   console.log(`  ok  ${message}`);
 }
 
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'exile-trader-e2e-'));
+const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'poe-mirror-trader-e2e-'));
 const env = { ...process.env };
 delete env.VITE_DEV_SERVER_URL;
 let app;
@@ -46,10 +46,10 @@ try {
   await dash.waitForLoadState('domcontentloaded');
   await dash.waitForTimeout(900);
 
-  const auth = await dash.evaluate(() => window.exileTrader.getTradeAuth());
+  const auth = await dash.evaluate(() => window.poeMirrorTrader.getTradeAuth());
   assert(auth.loggedIn === false, 'fresh profile starts signed out');
 
-  const travel = await dash.evaluate(() => window.exileTrader.travelToHideout('poe2', 'listing-x'));
+  const travel = await dash.evaluate(() => window.poeMirrorTrader.travelToHideout('poe2', 'listing-x'));
   assert(
     travel.status === 'not-signed-in' && /sign in/i.test(travel.message || ''),
     'Travel is rejected with a sign-in message when signed out',
@@ -80,7 +80,7 @@ try {
   assert(Boolean(loginTitle), 'Sign in opens the login window');
   const titles = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.getTitle()));
   assert(
-    titles.every((t) => !(/Path of Exile/i.test(t) && !/Exile Trader/i.test(t))),
+    titles.every((t) => !(/Path of Exile/i.test(t) && !/PoE Mirror Trader/i.test(t))),
     'no window title can be mistaken for the game',
   );
   await app.evaluate(({ BrowserWindow }) => {
@@ -88,7 +88,7 @@ try {
     if (w) w.close();
   });
   await dash.waitForTimeout(900);
-  const after = await dash.evaluate(() => window.exileTrader.getTradeAuth());
+  const after = await dash.evaluate(() => window.poeMirrorTrader.getTradeAuth());
   assert(after.loggedIn === false, 'closing the login window without signing in keeps the app signed out');
 
   const hotkeysPanel = await dash.evaluate(() => {
@@ -136,14 +136,14 @@ try {
   await applyHotkeys.click();
   await dash.waitForTimeout(300);
   // Shortcuts are registered while the game is active or the overlay is open.
-  await dash.evaluate(() => window.exileTrader.openOverlay());
+  await dash.evaluate(() => window.poeMirrorTrader.openOverlay());
   await dash.waitForTimeout(300);
   const registered = await app.evaluate(({ globalShortcut }) => ({
     custom: globalShortcut.isRegistered('Control+Alt+9'),
     old: globalShortcut.isRegistered('Shift+Space'),
   }));
   assert(registered.custom && !registered.old, 'applying the hotkey updates the registered desktop shortcut');
-  await dash.evaluate(() => window.exileTrader.hideOverlay());
+  await dash.evaluate(() => window.poeMirrorTrader.hideOverlay());
 
   const appLogPrefix = /^\[(?:tray|hotkeys|server|trade-auth|game-watcher|config|keys|renderer)\]/i;
   const stderrLines = stderr.flatMap((chunk) =>

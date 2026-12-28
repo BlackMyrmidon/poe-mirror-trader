@@ -46,12 +46,12 @@ export interface DesktopBridge {
 
 declare global {
   interface Window {
-    exileTrader?: DesktopBridge;
+    poeMirrorTrader?: DesktopBridge;
   }
 }
 
 export function desktop(): DesktopBridge | undefined {
-  return typeof window !== 'undefined' ? window.exileTrader : undefined;
+  return typeof window !== 'undefined' ? window.poeMirrorTrader : undefined;
 }
 
 export function isDesktop(): boolean {

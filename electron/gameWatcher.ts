@@ -16,7 +16,7 @@ export interface GameWatcherService {
 }
 
 const IS_GAME_TITLE = /Path of Exile/i;
-const IS_OUR_TITLE = /Exile Trader/i;
+const IS_OUR_TITLE = /PoE Mirror Trader/i;
 
 /**
  * Watches the real Windows foreground window and running game windows through a
@@ -41,7 +41,7 @@ $sig = @"
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
-public static class ExileTraderForeground {
+public static class PoEMirrorTraderForeground {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
   public static string Title() {
@@ -55,8 +55,8 @@ public static class ExileTraderForeground {
 Add-Type -TypeDefinition $sig
 while (Get-Process -Id ${parentPid} -ErrorAction SilentlyContinue) {
   try {
-    $fg = [ExileTraderForeground]::Title()
-    $titles = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -match 'Path of Exile' -and $_.MainWindowTitle -notmatch 'Exile Trader' } | ForEach-Object { $_.MainWindowTitle })
+    $fg = [PoEMirrorTraderForeground]::Title()
+    $titles = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -match 'Path of Exile' -and $_.MainWindowTitle -notmatch 'PoE Mirror Trader' } | ForEach-Object { $_.MainWindowTitle })
     $payload = @{ fg = $fg; titles = $titles } | ConvertTo-Json -Compress
     [Console]::Out.WriteLine($payload)
   } catch {

@@ -13,7 +13,7 @@ function uid(): string {
 
 function notify(): void {
   try {
-    window.dispatchEvent(new CustomEvent('exile-trader:stash-changed'));
+    window.dispatchEvent(new CustomEvent('poe-mirror-trader:stash-changed'));
   } catch {
     // ignore
   }

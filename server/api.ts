@@ -63,7 +63,7 @@ function queryGame(url: URL): GameId {
 
 function apiInfo(desktop: boolean, platform: string, extra?: Record<string, unknown>) {
   return {
-    name: 'Exile Trader',
+    name: 'PoE Mirror Trader',
     version: packageJson.version,
     desktop,
     platform,

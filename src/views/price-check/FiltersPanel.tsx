@@ -61,7 +61,7 @@ export function FiltersPanel({
           className="empty-state--compact"
           icon={<Search size={20} />}
           title="Crafting base search"
-          description="Modifiers are ignored in this profile. Exile Trader searches the base type only — non-unique bases in PoE 1, and the current rarity in PoE 2."
+          description="Modifiers are ignored in this profile. PoE Mirror Trader searches the base type only — non-unique bases in PoE 1, and the current rarity in PoE 2."
         />
       ) : filters.length === 0 ? (
         <EmptyState

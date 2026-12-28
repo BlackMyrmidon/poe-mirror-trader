@@ -1,8 +1,8 @@
-# Exile Trader
+# PoE Mirror Trader
 
 **A fast, ad-free Path of Exile 1 & 2 trade companion and in-game overlay.**
 
-Exile Trader is a local-first desktop companion for Path of Exile 1 and Path of Exile 2. It brings clipboard price checking, a live market and currency exchange, trade tracking, stash tracking, campaign guides and a compact in-game overlay together in one fast app — with no ads, popups or forced auto-updaters.
+PoE Mirror Trader is a local-first desktop companion for Path of Exile 1 and Path of Exile 2. It brings clipboard price checking, a live market and currency exchange, trade tracking, stash tracking, campaign guides and a compact in-game overlay together in one fast app — with no ads, popups or forced auto-updaters.
 
 > Unofficial fan project. Not affiliated with or endorsed by Grinding Gear Games.
 
@@ -108,7 +108,7 @@ Hotkeys are registered **only while a Path of Exile window is the foreground win
 
 ### Ctrl + Q lookups (Wiki / PoE2DB / PoEDB)
 
-Hover any item in-game and press `Ctrl + Q`. Exile Trader copies the item (without starting a price check) and shows a compact chooser with keyboard shortcuts `1`–`3`:
+Hover any item in-game and press `Ctrl + Q`. PoE Mirror Trader copies the item (without starting a price check) and shows a compact chooser with keyboard shortcuts `1`–`3`:
 
 1. **Wiki page for the item type** — e.g. `https://www.poe2wiki.net/wiki/Ornate_Knife` for PoE 2, or `https://www.poewiki.net/wiki/Sapphire_Ring` for PoE 1.
 2. **Item page on PoE2DB / PoEDB** — e.g. `https://poe2db.tw/us/Ornate_Knife` (PoE 2) or `https://poedb.tw/us/Sapphire_Ring` (PoE 1).
@@ -118,15 +118,15 @@ While the overlay HUD is already open, press `Ctrl + Q` (or click **Lookup** nex
 
 ### Opening the search on the official trade site
 
-After any price check, Exile Trader builds the exact trade-site URL for the league and query:
+After any price check, PoE Mirror Trader builds the exact trade-site URL for the league and query:
 
 - Price Check results header: **Open on PoE 1 / PoE 2 trade site** and **Copy link**.
 - Overlay HUD: **Open on trade site** and **Copy link** below the listings.
 - PoE 1 links open `https://www.pathofexile.com/trade/search/<league>/<queryId>`; PoE 2 links open `https://www.pathofexile.com/trade2/search/poe2/<league>/<queryId>`. The link always reflects the last executed search (including your edited affix ranges).
 
-> **Display mode:** use *Windowed Fullscreen* (borderless) or *Windowed* in Path of Exile so the overlay can draw above the game. Exclusive fullscreen bypasses desktop compositing and will hide any external overlay. If the game runs as administrator, start Exile Trader as administrator too so it can read the clipboard and simulate hotkeys.
+> **Display mode:** use *Windowed Fullscreen* (borderless) or *Windowed* in Path of Exile so the overlay can draw above the game. Exclusive fullscreen bypasses desktop compositing and will hide any external overlay. If the game runs as administrator, start PoE Mirror Trader as administrator too so it can read the clipboard and simulate hotkeys.
 
-> **Taskbar & tray:** the dashboard shows in the Windows taskbar while open. Closing it hides Exile Trader to the **system tray** (notification-area icon) instead of leaving a headless process. Click the tray icon or launch Exile Trader again to reopen the dashboard; right-click the tray icon for **Open Exile Trader**, **Toggle overlay** and **Quit Exile Trader**.
+> **Taskbar & tray:** the dashboard shows in the Windows taskbar while open. Closing it hides PoE Mirror Trader to the **system tray** (notification-area icon) instead of leaving a headless process. Click the tray icon or launch PoE Mirror Trader again to reopen the dashboard; right-click the tray icon for **Open PoE Mirror Trader**, **Toggle overlay** and **Quit PoE Mirror Trader**.
 
 ### Seller modes: In Person, Instant Buyout, Both, Any
 
@@ -203,14 +203,14 @@ The **Craft of Exile** button in the Price Check item panel footer and in the ov
 
 ### Direct Travel to Hideout (optional sign-in)
 
-In the desktop app, open **Settings → Path of Exile account** and press **Sign in**. Exile Trader opens the official `pathofexile.com/login` page in its own window; after you sign in there, the window closes and the app confirms the session against `/api/profile`.
+In the desktop app, open **Settings → Path of Exile account** and press **Sign in**. PoE Mirror Trader opens the official `pathofexile.com/login` page in its own window; after you sign in there, the window closes and the app confirms the session against `/api/profile`.
 
-- The session lives in an isolated Electron profile (`persist:poe-trade`) and is never exposed to the renderer, written to app settings/localStorage or logged. Your password is only entered on the official page and is never seen by Exile Trader.
+- The session lives in an isolated Electron profile (`persist:poe-trade`) and is never exposed to the renderer, written to app settings/localStorage or logged. Your password is only entered on the official page and is never seen by PoE Mirror Trader.
 - While signed in, listing fetches include the session so the official API returns a `hideout_token` for each Instant Buyout listing; the token stays in the main process, keyed by listing and scoped to the session.
 - Pressing **Travel** on a card sends one official `POST /api/trade2/whisper` (or `/api/trade/whisper` for PoE 1) with that token — the same request as the trade site's button. It is never retried automatically. One click does one action.
 - If the trade site says the item is in demand, the card switches to **Travel anyway**; pressing it again sends the confirmation. The character must be logged in and in the same league as the search, otherwise the site's error is shown in a toast.
 - **Sign out** clears the isolated session cookies and all remembered tokens immediately. Existing cards fall back to the **Seller** link.
-- The login window title contains “Exile Trader” so the game-window watcher never mistakes it for Path of Exile. Sign-in is desktop-only; in browser preview the **Seller** fallback remains available.
+- The login window title contains “PoE Mirror Trader” so the game-window watcher never mistakes it for Path of Exile. Sign-in is desktop-only; in browser preview the **Seller** fallback remains available.
 
 ### Customizing the similar-item search from the Ctrl + D overlay
 
@@ -267,7 +267,7 @@ Yes: both games are supported whether they were installed from the Grinding Gear
 | **Which game an item belongs to** | Clipboard text: PoE 2 copies begin with `Item Class:`; PoE 1 copies start with `Rarity:`. The workspace switches game/league automatically. |
 | **Overlay and hotkeys (`Shift + Space`, `Ctrl + D`, `Ctrl + Q`, `F5`, macros)** | Foreground window title: `Path of Exile` or `Path of Exile 2`. Steam and standalone launches use the same window titles, so both work. Hotkeys are only registered while the game is foreground. |
 | **Automatic whisper capture (`Client.txt`)** | Every existing `logs\Client.txt` for **both games and both install sources** is tailed at once — standalone defaults (`Program Files (x86)\Grinding Gear Games\...`, `Program Files`, local programs folder, drive roots) and Steam libraries. Custom Steam library folders are discovered by reading `steamapps\libraryfolders.vdf` from the default Steam install. |
-| **Later-launched clients / second install source** | Logs are re-scanned about every 4.5 seconds, so starting the Steam client when the standalone log already exists (or vice versa) adds the new log without restarting Exile Trader. New logs are read from the end, so old history is not imported. |
+| **Later-launched clients / second install source** | Logs are re-scanned about every 4.5 seconds, so starting the Steam client when the standalone log already exists (or vice versa) adds the new log without restarting PoE Mirror Trader. New logs are read from the end, so old history is not imported. |
 
 On this PC, detection finds four logs and watches all of them simultaneously:
 
@@ -281,7 +281,7 @@ On this PC, detection finds four logs and watches all of them simultaneously:
 - `Client.txt` is only required for automatic whisper capture in Trade Tracker. Price checks, the overlay, hotkeys, Market, Exchange, Campaign and Map Check do not depend on it.
 - A custom standalone install path that is not under a scanned folder can be set manually in **Settings → Client.txt path**. Setting a custom path replaces auto-detection with that single file.
 - PC realms only (no console realms). GeForce Now and other cloud clients do not forward clipboard/log access.
-- Display mode must be *Windowed Fullscreen* or *Windowed* for the overlay to draw over the game. If the game runs as administrator, run Exile Trader as administrator too.
+- Display mode must be *Windowed Fullscreen* or *Windowed* for the overlay to draw over the game. If the game runs as administrator, run PoE Mirror Trader as administrator too.
 - Settings shows exactly which log files are currently being watched.
 
 ### Data sources
@@ -293,7 +293,7 @@ On this PC, detection finds four logs and watches all of them simultaneously:
 
 ### Price estimates
 
-Exile Trader does not pretend to have a proprietary ML model. An estimate is computed live from the listings your search returns:
+PoE Mirror Trader does not pretend to have a proprietary ML model. An estimate is computed live from the listings your search returns:
 
 1. Convert each listing price to the league’s primary reference currency (`chaos` in PoE 1, `divine` in PoE 2) using live exchange rates from poe.ninja.
 2. Sort ascending, drop the cheapest 10% and most expensive 5% (once there are enough listings) to remove troll and placeholder prices.
@@ -354,15 +354,15 @@ For a deeper dive see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Privacy & safety
 
-- **No ads, no telemetry, no analytics, no remote logging.** There is no Exile Trader server; your data stays on the machine running the app.
-- **GGG third-party policy friendly:** one key press produces at most one clipboard read or one chat line. Exile Trader never reads game memory, injects into the game process, automates gameplay or chains commands into one hotkey.
+- **No ads, no telemetry, no analytics, no remote logging.** There is no PoE Mirror Trader server; your data stays on the machine running the app.
+- **GGG third-party policy friendly:** one key press produces at most one clipboard read or one chat line. PoE Mirror Trader never reads game memory, injects into the game process, automates gameplay or chains commands into one hotkey.
 - **Clipboard & `Client.txt` only.** `Ctrl + D` and `Ctrl + Q` simulate a single `Ctrl + Alt + C` (advanced item copy) on the hovered item, read the clipboard, then open the overlay. `F5` enters the single chat command `/hideout` (one key press, one chat line) only while the game is focused.
-- **Optional pathofexile.com sign-in for Travel to Hideout:** the official login page runs in a dedicated Electron window using an isolated persistent profile (`persist:poe-trade`). Exile Trader never sees your password. The session cookie never enters the renderer, settings, localStorage, logs or cache keys; it is handed to the local trade module only after `/api/profile` confirms the login, attached only to authenticated listing fetches and travel requests, and cleared by **Sign out**. Hideout tokens stay in main-process memory and are scoped to the signed-in session.
+- **Optional pathofexile.com sign-in for Travel to Hideout:** the official login page runs in a dedicated Electron window using an isolated persistent profile (`persist:poe-trade`). PoE Mirror Trader never sees your password. The session cookie never enters the renderer, settings, localStorage, logs or cache keys; it is handed to the local trade module only after `/api/profile` confirms the login, attached only to authenticated listing fetches and travel requests, and cleared by **Sign out**. Hideout tokens stay in main-process memory and are scoped to the signed-in session.
 - **`POESESSID` for stash import** (optional, PoE 1 stash import only) is typed by you, held in component state, forwarded only to `www.pathofexile.com` through the local backend for that request, and never written to disk, cache or logs.
 - **Renderer isolation:** Electron runs with `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`; only the explicit bridge in `electron/preload.ts` is exposed.
 - **Local data reset:** Settings → *Reset local data* clears settings, saved searches, tracker, stash, notes and campaign progress.
 
-If the trade site shows a bot-check page, open <https://www.pathofexile.com/trade> in your normal browser, complete the check, then retry in Exile Trader. Trade API rate limits are surfaced in the UI; Live Watch is capped (three sessions in Market, two in the overlay) and stops automatically when nobody is watching.
+If the trade site shows a bot-check page, open <https://www.pathofexile.com/trade> in your normal browser, complete the check, then retry in PoE Mirror Trader. Trade API rate limits are surfaced in the UI; Live Watch is capped (three sessions in Market, two in the overlay) and stops automatically when nobody is watching.
 
 ---
 
@@ -402,7 +402,7 @@ npm run ci               # format check + typecheck + 119 unit tests + build + m
 
 Version **0.6.0-rc.1** builds on 0.5.4 with a **Listed** age filter (default 12h; 1h / 3h / 12h / 1d / 3d / 7d / Any), a **Settings → Hotkeys & shortcuts** reference with editable desktop bindings, recording, validation and reset defaults, and derived pseudo thresholds that fill their calculated value into the min box and search immediately when enabled. It implements the full main workflow, including accurate opt-in pseudo **Physical DPS / Elemental DPS**, **Armour / Evasion Rating / Energy Shield** and **Chance to Block** thresholds that auto-search and update the trade-site link when ticked, one-click **Craft of Exile** copy/open with advanced `Ctrl+Alt+C` item text, optional pathofexile.com sign-in with direct **Travel to Hideout** on Instant Buyout listings, In Person / Instant Buyout seller modes with seller-page fallback links, editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, Magic item base-type resolution, adaptive currency denominations for estimates and listings, a system tray icon with close-to-tray dashboard behaviour, simultaneous standalone + Steam `Client.txt` detection for both games, `Ctrl + Q` Wiki / PoE2DB lookup links, a built-in `F5` hideout teleport and visible trade-site links. Honest notes on scope:
 
-- **Instant estimates are live-listing based**, not a trained sale-history model. There is no public sale-history API for rare items, so Exile Trader shows the evidence (listings, range, modifier factors) instead of hiding it behind a single opaque number.
+- **Instant estimates are live-listing based**, not a trained sale-history model. There is no public sale-history API for rare items, so PoE Mirror Trader shows the evidence (listings, range, modifier factors) instead of hiding it behind a single opaque number.
 - **No OCR / image recognition.** PoE 2 Well of Souls, Expedition Logbooks and Ritual Favours scanning are not included; they need reliable screenshot capture and per-patch image models.
 - **Service Board** is not included; it requires a moderated backend and provider reputation data.
 - **Live Watch uses polling every 15 seconds** rather than the private trade-site WebSocket. It is deliberately rate-limit friendly and works without cookies.
@@ -423,4 +423,4 @@ Built with and grateful for:
 - Grinding Gear Games for the official trade API and the Path of Exile games.
 - The Path of Exile community for trade API knowledge and item-text documentation.
 
-Exile Trader is an independent implementation. It is not affiliated with, endorsed by, or associated with Grinding Gear Games.
+PoE Mirror Trader is an independent implementation. It is not affiliated with, endorsed by, or associated with Grinding Gear Games.

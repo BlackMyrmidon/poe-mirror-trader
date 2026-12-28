@@ -38,7 +38,7 @@ async function request<T>(path: string, init?: Omit<RequestInit, 'body'> & { bod
     });
   } catch (error) {
     throw new ApiError(
-      `Local Exile Trader service is unreachable (${(error as Error).message}). Is the dev server or desktop app running?`,
+      `Local PoE Mirror Trader service is unreachable (${(error as Error).message}). Is the dev server or desktop app running?`,
       0,
     );
   }

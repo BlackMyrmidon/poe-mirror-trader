@@ -29,7 +29,7 @@ export interface ServerOptions {
   extraInfo?: Record<string, unknown>;
 }
 
-export function createExileTraderServer(options: ServerOptions): http.Server {
+export function createPoeMirrorTraderServer(options: ServerOptions): http.Server {
   const root = path.resolve(options.staticDir);
   const runtime: ApiRuntimeOptions = {
     desktop: options.desktop,
@@ -76,7 +76,7 @@ export function createExileTraderServer(options: ServerOptions): http.Server {
     }
     if (!fs.existsSync(filePath)) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Exile Trader UI is not built yet. Run "npm run build" first.');
+      res.end('PoE Mirror Trader UI is not built yet. Run "npm run build" first.');
       return;
     }
     const ext = path.extname(filePath).toLowerCase();
@@ -94,10 +94,10 @@ export function createExileTraderServer(options: ServerOptions): http.Server {
   });
 }
 
-export async function startExileTraderServer(
+export async function startPoeMirrorTraderServer(
   options: ServerOptions & { port?: number; host?: string },
 ): Promise<{ server: http.Server; port: number; url: string; close: () => Promise<void> }> {
-  const server = createExileTraderServer(options);
+  const server = createPoeMirrorTraderServer(options);
   const host = options.host ?? '127.0.0.1';
   const port = options.port ?? 0;
   await new Promise<void>((resolve, reject) => {

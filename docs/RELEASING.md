@@ -1,6 +1,6 @@
-# Releasing Exile Trader
+# Releasing PoE Mirror Trader
 
-Exile Trader uses GitHub Actions for pull-request validation and for building and publishing downloadable GitHub Releases. Releases are cut from version tags; the tag must match `package.json`.
+PoE Mirror Trader uses GitHub Actions for pull-request validation and for building and publishing downloadable GitHub Releases. Releases are cut from version tags; the tag must match `package.json`.
 
 ## Workflows
 
@@ -13,9 +13,9 @@ A release is only published when both CI jobs pass. Pre-release tags such as `v1
 
 ### Release assets
 
-- `Exile-Trader-<version>-x64.exe` — Windows installer (NSIS).
-- `Exile-Trader-<version>-portable.exe` — portable Windows executable.
-- `Exile-Trader-<version>-x64.exe.blockmap` — update blockmap produced by the installer.
+- `PoE-Mirror-Trader-<version>-x64.exe` — Windows installer (NSIS).
+- `PoE-Mirror-Trader-<version>-portable.exe` — portable Windows executable.
+- `PoE-Mirror-Trader-<version>-x64.exe.blockmap` — update blockmap produced by the installer.
 
 ## Cutting a release
 
@@ -35,7 +35,7 @@ Releases are prepared through a pull request so the version bump and any final f
    ```bash
    git checkout master
    git pull --ff-only
-   git tag -a v1.0.0 -m "Exile Trader 1.0.0"
+   git tag -a v1.0.0 -m "PoE Mirror Trader 1.0.0"
    git push origin v1.0.0
    ```
 

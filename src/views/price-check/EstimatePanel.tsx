@@ -88,7 +88,7 @@ export function EstimatePanel({
         <EmptyState
           icon={<Activity size={26} />}
           title="Your live estimate appears here"
-          description="Check a rare, unique, gem or currency item. Exile Trader builds the trade query, reads live listings, trims outliers and shows which modifiers move the price."
+          description="Check a rare, unique, gem or currency item. PoE Mirror Trader builds the trade query, reads live listings, trims outliers and shows which modifiers move the price."
         />
       </div>
     );

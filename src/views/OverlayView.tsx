@@ -2,51 +2,41 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
-  ArrowLeftRight,
   BellRing,
   BookOpen,
-  CheckCircle2,
   ClipboardPaste,
-  Clock3,
   Copy,
   ExternalLink,
   HandCoins,
-  Home,
   MonitorUp,
-  Pause,
-  Play,
   Radio,
-  RefreshCw,
-  RotateCcw,
   Search,
-  Send,
-  SlidersHorizontal,
   Sparkles,
-  Square,
-  UserPlus,
   Wrench,
   X,
 } from 'lucide-react';
-import { EmptyState, Spinner, ToastHost } from '../components/Feedback';
+import { BrandMark } from '../components/Brand';
+import { Spinner, ToastHost } from '../components/Feedback';
 import { ListingCard } from '../components/ListingCard';
 import { LookupCard } from '../components/LookupCard';
+import { HudAffixRanges } from '../components/overlay/HudAffixRanges';
+import { OverlayAlertsPane } from '../components/overlay/OverlayAlertsPane';
+import { PreviewGameBackdrop } from '../components/overlay/OverlayBackdrop';
+import { OverlayTools } from '../components/overlay/OverlayTools';
+import { OverlayTradesPane } from '../components/overlay/OverlayTradesPane';
+import { offerFromListingForOverlay } from '../components/overlay/overlayUtils';
+import type { OfferAction, WatchHit, WatchUi } from '../components/overlay/types';
 import { Sparkline } from '../components/Sparkline';
-import { BrandMark } from '../components/Brand';
 import { withResolvedBaseType } from '../core/baseTypes';
-import { GAMES, KIND_LABEL, LISTING_TYPES, tradeWebUrl } from '../core/constants';
-import { formatDerivedValue } from '../core/equipmentFilters';
+import { GAMES, LISTING_TYPES, tradeWebUrl } from '../core/constants';
 import {
   adaptivePrice,
-  convertCurrency,
   convertToPrimary,
   cx,
   findExchangeMatch,
   formatAmount,
-  formatClock,
-  formatPrice,
   formatSignedPercent,
   priceInCurrency,
-  primaryToCurrency,
   shortCurrency,
 } from '../core/format';
 import { parseItem } from '../core/itemParser';
@@ -74,13 +64,12 @@ import type {
   TradeOffer,
   TradeQuery,
 } from '../core/types';
-import { parseWhisperLine, offerFromWhisper, defaultMacros } from '../core/whisper';
+import { parseWhisperLine, offerFromWhisper } from '../core/whisper';
 import { api, liveEventsUrl } from '../lib/api';
 import { copyText, playAlertTone, readClipboardText, sendToGame } from '../lib/clipboard';
 import { copyItemForCraftOfExile, looksLikeAdvancedItemText } from '../lib/craft';
 import { desktop } from '../lib/desktop';
 import { openExternalUrl } from '../lib/external';
-import { readStored } from '../lib/storage';
 import { loadOffers, addOffer, addSale, setOfferStatus, updateOffer } from '../lib/tracker';
 import { useApp } from '../state/AppContext';
 import { loadTradeBaseTypes, loadTradeStats } from '../state/PriceCheckContext';
@@ -108,27 +97,6 @@ interface QuickState {
   query: TradeQuery | null;
   rateLimit?: RateLimitInfo;
   rawText: string;
-}
-
-const TOLERANCE_OPTIONS = [75, 80, 85, 90, 100] as const;
-
-interface WatchUi {
-  id: string;
-  label: string;
-  game: GameId;
-  league: string;
-  total: number;
-  hits: number;
-  error?: string;
-  es?: EventSource;
-}
-
-interface WatchHit {
-  key: string;
-  game: GameId;
-  league: string;
-  listing: TradeListing;
-  at: number;
 }
 
 interface LookupState {
@@ -732,7 +700,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     }
   }
 
-  async function offerAction(offer: TradeOffer, action: 'invite' | 'hideout' | 'trade' | 'sold' | 'decline') {
+  async function offerAction(offer: TradeOffer, action: OfferAction) {
     if (action === 'decline') {
       setOfferStatus(offer.id, 'declined');
       setOffers(loadOffers());
@@ -1190,147 +1158,18 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
           )}
 
           {tab === 'alerts' && (
-            <div className="hud-pane">
-              {watches.length === 0 ? (
-                <EmptyState
-                  className="empty-state--compact"
-                  icon={<BellRing size={24} />}
-                  title="No live watch on the overlay yet"
-                  description={
-                    <>
-                      Check an item on the <strong>Price</strong> tab and press <strong>Watch</strong>. Exile Trader re-checks the
-                      search every 15 seconds and alerts you here when a new listing appears.
-                    </>
-                  }
-                >
-                  <button type="button" className="btn btn--gold btn--sm" onClick={() => setTab('price')}>
-                    Go to Price
-                  </button>
-                </EmptyState>
-              ) : (
-                <>
-                  <div className="hud-watch-list">
-                    {watches.map((watch) => (
-                      <div className={cx('hud-watch', !watch.error && 'is-active')} key={watch.id}>
-                        <div className="hud-watch__body">
-                          <div className="hud-watch__title">
-                            {!watch.error && <span className="live-dot" />}
-                            {watch.label} <span className="muted">· {watch.league}</span>
-                          </div>
-                          <div className="hud-watch__meta">
-                            {formatAmount(watch.total)} matches · {watch.hits} new
-                            {watch.error && watch.error !== 'Stopped' ? ` · ${watch.error}` : ''}
-                          </div>
-                        </div>
-                        {!watch.error ? (
-                          <button type="button" className="icon-btn icon-btn--sm" onClick={() => void stopWatch(watch.id)} title="Stop watching">
-                            <Square size={12} />
-                          </button>
-                        ) : (
-                          <span className="mini-badge">stopped</span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                  {watchMessage && <div className="hud-muted">{watchMessage}</div>}
-                  {hits.length === 0 ? (
-                    <div className="hud-waiting">
-                      <span className="live-dot" /> Waiting for a new listing… you can keep playing, a chime will play when one arrives.
-                    </div>
-                  ) : (
-                    <div className="hud-listings">
-                      {hits.map((hit) => {
-                        const ov = app.overview && app.overview.game === hit.game && app.overview.league === hit.league ? app.overview : null;
-                        const dc = app.displayCurrencyFor(hit.game);
-                        const primary = ov && hit.listing.price ? convertToPrimary(hit.listing.price.amount, hit.listing.price.currency, ov) : null;
-                        const pricedHit = {
-                          ...hit.listing,
-                          primaryValue: primary,
-                          displayValue: primary != null && ov ? primaryToCurrency(primary, dc, ov) : null,
-                        };
-                        return (
-                          <div className="hud-hit" key={hit.key}>
-                            <div className="hud-hit__meta">
-                              <span className="chip chip--new">NEW</span> {hit.league} · {new Date(hit.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </div>
-                            <ListingCard
-                              listing={pricedHit}
-                              displayCurrency={dc}
-                              overview={ov}
-                              compact
-                              isNew
-                              onWhisper={(l) => void whisperListing(l)}
-                            />
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
+            <OverlayAlertsPane
+              watches={watches}
+              watchMessage={watchMessage}
+              hits={hits}
+              onStopWatch={(id) => void stopWatch(id)}
+              onGoToPrice={() => setTab('price')}
+              onWhisper={(listing) => void whisperListing(listing)}
+            />
           )}
 
           {tab === 'trades' && (
-            <div className="hud-pane">
-              {activeOffers.length === 0 ? (
-                <EmptyState
-                  className="empty-state--compact"
-                  icon={<HandCoins size={24} />}
-                  title="No active trade whispers"
-                  description="Incoming buyer whispers and whispers you send from listings appear here. Invite, trade and mark sold without leaving the overlay."
-                />
-              ) : (
-                <div className="hud-trade-list">
-                  {activeOffers.map((offer) => {
-                    const ov = app.overview && app.overview.game === offer.game ? app.overview : null;
-                    const dc = offer.game === 'poe1' || offer.game === 'poe2' ? app.displayCurrencyFor(offer.game) : displayCurrency;
-                    const primary = ov ? convertToPrimary(offer.priceAmount, offer.priceCurrency, ov) : null;
-                    const disp = primary != null && ov ? primaryToCurrency(primary, dc, ov) : null;
-                    return (
-                      <div className="hud-trade" key={offer.id}>
-                        <div className="hud-trade__head">
-                          <span className={cx('status-pill', `status-pill--${offer.status}`)}>{offer.status}</span>
-                          <strong>{offer.buyer}</strong>
-                          <span className="hud-trade__price">
-                            {disp != null
-                              ? `${formatAmount(disp)} ${shortCurrency(dc)}`
-                              : `${formatAmount(offer.priceAmount)} ${shortCurrency(offer.priceCurrency)}`}
-                          </span>
-                        </div>
-                        <div className="hud-trade__item">{offer.item}</div>
-                        <div className="hud-trade__actions">
-                          {offer.status === 'new' && (
-                            <button type="button" className="btn btn--gold btn--sm" onClick={() => void offerAction(offer, 'invite')}>
-                              <UserPlus size={13} /> Invite
-                            </button>
-                          )}
-                          {(offer.status === 'new' || offer.status === 'invited') && (
-                            <button type="button" className="btn btn--outline btn--sm" onClick={() => void offerAction(offer, 'hideout')}>
-                              <Home size={13} /> Hideout
-                            </button>
-                          )}
-                          {offer.status === 'invited' && (
-                            <button type="button" className="btn btn--gold btn--sm" onClick={() => void offerAction(offer, 'trade')}>
-                              <HandCoins size={13} /> Trade
-                            </button>
-                          )}
-                          <button type="button" className="btn btn--ghost btn--sm" onClick={() => void offerAction(offer, 'sold')}>
-                            <CheckCircle2 size={13} /> {offer.direction === 'in' ? 'Sold' : 'Bought'}
-                          </button>
-                          <button type="button" className="btn btn--ghost btn--sm btn--danger-text" onClick={() => void offerAction(offer, 'decline')}>
-                            Decline
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-              <div className="hud-footnote">
-                <Clock3 size={12} /> Whispers are captured automatically from Client.txt in the desktop app and stored locally.
-              </div>
-            </div>
+            <OverlayTradesPane offers={activeOffers} onOfferAction={(offer, action) => void offerAction(offer, action)} />
           )}
 
           {tab === 'tools' && <OverlayTools onOpenApp={() => { if (mode === 'preview') onClose?.(); if (bridge) bridge.showDashboard(); app.setView('toolbox'); }} />}
@@ -1354,421 +1193,3 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   );
 }
 
-// ───────────────────────────── Affix range editor ─────────────────────────────
-
-function parseBound(raw: string): number | undefined | null {
-  const trimmed = raw.trim();
-  if (trimmed === '') return undefined;
-  const n = Number(trimmed);
-  return Number.isFinite(n) ? n : null;
-}
-
-function HudAffixRanges({
-  filters,
-  tolerance,
-  isDirty,
-  busy,
-  onTolerance,
-  onUpdate,
-  onApply,
-}: {
-  filters: StatFilter[];
-  tolerance: number | null;
-  isDirty: boolean;
-  busy: boolean;
-  onTolerance: (percent: number) => void;
-  onUpdate: (key: string, patch: Partial<StatFilter>) => void;
-  onApply: () => void;
-}) {
-  const enabledCount = filters.filter((f) => f.enabled).length;
-  const hasFilters = filters.length > 0;
-
-  return (
-    <section className={cx('hud-affixes', !hasFilters && 'hud-affixes--empty')} aria-label="Affix ranges">
-      <div className="hud-affixes__head">
-        <div className="hud-affixes__title">
-          <SlidersHorizontal size={13} />
-          <strong>Affix ranges</strong>
-          {hasFilters && (
-            <span className="hud-affixes__count" title={`${enabledCount} of ${filters.length} affixes included in the search`}>
-              {enabledCount}/{filters.length} on
-            </span>
-          )}
-        </div>
-        <div className="hud-affixes__quick" role="group" aria-label="Quick range tolerance">
-          <span className="hud-affixes__quick-label">Within</span>
-          {TOLERANCE_OPTIONS.map((pct) => (
-            <button
-              key={pct}
-              type="button"
-              className={cx('tol-chip', tolerance === pct && 'is-active')}
-              disabled={busy || !hasFilters}
-              onClick={() => onTolerance(pct)}
-              aria-pressed={tolerance === pct}
-              title={
-                pct === 100
-                  ? 'Exact rolls: set every affix minimum to 100% of your item’s roll and search again'
-                  : `Set every affix minimum to ${pct}% of your item’s roll and search again`
-              }
-            >
-              {pct}%
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {!hasFilters ? (
-        <div className="hud-affixes__empty">
-          No trade affixes matched this item. The search uses its name, base type and rarity only.
-        </div>
-      ) : (
-        <>
-          <div className="hud-affixes__list">
-            {filters.map((filter) => {
-              const label = filter.pseudo ? filter.text.split(':')[0] : filter.text;
-              const tag = filter.pseudo
-                ? 'PSEUDO'
-                : filter.tier ?? (filter.kind !== 'explicit' ? KIND_LABEL[filter.kind] ?? filter.kind : null);
-              const noValue = filter.value == null;
-              const rolled =
-                filter.value == null
-                  ? 'no numeric roll'
-                  : filter.pseudo
-                    ? `rolled sum ${filter.value}`
-                    : `rolled ${filter.value}`;
-              const title = filter.derived
-                ? `${filter.text} — calculated ${filter.value != null ? formatDerivedValue(filter.value) : '—'} from ${filter.contributors?.join(' ') ?? 'item properties'}. The min box starts at the profile percentage of this value. ${
-                    filter.enabled ? 'Included' : 'Excluded'
-                  }; tick to include and search immediately, or edit min / max then Apply.`
-                : `${filter.text} — ${rolled}. ${
-                    filter.enabled ? 'Included' : 'Excluded'
-                  }; edit min / max, leave a box blank for no limit.`;
-              const setBound = (field: 'min' | 'max', raw: string) => {
-                const parsed = parseBound(raw);
-                if (parsed !== null) onUpdate(filter.key, { [field]: parsed });
-              };
-              return (
-                <div
-                  key={filter.key}
-                  className={cx(
-                    'hud-affix',
-                    filter.enabled && 'is-on',
-                    filter.pseudo && 'is-pseudo',
-                    filter.derived && 'is-derived',
-                  )}
-                >
-                  <input
-                    type="checkbox"
-                    className="checkbox hud-affix__check"
-                    checked={filter.enabled}
-                    disabled={busy}
-                    onChange={(e) => onUpdate(filter.key, { enabled: e.target.checked })}
-                    aria-label={`Include ${label}`}
-                    title={filter.enabled ? 'Exclude this affix from the search' : 'Include this affix in the search'}
-                  />
-                  <div className="hud-affix__label" title={title}>
-                    <span className="hud-affix__name">{label}</span>
-                    {filter.derived && filter.value != null && (
-                      <span
-                        className="hud-affix__calc"
-                        title="Calculated from the item's shown damage (quality and local modifiers already included) × attacks per second, before tolerance scaling"
-                      >
-                        = {formatDerivedValue(filter.value)}
-                      </span>
-                    )}
-                    {tag && <span className={cx('hud-affix__tag', filter.pseudo && 'is-pseudo')}>{tag}</span>}
-                  </div>
-                  <input
-                    type="number"
-                    step="any"
-                    inputMode="decimal"
-                    className="hud-affix__num"
-                    value={filter.min ?? ''}
-                    placeholder={noValue ? 'flag' : 'min'}
-                    disabled={busy || noValue}
-                    onChange={(e) => setBound('min', e.target.value)}
-                    onFocus={(e) => e.target.select()}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && isDirty && !busy) {
-                        e.preventDefault();
-                        onApply();
-                      }
-                    }}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      onUpdate(filter.key, { min: undefined });
-                    }}
-                    aria-label={`${label} minimum`}
-                    title={`Minimum ${label} (blank = no minimum, right-click to clear)`}
-                  />
-                  <span className="hud-affix__dash" aria-hidden="true">
-                    –
-                  </span>
-                  <input
-                    type="number"
-                    step="any"
-                    inputMode="decimal"
-                    className="hud-affix__num"
-                    value={filter.max ?? ''}
-                    placeholder={noValue ? '—' : 'max'}
-                    disabled={busy || noValue}
-                    onChange={(e) => setBound('max', e.target.value)}
-                    onFocus={(e) => e.target.select()}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && isDirty && !busy) {
-                        e.preventDefault();
-                        onApply();
-                      }
-                    }}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      onUpdate(filter.key, { max: undefined });
-                    }}
-                    aria-label={`${label} maximum`}
-                    title={`Maximum ${label} (blank = no maximum, right-click to clear)`}
-                  />
-                </div>
-              );
-            })}
-          </div>
-          <div className="hud-affixes__foot">
-            <span className="hud-affixes__hint">
-              {isDirty ? (
-                <>
-                  <span className="unsaved-dot">Ranges edited</span> — apply to refresh listings.
-                </>
-              ) : tolerance === 100 ? (
-                'Exact rolled minimums (100%) are active.'
-              ) : tolerance != null ? (
-                `Minimums set to ${tolerance}% of each roll. Leave a box blank for no limit.`
-              ) : (
-                'Edit min / max, tick affixes to include them. Blank means any value.'
-              )}
-            </span>
-            <button
-              type="button"
-              className="btn btn--gold btn--sm hud-affixes__apply"
-              onClick={onApply}
-              disabled={!isDirty || busy}
-              title="Run the search again with the edited affix ranges"
-            >
-              {busy ? <Spinner size={12} /> : <Search size={13} />}
-              Apply &amp; search
-            </button>
-          </div>
-        </>
-      )}
-    </section>
-  );
-}
-
-// ───────────────────────────── Preview backdrop ─────────────────────────────
-
-function PreviewGameBackdrop() {
-  return (
-    <div className="game-backdrop" aria-hidden="true">
-      <div className="game-backdrop__vignette" />
-      <div className="game-backdrop__hud">
-        <div className="fake-orbs">
-          <div className="fake-orb fake-orb--life" />
-          <div className="fake-orb fake-orb--mana" />
-          <div className="fake-flasks">
-            <span />
-            <span />
-            <span />
-            <span />
-            <span />
-          </div>
-        </div>
-        <div className="fake-bar">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <span key={i} />
-          ))}
-        </div>
-        <div className="fake-minimap">
-          <div className="fake-minimap__terrain" />
-          <span className="fake-minimap__pin" />
-        </div>
-        <div className="fake-chat">
-          <div>#&lt;Conquerors of Wraeclast&gt; Welcome to Wraeclast, Exile.</div>
-          <div className="fake-chat__whisper">@From Kayn_Buyer: Hi, I would like to buy your Headhunter Heavy Belt listed for 280 divine…</div>
-          <div>#&lt;Trade&gt; WTB Expert Sapphire Ring, paying well.</div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ───────────────────────────── Overlay tools ─────────────────────────────
-
-function OverlayTools({ onOpenApp }: { onOpenApp: () => void }) {
-  const app = useApp();
-  const { overview, game } = app;
-  const defaults = game === 'poe1' ? { from: 'chaos', to: 'divine' } : { from: 'divine', to: 'chaos' };
-  const [from, setFrom] = useState(defaults.from);
-  const [to, setTo] = useState(defaults.to);
-  const [amountText, setAmountText] = useState('1');
-  const [macroTick, setMacroTick] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
-  const [running, setRunning] = useState(false);
-  const startRef = useRef(0);
-  const rafRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    const next = game === 'poe1' ? { from: 'chaos', to: 'divine' } : { from: 'divine', to: 'chaos' };
-    setFrom(next.from);
-    setTo(next.to);
-  }, [game]);
-
-  useEffect(() => {
-    if (!running) return;
-    startRef.current = performance.now() - elapsed;
-    const tick = () => {
-      setElapsed(performance.now() - startRef.current);
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    rafRef.current = requestAnimationFrame(tick);
-    return () => {
-      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running]);
-
-  // Refresh macros when the Tools tab mounts.
-  useEffect(() => {
-    setMacroTick((v) => v + 1);
-  }, []);
-
-  const items = useMemo(() => (overview ? overview.items.filter((i) => i.primaryValue > 0) : []), [overview]);
-  const ids = new Set(items.map((i) => i.id));
-  const activeFrom = ids.has(from) ? from : items[0]?.id ?? '';
-  const activeTo = ids.has(to) && to !== activeFrom ? to : items.find((i) => i.id !== activeFrom)?.id ?? '';
-  const amount = Number(amountText);
-  const result = overview && activeFrom && activeTo && Number.isFinite(amount) ? convertCurrency(Math.max(0, amount), activeFrom, activeTo, overview) : null;
-  const macros = useMemo(() => readStored('toolbox.macros', defaultMacros()).slice(0, 6), [macroTick]);
-
-  return (
-    <div className="hud-pane hud-tools">
-      <div className="hud-tool-card">
-        <div className="hud-tool-card__title">
-          <ArrowLeftRight size={14} /> Quick convert
-        </div>
-        {overview ? (
-          <>
-            <div className="hud-convert">
-              <input
-                type="number"
-                min={0}
-                step="any"
-                value={amountText}
-                onChange={(e) => setAmountText(e.target.value)}
-                onFocus={(e) => e.target.select()}
-                aria-label="Amount"
-              />
-              <select value={activeFrom} onChange={(e) => setFrom(e.target.value)} aria-label="From currency">
-                {items.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.name}
-                  </option>
-                ))}
-              </select>
-              <span className="hud-convert__arrow">→</span>
-              <select value={activeTo} onChange={(e) => setTo(e.target.value)} aria-label="To currency">
-                {items
-                  .filter((i) => i.id !== activeFrom)
-                  .map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.name}
-                    </option>
-                  ))}
-              </select>
-            </div>
-            <div className="hud-convert__result">
-              {result != null ? `${formatAmount(result)} ${shortCurrency(activeTo)}` : '—'}
-              {overview && (
-                <span className="muted">
-                  1 {shortCurrency(activeFrom)} = {formatAmount(convertCurrency(1, activeFrom, activeTo, overview) ?? 0)} {shortCurrency(activeTo)}
-                </span>
-              )}
-            </div>
-          </>
-        ) : (
-          <div className="hud-muted">Loading exchange rates…</div>
-        )}
-      </div>
-
-      <div className="hud-tool-card">
-        <div className="hud-tool-card__title">
-          <Clock3 size={14} /> Stopwatch
-          <span className="hud-stopwatch">{formatClock(elapsed)}</span>
-        </div>
-        <div className="hud-stopwatch-actions">
-          <button type="button" className={cx('btn', 'btn--sm', running ? 'btn--outline' : 'btn--gold')} onClick={() => setRunning((v) => !v)}>
-            {running ? <Pause size={13} /> : <Play size={13} />}
-            {running ? 'Pause' : elapsed > 0 ? 'Resume' : 'Start'}
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            onClick={() => {
-              setRunning(false);
-              setElapsed(0);
-            }}
-          >
-            <RotateCcw size={13} /> Reset
-          </button>
-        </div>
-      </div>
-
-      <div className="hud-tool-card">
-        <div className="hud-tool-card__title">
-          <Wrench size={14} /> Quick macros
-        </div>
-        <div className="hud-macro-grid">
-          {macros.map((macro) => (
-            <button
-              key={macro.id}
-              type="button"
-              className="hud-macro"
-              title={macro.hotkey ? `${macro.text} · hotkey ${macro.hotkey}` : macro.text}
-              onClick={() => void sendToGame(macro.text).then((res) => app.pushToast(res === 'sent' ? `Sent ${macro.text}` : res === 'copied' ? `Copied ${macro.text}` : 'Could not copy macro', res === 'failed' ? 'error' : 'success'))}
-            >
-              <Send size={12} /> {macro.label}
-            </button>
-          ))}
-        </div>
-        <div className="hud-footnote">
-          <RefreshCw size={11} /> Manage macros, stash regexes and notes in the Toolbox.
-        </div>
-      </div>
-
-      <button type="button" className="btn btn--outline btn--block" onClick={onOpenApp}>
-        <MonitorUp size={14} /> Open the full app
-      </button>
-    </div>
-  );
-}
-
-function offerFromListingForOverlay(listing: PricedListing, game: GameId, league: string) {
-  const item = listing.item;
-  const name = item.name || item.typeLine;
-  const label = item.name && item.typeLine && item.name !== item.typeLine ? `${item.name} ${item.typeLine}` : name;
-  const message =
-    listing.whisper ||
-    `@${listing.account.ign || listing.account.name} Hi, I would like to buy your ${label}${
-      listing.price ? ` listed for ${formatPrice(listing.price.amount, listing.price.currency)}` : ''
-    } in ${league}.`;
-  return {
-    game,
-    league,
-    direction: 'out' as const,
-    buyer: listing.account.ign || listing.account.name,
-    item: label,
-    priceAmount: listing.price?.amount ?? 0,
-    priceCurrency: listing.price?.currency ?? '',
-    message,
-    receivedAt: Date.now(),
-    status: 'invited' as const,
-    source: 'listing' as const,
-  };
-}

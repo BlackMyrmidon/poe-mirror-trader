@@ -162,7 +162,7 @@ function FilterRow({
             {filter.derived && filter.value != null && (
               <span
                 className="tag tag--calc"
-                title="Calculated from the item's shown damage (quality and local modifiers already included) × attacks per second. Ticking this row fills the calculated value into the min box and searches immediately."
+                title="Calculated from the item's shown damage (quality and local modifiers already included) × attacks per second. The min box previews this exact value; ticking this row enables it and searches immediately."
               >
                 = {formatDerivedValue(filter.value)}
               </span>

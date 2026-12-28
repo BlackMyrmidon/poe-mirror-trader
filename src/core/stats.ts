@@ -432,8 +432,9 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
       Number(Boolean(b.pseudo)) - Number(Boolean(a.pseudo)) ||
       b.weight - a.weight,
   );
-  // Derived DPS / defence thresholds are appended grayed out and disabled; the
-  // user opts in to them individually (never auto-enabled by any profile).
+  // Derived DPS / defence thresholds are appended grayed out and disabled with
+  // their exact calculated value previewed in the min box; the user opts in to
+  // them individually (never auto-enabled by any profile).
   const derived = deriveEquipmentFilters(item, profile);
   filters.push(...finalList, ...derived);
 

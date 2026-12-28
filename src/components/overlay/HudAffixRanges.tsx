@@ -91,7 +91,7 @@ export function HudAffixRanges({
                     ? `rolled sum ${filter.value}`
                     : `rolled ${filter.value}`;
               const title = filter.derived
-                ? `${filter.text} — calculated ${filter.value != null ? formatDerivedValue(filter.value) : '—'} from ${filter.contributors?.join(' ') ?? 'item properties'}. Ticking this row fills the calculated value into the min box and searches immediately; edit min / max or use the Within chips to adjust. ${
+                ? `${filter.text} — calculated ${filter.value != null ? formatDerivedValue(filter.value) : '—'} from ${filter.contributors?.join(' ') ?? 'item properties'}. The min box previews the exact calculated value; ticking this row searches with it immediately. Edit min / max or use the Within chips to adjust. ${
                     filter.enabled ? 'Included' : 'Excluded'
                   }.`
                 : `${filter.text} — ${rolled}. ${

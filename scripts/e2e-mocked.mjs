@@ -219,16 +219,16 @@ try {
   );
   assert(derived.length === 2, 'weapon shows Physical DPS and Elemental DPS rows');
   assert(
-    derived[0].text?.includes('= 345.95') && derived[0].min === '294',
-    'Physical DPS shows raw 345.95 with Quick min 294',
+    derived[0].text?.includes('= 345.95') && derived[0].min === '345.95',
+    'Physical DPS previews the exact calculated value 345.95 in the min box',
   );
   assert(
     /quality & mods incl/.test(derived[0].contrib || ''),
     'Physical DPS contributor explains quality/modifiers are included',
   );
   assert(
-    derived[1].text?.includes('= 70.55') && derived[1].min === '59.9',
-    'Elemental DPS shows raw 70.55 with Quick min 59.9',
+    derived[1].text?.includes('= 70.55') && derived[1].min === '70.55',
+    'Elemental DPS previews the exact calculated value 70.55 in the min box',
   );
   assert(
     derived.every((row) => row.checked === false && row.opacity === '0.55'),
@@ -386,6 +386,19 @@ try {
   assert(
     searches.at(-1)?.body?.query?.query?.filters?.trade_filters?.filters?.indexed === undefined,
     'overlay listed age Any ignores listing age',
+  );
+
+  console.log('Overlay sample cycling');
+  const overlaySample = page.locator('.hud-actions button', { hasText: 'Sample' });
+  const sampleNames = [];
+  for (let i = 0; i < 4; i++) {
+    await overlaySample.click();
+    await page.waitForTimeout(600);
+    sampleNames.push(await page.locator('.hud-item__name').innerText());
+  }
+  assert(
+    sampleNames.join(',') === 'Doom Loop,Headhunter,Divine Orb,Doom Loop',
+    'overlay Sample cycles through Rare Ring, Unique Belt, Currency and back',
   );
 
   console.log('Settings: hotkeys reference and recorder');

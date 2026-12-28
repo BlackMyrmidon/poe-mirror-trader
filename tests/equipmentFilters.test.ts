@@ -62,14 +62,14 @@ describe('equipment threshold filters (pseudo DPS / defences)', () => {
     expect(derived.map((f) => f.text)).toEqual(['Physical DPS', 'Elemental DPS']);
     expect(derived.every((f) => f.derived && f.pseudo && !f.enabled)).toBe(true);
     const phys = derived.find((f) => f.tradeFilterId === 'pdps')!;
-    // (40+120)/2 * 1.60 = 128; DPS keeps a decimal (128 * 0.85 = 108.8)
+    // (40+120)/2 * 1.60 = 128; the disabled preview shows the exact value.
     expect(phys.value).toBe(128);
-    expect(phys.min).toBe(108.8);
+    expect(phys.min).toBe(128);
     expect(phys.tradeGroup).toBe('equipment_filters');
     const ele = derived.find((f) => f.tradeFilterId === 'edps')!;
     // ((10+20)/2 + (30+50)/2) * 1.60 = 55 * 1.60 = 88
     expect(ele.value).toBe(88);
-    expect(ele.min).toBe(74.8);
+    expect(ele.min).toBe(88);
     expect(ele.contributors?.[0]).toBe('10–20, 30–50 elemental (mods incl.) × 1.6 APS = 88 DPS');
   });
 
@@ -83,9 +83,12 @@ describe('equipment threshold filters (pseudo DPS / defences)', () => {
       // They are appended after the regular modifier rows.
       expect(built.filters.slice(-2).every((f) => f.derived)).toBe(true);
     }
-    // Exact profile sets min to the full calculated value when the user enables it.
-    const exact = buildStatFilters(item, [], 'exact');
-    expect(exact.filters.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(128);
+    // Every profile previews the exact calculated value (no 85%/65% surprise).
+    for (const profile of ['quick', 'broad', 'exact'] as const) {
+      const built = buildStatFilters(item, [], profile);
+      expect(built.filters.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(128);
+      expect(built.filters.find((f) => f.tradeFilterId === 'edps')?.min).toBe(88);
+    }
   });
 
   it('scales derived filters with the 75–100% tolerance helper', () => {
@@ -107,8 +110,8 @@ describe('equipment threshold filters (pseudo DPS / defences)', () => {
     );
     const query = buildTradeQuery(item, enabled, { profile: 'quick' });
     const filters = query.query.filters as any;
-    expect(filters.equipment_filters.filters.pdps).toEqual({ min: 108.8 });
-    expect(filters.equipment_filters.filters.edps).toEqual({ min: 74.8 });
+    expect(filters.equipment_filters.filters.pdps).toEqual({ min: 128 });
+    expect(filters.equipment_filters.filters.edps).toEqual({ min: 88 });
     expect(query.query.stats[0].filters).toEqual([]);
     // Editable max values are passed through too.
     const withMax = enabled.map((f) => (f.tradeFilterId === 'pdps' ? { ...f, min: 100, max: 150 } : f));
@@ -116,7 +119,7 @@ describe('equipment threshold filters (pseudo DPS / defences)', () => {
     expect((q2.query.filters as any).equipment_filters.filters.pdps).toEqual({ min: 100, max: 150 });
   });
 
-  it('shows the actual calculated DPS and keeps Quick min at 85% (Soul Skewer example)', () => {
+  it('shows the exact calculated DPS in the min preview (Soul Skewer example)', () => {
     const item = parseItem(`Item Class: Daggers
 Rarity: Rare
 Soul Skewer
@@ -145,10 +148,13 @@ Item Level: 80`);
     expect(exactEle.value).toBe(70.55);
     expect(exactEle.min).toBe(70.55);
     const quick = deriveEquipmentFilters(item, 'quick');
-    // Quick 85%: 345.95 * 0.85 = 294.0575 -> 294.0; 70.55 * 0.85 = 59.9675 -> 59.9
-    expect(quick.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(294);
-    expect(quick.find((f) => f.tradeFilterId === 'edps')?.min).toBe(59.9);
-    // The 100% tolerance chip restores the full calculated value.
+    // Every profile previews the exact calculated value in the min box.
+    expect(quick.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(345.95);
+    expect(quick.find((f) => f.tradeFilterId === 'edps')?.min).toBe(70.55);
+    // The 85% tolerance chip scales both thresholds; 100% keeps the full value.
+    const loosened = applyTolerance(quick, 85);
+    expect(loosened.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(294);
+    expect(loosened.find((f) => f.tradeFilterId === 'edps')?.min).toBe(59.9);
     const full = applyTolerance(quick, 100);
     expect(full.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(345.95);
     expect(full.find((f) => f.tradeFilterId === 'edps')?.min).toBe(70.55);
@@ -160,7 +166,7 @@ Item Level: 80`);
     expect(derived.map((f) => f.text)).toEqual(['Elemental DPS']);
     // (33+66)/2 * 1.50 = 74.25 (two decimals kept)
     expect(derived[0].value).toBe(74.25);
-    expect(derived[0].min).toBe(63.1);
+    expect(derived[0].min).toBe(74.25);
   });
 
   it('uses quality-adjusted hit damage and displayed attack speed (no double quality)', () => {
@@ -191,10 +197,12 @@ Item Level: 76`);
     expect(ele.value).toBe(68.4);
     expect(ele.min).toBe(68.4);
     expect(ele.contributors?.[0]).toBe('39–75 elemental (mods incl.) × 1.2 APS = 68.4 DPS');
-    // Quick scaling keeps one decimal: 279.6 * 85% = 237.66 -> 237.6.
+    // Quick previews the exact value too; the 85% chip scales to 237.6 / 58.1.
     const quick = deriveEquipmentFilters(item, 'quick');
-    expect(quick.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(237.6);
-    expect(quick.find((f) => f.tradeFilterId === 'edps')?.min).toBe(58.1);
+    expect(quick.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(279.6);
+    expect(quick.find((f) => f.tradeFilterId === 'edps')?.min).toBe(68.4);
+    expect(applyTolerance(quick, 85).find((f) => f.tradeFilterId === 'pdps')?.min).toBe(237.6);
+    expect(applyTolerance(quick, 85).find((f) => f.tradeFilterId === 'edps')?.min).toBe(58.1);
     // Lightning/Fire damage lines with element annotations are also counted.
     const lightning = parseItem(`Item Class: Bows
 Rarity: Rare
@@ -228,9 +236,9 @@ Item Level: 80`);
     const query = buildTradeQuery(item, enabled, { profile: 'quick' });
     const filters = query.query.filters as any;
     expect(filters.armour_filters.filters).toEqual({
-      ar: { min: Math.floor(1250 * 0.85) },
-      ev: { min: Math.floor(640 * 0.85) },
-      es: { min: Math.floor(210 * 0.85) },
+      ar: { min: 1250 },
+      ev: { min: 640 },
+      es: { min: 210 },
     });
     expect(filters.equipment_filters).toBeUndefined();
     expect(filters.weapon_filters).toBeUndefined();
@@ -271,16 +279,16 @@ Item Level: 82`);
     ]);
     expect(derived.every((f) => !f.enabled && f.derived)).toBe(true);
     const block = derived.find((f) => f.tradeFilterId === 'block')!;
-    expect(block.min).toBe(Math.floor(25 * 0.85));
+    expect(block.min).toBe(25);
     expect(block.tradeGroup).toBe('equipment_filters');
     const enabled = derived.map((f) => ({ ...f, enabled: true }));
     const query = buildTradeQuery(shield, enabled, { profile: 'quick' });
     const filters = query.query.filters as any;
     expect(filters.equipment_filters.filters).toEqual({
-      ar: { min: Math.floor(112 * 0.85) },
-      ev: { min: Math.floor(102 * 0.85) },
-      es: { min: Math.floor(45 * 0.85) },
-      block: { min: Math.floor(25 * 0.85) },
+      ar: { min: 112 },
+      ev: { min: 102 },
+      es: { min: 45 },
+      block: { min: 25 },
     });
     // 75–100% tolerance scales block chance like every other numeric filter.
     const scaled = applyTolerance(derived, 80).find((f) => f.tradeFilterId === 'block');
@@ -308,8 +316,8 @@ Item Level: 85`);
       { profile: 'quick' },
     );
     const f1 = q1.query.filters as any;
-    expect(f1.armour_filters.filters.block).toEqual({ min: Math.floor(43 * 0.85) });
-    expect(f1.armour_filters.filters.es).toEqual({ min: Math.floor(226 * 0.85) });
+    expect(f1.armour_filters.filters.block).toEqual({ min: 43 });
+    expect(f1.armour_filters.filters.es).toEqual({ min: 226 });
     expect(f1.equipment_filters).toBeUndefined();
   });
 

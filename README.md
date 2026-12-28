@@ -92,6 +92,8 @@ Hotkeys are registered **only while a Path of Exile window is the foreground win
 
 > **Display mode:** use *Windowed Fullscreen* (borderless) or *Windowed* in Path of Exile so the overlay can draw above the game. Exclusive fullscreen bypasses desktop compositing and will hide any external overlay. If the game runs as administrator, start Exile Trader as administrator too so it can read the clipboard and simulate hotkeys.
 
+> **Taskbar & tray:** the dashboard shows in the Windows taskbar while open. Closing it hides Exile Trader to the **system tray** (notification-area icon) instead of leaving a headless process. Click the tray icon or launch Exile Trader again to reopen the dashboard; right-click the tray icon for **Open Exile Trader**, **Toggle overlay** and **Quit Exile Trader**.
+
 ### Customizing the similar-item search from the Ctrl + D overlay
 
 When an item opens in the overlay, the **Affix ranges** panel lists every modifier that matched the official trade stats (enabled affixes first, with pseudo sums and tiers tagged):
@@ -215,14 +217,14 @@ An optional end-to-end browser smoke test is included: `npm run smoke` (Playwrig
 
 ## Status & roadmap
 
-Version **0.2.0** implements the full main workflow, including editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches. Honest notes on scope:
+Version **0.2.1** implements the full main workflow, including editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, plus a system tray icon and close-to-tray dashboard behaviour. Honest notes on scope:
 
 - **Instant estimates are live-listing based**, not a trained sale-history model. There is no public sale-history API for rare items, so Exile Trader shows the evidence (listings, range, modifier factors) instead of hiding it behind a single opaque number.
 - **No OCR / image recognition.** PoE 2 Well of Souls, Expedition Logbooks and Ritual Favours scanning are not included; they need reliable screenshot capture and per-patch image models.
 - **Service Board** is not included; it requires a moderated backend and provider reputation data.
 - **Live Watch uses polling every 15 seconds** rather than the private trade-site WebSocket. It is deliberately rate-limit friendly and works without cookies.
 - **PoE 2 has no public stash API**, so Stash Tracker for PoE 2 relies on Price Check / manual entries rather than automatic tab imports.
-- **Localization** is English-only in 0.2.
+- **Localization** is English-only in 0.2.1.
 - Planned: multi-language item parser (the parser is string-based and ready for translations), saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional account login for private leagues, and a signed release pipeline.
 
 ---

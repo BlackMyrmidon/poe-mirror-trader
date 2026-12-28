@@ -1,4 +1,15 @@
-import { app, BrowserWindow, clipboard, globalShortcut, ipcMain, screen, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  globalShortcut,
+  ipcMain,
+  Menu,
+  nativeImage,
+  screen,
+  shell,
+  Tray,
+} from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -31,6 +42,7 @@ const DEFAULT_CONFIG: HostConfig = {
 };
 
 let mainWindow: BrowserWindow | null = null;
+let tray: Tray | null = null;
 let overlayWindow: BrowserWindow | null = null;
 let overlayVisible = false;
 let overlayShownOverGame = false;
@@ -531,10 +543,7 @@ function setupIpc(): void {
     return true;
   });
   ipcMain.handle('dashboard:show', () => {
-    if (!mainWindow) return false;
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.show();
-    mainWindow.focus();
+    showMainWindow();
     return true;
   });
   ipcMain.handle('clipboard:copy', (_event, text: unknown) => {
@@ -583,6 +592,129 @@ function sendToAll(channel: string, payload: unknown): void {
   }
 }
 
+// ───────────────────────────── Window, tray & icon ─────────────────────────────
+
+function resolveIconPath(): string | undefined {
+  const candidates = [
+    process.resourcesPath ? path.join(process.resourcesPath, 'icon.png') : '',
+    path.join(__dirname, '..', 'build', 'icon.png'),
+    path.join(__dirname, '..', 'dist', 'icon.png'),
+  ].filter(Boolean) as string[];
+  return candidates.find((candidate) => {
+    try {
+      return fs.existsSync(candidate);
+    } catch {
+      return false;
+    }
+  });
+}
+
+function createAppIcon(size?: number) {
+  const iconPath = resolveIconPath();
+  if (!iconPath) return undefined;
+  try {
+    let image = nativeImage.createFromPath(iconPath);
+    if (image.isEmpty()) return undefined;
+    if (size) image = image.resize({ width: size, height: size, quality: 'best' });
+    return image;
+  } catch {
+    return undefined;
+  }
+}
+
+function createMainWindow(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    showMainWindow();
+    return;
+  }
+  const icon = resolveIconPath();
+  mainWindow = new BrowserWindow({
+    width: 1460,
+    height: 940,
+    minWidth: 1040,
+    minHeight: 680,
+    show: false,
+    title: 'Exile Trader',
+    icon,
+    backgroundColor: '#0b0c11',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+    },
+  });
+  mainWindow.once('ready-to-show', () => {
+    if (!mainWindow) return;
+    mainWindow.show();
+    mainWindow.focus();
+  });
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  // Closing the dashboard hides it to the tray instead of leaving a headless
+  // process with no taskbar or tray icon. Quit from the tray menu.
+  mainWindow.on('close', (event) => {
+    if (quitting) return;
+    event.preventDefault();
+    mainWindow?.hide();
+  });
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+  void mainWindow.loadURL(dashboardUrl());
+}
+
+function showMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createMainWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function createTray(): void {
+  if (tray) return;
+  try {
+    const icon = createAppIcon(32);
+    if (!icon) {
+      console.warn('[tray] icon.png not found; tray icon will be unavailable.');
+      return;
+    }
+    tray = new Tray(icon);
+    tray.setToolTip('Exile Trader — PoE 1 & 2 trade overlay');
+    const menu = Menu.buildFromTemplate([
+      {
+        label: 'Open Exile Trader',
+        click: () => showMainWindow(),
+      },
+      {
+        label: 'Toggle overlay',
+        click: () => toggleOverlay(),
+      },
+      { type: 'separator' },
+      {
+        label: 'Quit Exile Trader',
+        click: () => {
+          quitting = true;
+          app.quit();
+        },
+      },
+    ]);
+    tray.setContextMenu(menu);
+    tray.on('click', () => showMainWindow());
+    tray.on('double-click', () => showMainWindow());
+  } catch (error) {
+    console.warn('[tray] Could not create tray icon:', error);
+    tray = null;
+  }
+}
+
 // ───────────────────────────── Startup ─────────────────────────────
 
 const gotLock = app.requestSingleInstanceLock();
@@ -590,11 +722,7 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.show();
-      mainWindow.focus();
-    }
+    showMainWindow();
   });
 
   app.whenReady().then(async () => {
@@ -617,33 +745,8 @@ if (!gotLock) {
       }
     }
 
-    mainWindow = new BrowserWindow({
-      width: 1460,
-      height: 940,
-      minWidth: 1040,
-      minHeight: 680,
-      show: false,
-      title: 'Exile Trader',
-      backgroundColor: '#0b0c11',
-      autoHideMenuBar: true,
-      webPreferences: {
-        preload: path.join(__dirname, 'preload.cjs'),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-        spellcheck: false,
-      },
-    });
-    mainWindow.once('ready-to-show', () => mainWindow?.show());
-    mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-      if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
-      return { action: 'deny' };
-    });
-    mainWindow.on('closed', () => {
-      mainWindow = null;
-    });
-    void mainWindow.loadURL(dashboardUrl());
-
+    createMainWindow();
+    createTray();
     createOverlayWindow();
 
     logWatcher = new ClientLogWatcher(
@@ -673,6 +776,12 @@ if (!gotLock) {
   app.on('before-quit', () => {
     quitting = true;
     try {
+      tray?.destroy();
+      tray = null;
+    } catch {
+      // ignore
+    }
+    try {
       gameWatcherProc?.kill();
     } catch {
       // ignore
@@ -692,6 +801,8 @@ if (!gotLock) {
   });
 
   app.on('window-all-closed', () => {
-    app.quit();
+    // With a tray icon the app keeps running in the background; without one
+    // (tray creation failed) fall back to normal quit-on-close behaviour.
+    if (!tray) app.quit();
   });
 }

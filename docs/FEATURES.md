@@ -124,6 +124,14 @@ Currency and stackable exchange items skip trade search. The estimate shows the 
 - The overlay is a separate transparent, frameless, always-on-top window positioned along the right edge of the display under the cursor. It hides when it loses focus (configurable). The renderer never receives Node access.
 - In the browser, **Preview overlay** renders the same HUD over a simulated game scene so you can explore it without launching Electron.
 
+### Taskbar, tray and restarting
+
+- The dashboard is a normal taskbar window with the Exile Trader icon. **Closing it hides it to the system tray** (notification area) instead of leaving a hidden process with no icon.
+- **Click the tray icon** (or launch Exile Trader again) to reopen the dashboard. Right-click for **Open Exile Trader**, **Toggle overlay** and **Quit Exile Trader**.
+- A second launch never starts a duplicate: it restores the already-running dashboard.
+- If the tray icon cannot be created (for example, on a stripped-down desktop session without a system tray), the app falls back to quitting when its windows close.
+- To fully exit, use **Quit Exile Trader** in the tray menu (or end the process from Task Manager if the tray is unavailable).
+
 ## Settings
 
 - Per-game display currency, default pricing profile, compact listings, live-watch chime, reduced motion.

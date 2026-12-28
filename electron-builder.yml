@@ -11,6 +11,9 @@ files:
   - "!**/*.map"
 asarUnpack:
   - node_modules/uiohook-napi/**
+extraResources:
+  - from: build/icon.png
+    to: icon.png
 extraMetadata:
   main: dist-electron/main.cjs
 npmRebuild: false

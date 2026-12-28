@@ -230,6 +230,12 @@ export function normalizeFetchEntry(entry: any): TradeListing | null {
     priceRaw && typeof priceRaw.amount === 'number' && priceRaw.currency
       ? { amount: priceRaw.amount, currency: String(priceRaw.currency) }
       : undefined;
+  const fee = typeof listing.fee === 'number' && Number.isFinite(listing.fee) ? listing.fee : undefined;
+  // Instant Buyout listings carry a gold fee / hideout token and no whisper;
+  // In Person listings always carry a whisper for the seller.
+  const instant = Boolean(
+    fee != null || listing.hideout_token || (!listing.whisper && listing.account?.online == null),
+  );
   return {
     id: String(entry.id ?? ''),
     price,
@@ -237,6 +243,8 @@ export function normalizeFetchEntry(entry: any): TradeListing | null {
     indexed: listing.indexed ? String(listing.indexed) : undefined,
     whisper: listing.whisper ? String(listing.whisper) : undefined,
     stash: listing.stash ? { name: listing.stash.name, x: listing.stash.x, y: listing.stash.y } : undefined,
+    ...(instant ? { instant: true } : {}),
+    ...(fee != null ? { fee } : {}),
     item: normalizeItem(entry.item),
     gone: Boolean(entry.gone),
   };

@@ -23,7 +23,7 @@ import { EmptyState, RateLimitBadge, Spinner } from '../components/Feedback';
 import { ItemTooltip, tooltipFromParsed } from '../components/ItemTooltip';
 import { ListingCard } from '../components/ListingCard';
 import { Sparkline } from '../components/Sparkline';
-import { GAMES, KIND_LABEL, PROFILES } from '../core/constants';
+import { GAMES, KIND_LABEL, LISTING_TYPES, PROFILES } from '../core/constants';
 import {
   adaptivePrice,
   cx,
@@ -487,17 +487,17 @@ function ProfileBar({
       </div>
       <div className="profile-bar__right">
         {isDirty && <span className="unsaved-dot">unsaved edits</span>}
-        <div className="segmented" role="group" aria-label="Listing type">
-          {(['online', 'any'] as ListingType[]).map((t) => (
+        <div className="segmented" role="group" aria-label="Seller listing type">
+          {LISTING_TYPES.map((t) => (
             <button
-              key={t}
+              key={t.id}
               type="button"
-              className={cx('segmented__btn', listingType === t && 'is-active')}
-              onClick={() => onListingType(t)}
+              className={cx('segmented__btn', listingType === t.id && 'is-active')}
+              onClick={() => onListingType(t.id)}
               disabled={busy}
-              title={t === 'online' ? 'Only listings from players who are online or AFK' : 'Include offline listings and older trade notes'}
+              title={t.hint}
             >
-              {t === 'online' ? 'Online' : 'Any'}
+              {t.label}
             </button>
           ))}
         </div>

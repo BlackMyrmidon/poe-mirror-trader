@@ -127,6 +127,8 @@ describe('normalizeFetchEntry', () => {
     expect(listing.price).toEqual({ amount: 280, currency: 'divine' });
     expect(listing.account.status).toBe('online');
     expect(listing.account.ign).toBe('Azeer');
+    expect(listing.instant).toBeUndefined();
+    expect(listing.fee).toBeUndefined();
     expect(listing.stash).toEqual({ name: 'sales', x: 6, y: 6 });
     expect(listing.item.name).toBe('Headhunter');
     expect(listing.item.typeLine).toBe('Heavy Belt');
@@ -151,6 +153,39 @@ describe('normalizeFetchEntry', () => {
     expect(offline.item.explicitMods).toEqual([]);
     expect(normalizeFetchEntry(null)).toBeNull();
     expect(normalizeFetchEntry({ id: 'no-item' })).toBeNull();
+  });
+
+  it('marks Instant Buyout listings and keeps the gold fee', () => {
+    const listing = normalizeFetchEntry({
+      id: 'instant-1',
+      listing: {
+        method: 'psapi',
+        indexed: '2026-12-28T10:19:53Z',
+        stash: { name: '5', x: 8, y: 11 },
+        price: { type: '~b/o', amount: 1, currency: 'regal' },
+        fee: 814,
+        account: { name: 'Genesis113#4072', online: null },
+      },
+      item: { typeLine: 'Sapphire Ring', baseType: 'Sapphire Ring', rarity: 'Normal' },
+    })!;
+    expect(listing.instant).toBe(true);
+    expect(listing.fee).toBe(814);
+    expect(listing.whisper).toBeUndefined();
+    expect(listing.account.name).toBe('Genesis113#4072');
+
+    // hideout_token also identifies an Instant Buyout listing when no fee is sent.
+    const tokenOnly = normalizeFetchEntry({
+      id: 'instant-2',
+      listing: {
+        indexed: '2026-12-28T10:19:53Z',
+        price: { type: '~b/o', amount: 2, currency: 'divine' },
+        hideout_token: 'abc123',
+        account: { name: 'Seller#1', online: null },
+      },
+      item: { typeLine: 'Sapphire Ring', rarity: 'Rare' },
+    })!;
+    expect(tokenOnly.instant).toBe(true);
+    expect(tokenOnly.fee).toBeUndefined();
   });
 });
 

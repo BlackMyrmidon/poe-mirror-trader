@@ -1,5 +1,6 @@
 import { CATEGORY_TO_TRADE_OPTION } from './constants';
 import type {
+  ListingType,
   ParsedItem,
   ProfileId,
   StatFilter,
@@ -8,7 +9,7 @@ import type {
 
 export interface BuildQueryOptions {
   profile: ProfileId;
-  listingType?: 'online' | 'securable' | 'available' | 'any';
+  listingType?: ListingType;
   currency?: string;
   priceMin?: number;
   priceMax?: number;
@@ -38,7 +39,7 @@ function setFilter(
 }
 
 export function emptyTradeQuery(
-  listingType: BuildQueryOptions['listingType'] = 'online',
+  listingType: ListingType = 'online',
 ): TradeQuery {
   return {
     query: {

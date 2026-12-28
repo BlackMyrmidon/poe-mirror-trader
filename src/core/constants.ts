@@ -2,6 +2,7 @@ import type {
   AppSettings,
   GameId,
   ItemCategory,
+  ListingType,
   ProfileId,
   Rarity,
 } from './types';
@@ -200,6 +201,34 @@ export const KIND_LABEL: Record<string, string> = {
   pseudo: 'Pseudo',
 };
 
+/**
+ * Seller status options for trade searches, matching the official trade site.
+ * `available` = Instant Buyout or In Person (both); `securable` = Instant
+ * Buyout only; `online` = In Person from online sellers; `any` = everything.
+ */
+export const LISTING_TYPES: Array<{ id: ListingType; label: string; hint: string }> = [
+  {
+    id: 'online',
+    label: 'In Person',
+    hint: 'In Person only — online sellers you whisper and trade with in game',
+  },
+  {
+    id: 'securable',
+    label: 'Instant',
+    hint: "Instant Buyout only — buy from the seller's hideout merchant, even while the seller is offline",
+  },
+  {
+    id: 'available',
+    label: 'Both',
+    hint: 'Instant Buyout and In Person listings from online sellers',
+  },
+  {
+    id: 'any',
+    label: 'Any',
+    hint: 'Any listing, including offline sellers and older trade notes',
+  },
+];
+
 export const DEFAULT_RULES: string[] = [
   'One server action per key press.',
   'Clipboard and Client.txt are the only game inputs — no memory reading, no injection.',
@@ -274,6 +303,28 @@ export function tradeWebUrl(game: GameId, league: string, queryId?: string): str
       ? `${TRADE_SITE_BASE}/trade/search/${l}`
       : `${TRADE_SITE_BASE}/trade2/search/poe2/${l}`;
   return queryId ? `${base}/${queryId}` : base;
+}
+
+/**
+ * Official trade-site URL showing the given seller's listings (using the
+ * stateless `?q=` search payload). For Instant Buyout listings the seller's
+ * page carries the site's "Travel to Hideout" action.
+ */
+export function tradeSellerUrl(game: GameId, league: string, account: string): string {
+  const l = encodeURIComponent(league);
+  const base =
+    game === 'poe1'
+      ? `${TRADE_SITE_BASE}/trade/search/${l}`
+      : `${TRADE_SITE_BASE}/trade2/search/poe2/${l}`;
+  const payload = {
+    query: {
+      status: { option: 'any' },
+      stats: [{ type: 'and', filters: [] }],
+      filters: { trade_filters: { filters: { account: { input: account } } } },
+    },
+    sort: { price: 'asc' },
+  };
+  return `${base}?q=${encodeURIComponent(JSON.stringify(payload))}`;
 }
 
 export function ninjaBase(game: GameId): string {

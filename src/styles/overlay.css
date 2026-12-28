@@ -374,6 +374,25 @@ html.overlay-window #root {
   gap: 6px;
 }
 
+.hud-seller-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 0.68rem;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.hud-seller-filter select {
+  padding: 5px 22px 5px 8px;
+  font-size: 0.71rem;
+  background-color: rgba(7, 8, 12, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-soft);
+}
+
 .hud-paste {
   display: flex;
   flex-direction: column;

@@ -26,6 +26,7 @@ import { buildTradeQuery } from '../core/tradeQuery';
 import type {
   ExchangeItem,
   GameId,
+  ListingType,
   ParsedItem,
   ProfileId,
   RateLimitInfo,
@@ -38,7 +39,7 @@ import { api } from '../lib/api';
 import { useApp } from './AppContext';
 
 export type CheckStage = 'idle' | 'parsing' | 'searching' | 'fetching' | 'done' | 'error';
-export type ListingType = 'online' | 'any';
+export type { ListingType } from '../core/types';
 
 interface PriceCheckContextValue {
   rawText: string;
@@ -127,7 +128,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
   const [parsed, setParsed] = useState<ParsedItem | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
   const [profile, setProfile] = useState<ProfileId>(settings.defaultProfile ?? 'quick');
-  const [listingType, setListingType] = useState<ListingType>('online');
+  const [listingType, setListingType] = useState<ListingType>('available');
   const [filters, setFilters] = useState<StatFilter[]>([]);
   const [unmatched, setUnmatched] = useState<UnmatchedMod[]>([]);
   const [rawListings, setRawListings] = useState<TradeListing[]>([]);

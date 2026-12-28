@@ -50,7 +50,8 @@
   gap: 6px 12px;
 }
 
-.trade-link-btn {
+.trade-link-btn,
+.listing-card__seller-link {
   text-decoration: none;
 }
 

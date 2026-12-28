@@ -1,5 +1,8 @@
 export type GameId = 'poe1' | 'poe2';
 
+/** Trade-site seller status options: In Person, Instant Buyout, both, or any. */
+export type ListingType = 'online' | 'securable' | 'available' | 'any';
+
 export type Rarity =
   | 'normal'
   | 'magic'
@@ -137,7 +140,7 @@ export type ProfileId = 'quick' | 'crafting' | 'broad' | 'exact';
 
 export interface TradeQuery {
   query: {
-    status: { option: 'online' | 'securable' | 'available' | 'any' };
+    status: { option: ListingType };
     name?: string;
     type?: string;
     term?: string;
@@ -215,6 +218,10 @@ export interface TradeListing {
   indexed?: string;
   whisper?: string;
   stash?: { name?: string; x?: number; y?: number };
+  /** True for Instant Buyout listings (no whisper; buy at the seller's hideout). */
+  instant?: boolean;
+  /** Gold fee for Instant Buyout listings, when the trade API provides it. */
+  fee?: number;
   item: NormalizedTradeItem;
   gone?: boolean;
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ChevronDown, Clock3, Copy, MessageSquareText, Sparkles } from 'lucide-react';
+import { ChevronDown, Clock3, Copy, ExternalLink, MessageSquareText, Sparkles } from 'lucide-react';
+import { tradeSellerUrl } from '../core/constants';
 import type { PricedListing } from '../core/pricing';
 import {
   adaptivePrice,
@@ -64,6 +65,13 @@ export function ListingCard({
       : listing.account.status === 'afk'
         ? 'afk'
         : 'offline';
+  // Instant Buyout listings are bought at the seller's hideout merchant rather
+  // than whispered; link to the seller's trade page where "Travel to Hideout" lives.
+  const sellerUrl =
+    listing.instant && overview ? tradeSellerUrl(overview.game, overview.league, listing.account.name) : null;
+  const instantTitle = listing.instant
+    ? `Instant Buyout${listing.fee != null ? ` · gold fee ${listing.fee.toLocaleString('en-US')}` : ''} — buy at the seller's hideout`
+    : undefined;
 
   return (
     <div
@@ -125,6 +133,11 @@ export function ListingCard({
             </div>
             {showSubtitle && <div className="listing-card__subtitle">{item.typeLine}</div>}
             <div className="listing-card__badges">
+              {listing.instant && (
+                <span className="mini-badge mini-badge--instant" title={instantTitle}>
+                  instant{listing.fee != null ? ` · ${listing.fee.toLocaleString('en-US')}g` : ''}
+                </span>
+              )}
               {item.corrupted && <span className="mini-badge mini-badge--danger">corrupted</span>}
               {item.ilvl != null && <span className="mini-badge">ilvl {item.ilvl}</span>}
               {item.stackSize != null && item.stackSize > 1 && (
@@ -143,19 +156,41 @@ export function ListingCard({
         </div>
 
         <div className="listing-card__side">
-          <div className="listing-card__seller" title={listing.account.name}>
-            <span className={cx('status-dot', statusClass)} />
+          <div className="listing-card__seller" title={listing.instant ? `${listing.account.name} · instant buyout` : listing.account.name}>
+            {listing.instant ? (
+              <span className="status-dot instant" title={instantTitle} />
+            ) : (
+              <span className={cx('status-dot', statusClass)} />
+            )}
             <span className="listing-card__ign">{listing.account.ign || listing.account.name}</span>
           </div>
           <div className="listing-card__actions">
-            <button
-              type="button"
-              className="btn btn--gold btn--sm"
-              onClick={() => onWhisper(listing)}
-              title="Copy or send the trade whisper"
-            >
-              <MessageSquareText size={13} /> Whisper
-            </button>
+            {listing.instant ? (
+              sellerUrl ? (
+                <a
+                  className="btn btn--gold btn--sm listing-card__seller-link"
+                  href={sellerUrl}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  title="Open this seller's listings on the official trade site — use Travel to Hideout there for instant buyout"
+                >
+                  <ExternalLink size={13} /> Seller
+                </a>
+              ) : (
+                <button type="button" className="btn btn--gold btn--sm" disabled title="Waiting for league data">
+                  <ExternalLink size={13} /> Seller
+                </button>
+              )
+            ) : (
+              <button
+                type="button"
+                className="btn btn--gold btn--sm"
+                onClick={() => onWhisper(listing)}
+                title="Copy or send the trade whisper"
+              >
+                <MessageSquareText size={13} /> Whisper
+              </button>
+            )}
             <button
               type="button"
               className="icon-btn icon-btn--sm"

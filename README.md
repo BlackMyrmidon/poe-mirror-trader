@@ -14,7 +14,7 @@ Exile Trader is a local-first desktop companion for Path of Exile 1 and Path of 
 
 | Area | What you get |
 | --- | --- |
-| **Price Check** | Paste any PoE 1 or PoE 2 item (or press `Ctrl + D` in the overlay). Automatic game detection, item parser with advanced-description support, Magic base-type resolution (including PoE 2 `Coin` items such as `Prospero's Coin`), pseudo filters, roll ranges, four pricing profiles and live listing estimates. |
+| **Price Check** | Paste any PoE 1 or PoE 2 item (or press `Ctrl + D` in the overlay). Automatic game detection, item parser with advanced-description support, Magic base-type resolution (including PoE 2 `Coin` items such as `Prospero's Coin`), pseudo filters, roll ranges, four pricing profiles and live listing estimates. Search **In Person**, **Instant Buyout**, **Both**, or **Any** sellers; in-person listings use **Whisper**, instant-buyout listings use a **Seller** button that opens that seller on the official trade site for **Travel to Hideout**. |
 | **Instant estimate** | Median of live listings with outlier trimming, a typical low–high range, confidence rating, and a **“what moves the price”** breakdown observed across the fetched listings. |
 | **Profiles** | `Quick Price`, `Exact Match`, `Broad`, and `Crafting Base` (PoE 1 non-unique bases; PoE 2 keeps current rarity). |
 | **Market** | Name, base type, category, rarity, item level, quality and price filters. Saved searches per league and **Live Watch** that re-checks every 15 seconds and alerts on new listings. |
@@ -24,7 +24,7 @@ Exile Trader is a local-first desktop companion for Path of Exile 1 and Path of 
 | **Campaign Guide** | Checkable routes and permanent-reward checklists for the PoE 1 ten-act campaign and the PoE 2 six-act full-release campaign. Progress is saved per game. |
 | **Map & Waystone Check** | Locally evaluated danger/reward rules for PoE 1 maps and PoE 2 waystones, three profiles, custom regex rules, and a one-click stash search regex. |
 | **Toolbox** | Editable chat macros with desktop hotkeys, stash regex presets, custom stash searches, a persistent notepad and a stopwatch. |
-| **Overlay HUD** | Compact frameless overlay with **Price / Alerts / Trades / Tools** tabs. The Price tab includes an **Affix ranges** editor: every matched affix is listed with tick boxes and editable min/max boxes, plus one-click **Within 75% / 80% / 85% / 90% / 100%** buttons that re-run the similar-item search at that fraction of your rolls. The HUD has a visible **Open on trade site** link for the current search, and `Ctrl + Q` opens a lookup chooser with the PoE Wiki item-type page, PoE2DB/PoEDB item page and class modifiers page (`#ModifiersCalc`). Global hotkeys are only registered while a Path of Exile window is in the foreground, so they do not hijack your browser or other apps. |
+| **Overlay HUD** | Compact frameless overlay with **Price / Alerts / Trades / Tools** tabs. The Price tab includes an **Affix ranges** editor: every matched affix is listed with tick boxes and editable min/max boxes, plus one-click **Within 75% / 80% / 85% / 90% / 100%** buttons that re-run the similar-item search at that fraction of your rolls. A **Sellers** selector switches between In Person, Instant Buyout, Both and Any. The HUD has a visible **Open on trade site** link for the current search, and `Ctrl + Q` opens a lookup chooser with the PoE Wiki item-type page, PoE2DB/PoEDB item page and class modifiers page (`#ModifiersCalc`). Global hotkeys are only registered while a Path of Exile window is in the foreground, so they do not hijack your browser or other apps. |
 | **No noise** | No ads, no telemetry, no “rate us” popups, no unsolicited auto-updates. Everything except live market data works from local storage. |
 
 More detail, including what is intentionally out of scope, is in [docs/FEATURES.md](docs/FEATURES.md).
@@ -69,7 +69,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (84 tests)
+# Unit tests (87 tests)
 npm test
 
 # Optional end-to-end browser smoke test (needs Edge or Chrome installed)
@@ -113,6 +113,21 @@ After any price check, Exile Trader builds the exact trade-site URL for the leag
 > **Display mode:** use *Windowed Fullscreen* (borderless) or *Windowed* in Path of Exile so the overlay can draw above the game. Exclusive fullscreen bypasses desktop compositing and will hide any external overlay. If the game runs as administrator, start Exile Trader as administrator too so it can read the clipboard and simulate hotkeys.
 
 > **Taskbar & tray:** the dashboard shows in the Windows taskbar while open. Closing it hides Exile Trader to the **system tray** (notification-area icon) instead of leaving a headless process. Click the tray icon or launch Exile Trader again to reopen the dashboard; right-click the tray icon for **Open Exile Trader**, **Toggle overlay** and **Quit Exile Trader**.
+
+### Seller modes: In Person, Instant Buyout, Both, Any
+
+Every price check and the overlay HUD can search the seller statuses exposed by the official trade site:
+
+| Mode | Trade API status | Listing button | How you get the item |
+| --- | --- | --- | --- |
+| **In Person** | `online` | **Whisper** | Message the online seller and trade in their hideout |
+| **Instant** | `securable` | **Seller** | Instant Buyout — opens that seller's listings on the official trade site; use the site's **Travel to Hideout** there (requires being signed in on pathofexile.com) |
+| **Both** (default) | `available` | Whisper or Seller per listing | Instant Buyout and In Person listings together |
+| **Any** | `any` | Whisper or Seller per listing | Includes offline sellers and older trade notes |
+
+- Instant Buyout listings are marked with an **instant · gold-fee** badge and a gold status dot; the card button is **Seller** instead of Whisper.
+- The **Seller** button opens a seller-filtered search on the official trade site (`?q=` stateless query for that account), where the site's own **Travel to Hideout** action is available. Exile Trader does not store trade-site sessions or press Travel to Hideout for you.
+- In Price Check the selector is in the bar above the results next to the pricing profiles; in the overlay HUD it is the **Sellers** dropdown next to **Check clipboard / Paste text / Sample**. Changing it re-runs the current search immediately. The default is **Both** so instant buyouts are included out of the box.
 
 ### Customizing the similar-item search from the Ctrl + D overlay
 
@@ -262,11 +277,11 @@ If the trade site shows a bot-check page, open <https://www.pathofexile.com/trad
 ## Testing
 
 ```bash
-npm test          # 84 unit tests, no network required
+npm test          # 87 unit tests, no network required
 npm run typecheck
 ```
 
-The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), Magic base-type resolution (including `Prospero's Coin` and appended affix names), adaptive price denominations (divine/chaos/exalted/regal ladders), stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
+The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), Magic base-type resolution (including `Prospero's Coin` and appended affix names), adaptive price denominations (divine/chaos/exalted/regal ladders), seller status modes and Instant Buyout normalization, seller-page trade URLs, stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
 
 An optional end-to-end browser smoke test is included: `npm run smoke` (Playwright + installed Edge/Chrome). It starts its own Vite server, exercises every view and prints page/console errors; it needs network access for live market steps.
 
@@ -274,14 +289,14 @@ An optional end-to-end browser smoke test is included: `npm run smoke` (Playwrig
 
 ## Status & roadmap
 
-Version **0.3.2** implements the full main workflow, including editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, Magic item base-type resolution, adaptive currency denominations for estimates and listings, a system tray icon with close-to-tray dashboard behaviour, simultaneous standalone + Steam `Client.txt` detection for both games, `Ctrl + Q` Wiki / PoE2DB lookup links, a built-in `F5` hideout teleport and visible trade-site links. Honest notes on scope:
+Version **0.3.3** implements the full main workflow, including In Person / Instant Buyout seller modes with seller-page links for instant listings, editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, Magic item base-type resolution, adaptive currency denominations for estimates and listings, a system tray icon with close-to-tray dashboard behaviour, simultaneous standalone + Steam `Client.txt` detection for both games, `Ctrl + Q` Wiki / PoE2DB lookup links, a built-in `F5` hideout teleport and visible trade-site links. Honest notes on scope:
 
 - **Instant estimates are live-listing based**, not a trained sale-history model. There is no public sale-history API for rare items, so Exile Trader shows the evidence (listings, range, modifier factors) instead of hiding it behind a single opaque number.
 - **No OCR / image recognition.** PoE 2 Well of Souls, Expedition Logbooks and Ritual Favours scanning are not included; they need reliable screenshot capture and per-patch image models.
 - **Service Board** is not included; it requires a moderated backend and provider reputation data.
 - **Live Watch uses polling every 15 seconds** rather than the private trade-site WebSocket. It is deliberately rate-limit friendly and works without cookies.
 - **PoE 2 has no public stash API**, so Stash Tracker for PoE 2 relies on Price Check / manual entries rather than automatic tab imports.
-- **Localization** is English-only in 0.3.2.
+- **Localization** is English-only in 0.3.3.
 - Planned: multi-language item parser (the parser is string-based and ready for translations), saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional account login for private leagues, and a signed release pipeline.
 
 ---

@@ -33,7 +33,7 @@ import { LookupCard } from '../components/LookupCard';
 import { Sparkline } from '../components/Sparkline';
 import { BrandMark } from '../components/Brand';
 import { withResolvedBaseType } from '../core/baseTypes';
-import { GAMES, KIND_LABEL, tradeWebUrl } from '../core/constants';
+import { GAMES, KIND_LABEL, LISTING_TYPES, tradeWebUrl } from '../core/constants';
 import {
   adaptivePrice,
   convertCurrency,
@@ -63,6 +63,7 @@ import { applyTolerance, buildStatFilters, toleranceMinimum } from '../core/stat
 import { buildTradeQuery } from '../core/tradeQuery';
 import type {
   GameId,
+  ListingType,
   LiveEvent,
   ParsedItem,
   ProfileId,
@@ -167,8 +168,10 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   const [showPaste, setShowPaste] = useState(false);
   const [watchMessage, setWatchMessage] = useState('');
   const [lookup, setLookup] = useState<LookupState>(EMPTY_LOOKUP);
+  const [listingType, setListingType] = useState<ListingType>('available');
   const runToken = useRef(0);
   const watchesRef = useRef<WatchUi[]>([]);
+  const listingTypeRef = useRef<ListingType>('available');
   const settingsRef = useRef(app.settings);
   settingsRef.current = app.settings;
   const quickRef = useRef(quick);
@@ -263,7 +266,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         query: null,
       }));
       try {
-        const query = buildTradeQuery(item, filterList, { profile, listingType: 'online' });
+        const query = buildTradeQuery(item, filterList, { profile, listingType: listingTypeRef.current });
         const res = await api.search({ game: item.game, league: app.leagueFor(item.game), query });
         if (token !== runToken.current) return;
         setQuick((prev) => ({
@@ -533,6 +536,23 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     void searchItemInternal(item, quick.filters, token, quick.profile, quick.tolerance);
   }
 
+  function changeListingType(next: ListingType) {
+    if (next === listingTypeRef.current) return;
+    listingTypeRef.current = next;
+    setListingType(next);
+    const snapshot = quickRef.current;
+    const item = snapshot.parsed;
+    if (!item || !snapshot.rawText) return;
+    if (item.rarity === 'currency' || item.category === 'currency') return;
+    if (snapshot.stage === 'parsing' || snapshot.stage === 'searching' || snapshot.stage === 'fetching') return;
+    if (!snapshot.filters.length) {
+      void checkItem(snapshot.rawText, snapshot.profile);
+      return;
+    }
+    const token = ++runToken.current;
+    void searchItemInternal(item, snapshot.filters, token, snapshot.profile, snapshot.tolerance);
+  }
+
   async function pasteFromClipboard() {
     const text = await readClipboardText();
     if (!text.trim()) {
@@ -794,6 +814,24 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                 >
                   <Sparkles size={14} /> Sample
                 </button>
+                <label
+                  className="hud-seller-filter"
+                  title="Seller listing type: In Person (whisper), Instant Buyout (buy at the seller's hideout), Both, or Any"
+                >
+                  <span>Sellers</span>
+                  <select
+                    value={listingType}
+                    onChange={(e) => changeListingType(e.target.value as ListingType)}
+                    disabled={busy}
+                    aria-label="Seller listing type"
+                  >
+                    {LISTING_TYPES.map((t) => (
+                      <option key={t.id} value={t.id} title={t.hint}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
 
               {showPaste && (

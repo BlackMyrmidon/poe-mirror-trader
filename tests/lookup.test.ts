@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildLookupLinks, normalizeItemTypeName, wikiSlug } from '../src/core/lookup';
-import { tradeWebUrl } from '../src/core/constants';
+import { LISTING_TYPES, tradeSellerUrl, tradeWebUrl } from '../src/core/constants';
 
 describe('lookup URL helpers', () => {
   it('normalizes item type names and builds wiki slugs', () => {
@@ -81,5 +81,16 @@ describe('lookup URL helpers', () => {
     expect(tradeWebUrl('poe2', 'Conquerors of Wraeclast', 'xyz789')).toBe(
       'https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast/xyz789',
     );
+  });
+
+  it('builds a stateless seller-filtered trade URL and exposes all seller status options', () => {
+    const url = tradeSellerUrl('poe2', 'Conquerors of Wraeclast', 'Genesis113#4072');
+    expect(url.startsWith('https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=')).toBe(true);
+    const payload = JSON.parse(decodeURIComponent(url.split('?q=')[1]));
+    expect(payload.query.status.option).toBe('any');
+    expect(payload.query.filters.trade_filters.filters.account.input).toBe('Genesis113#4072');
+    expect(payload.query.stats).toEqual([{ type: 'and', filters: [] }]);
+    expect(tradeSellerUrl('poe1', 'Covens', 'Seller#1')).toContain('/trade/search/Covens?q=');
+    expect(LISTING_TYPES.map((t) => t.id)).toEqual(['online', 'securable', 'available', 'any']);
   });
 });

@@ -83,6 +83,14 @@ describe('buildTradeQuery — item price checks', () => {
     expect(query.query.name).toBeUndefined();
     expect((query.query.filters as any).type_filters.filters.category.option).toBe('currency');
   });
+
+  it('supports In Person, Instant Buyout, both and any seller statuses', () => {
+    for (const status of ['online', 'securable', 'available', 'any'] as const) {
+      const query = buildTradeQuery(item, [], { profile: 'quick', listingType: status });
+      expect(query.query.status.option).toBe(status);
+    }
+    expect(buildTradeQuery(item, [], { profile: 'quick', listingType: 'securable' }).query.status.option).toBe('securable');
+  });
 });
 
 describe('buildMarketQuery', () => {

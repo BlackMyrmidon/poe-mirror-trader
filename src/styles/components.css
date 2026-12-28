@@ -367,6 +367,11 @@
   color: var(--muted);
 }
 
+.mini-badge--instant {
+  color: #f2d18d;
+  background: rgba(228, 179, 90, 0.16);
+}
+
 .tag {
   display: inline-flex;
   align-items: center;
@@ -448,6 +453,11 @@
 
 .status-dot.offline {
   background: var(--faint);
+}
+
+.status-dot.instant {
+  background: var(--gold);
+  box-shadow: 0 0 6px rgba(228, 179, 90, 0.6);
 }
 
 .live-dot {

@@ -414,6 +414,8 @@ export interface AppSettings {
   reduceMotion: boolean;
   overlayKey: string;
   priceCheckKey: string;
+  lookupKey: string;
+  hideoutKey: string;
   clientLogPath: string;
   autoDetectLog: boolean;
   closeOverlayOnBlur: boolean;

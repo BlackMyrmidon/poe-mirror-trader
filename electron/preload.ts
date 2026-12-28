@@ -15,6 +15,9 @@ contextBridge.exposeInMainWorld('exileTrader', {
   onOverlayVisibility: (cb: (visible: boolean) => void) => subscribe('overlay:visibility', cb),
   onClipboardItem: (cb: (payload: { text: string; pinned?: boolean; at: number }) => void) =>
     subscribe('overlay:clipboard-item', cb),
+  onLookupItem: (
+    cb: (payload: { text: string; fromGame?: boolean; overlayWasVisible?: boolean; at: number }) => void,
+  ) => subscribe('overlay:lookup-item', cb),
   onWhisperLine: (cb: (payload: { line: string; at: number; game?: 'poe1' | 'poe2' }) => void) =>
     subscribe('log:whisper', cb),
   onMacroTrigger: (cb: (payload: { id: string; text: string }) => void) => subscribe('macro:trigger', cb),
@@ -25,6 +28,7 @@ contextBridge.exposeInMainWorld('exileTrader', {
   sendChat: (text: string) => ipcRenderer.invoke('chat:send', text),
   copyText: (text: string) => ipcRenderer.invoke('clipboard:copy', text),
   readClipboard: () => ipcRenderer.invoke('clipboard:read'),
+  openExternal: (url: string) => ipcRenderer.invoke('shell:open-external', url),
   configure: (payload: unknown) => ipcRenderer.invoke('host:configure', payload),
   log: (message: string) => ipcRenderer.invoke('app:log', message),
 });

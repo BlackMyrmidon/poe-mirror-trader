@@ -25,6 +25,8 @@ export function SettingsView() {
   const bridge = desktop();
   const [overlayKey, setOverlayKey] = useState(settings.overlayKey);
   const [priceCheckKey, setPriceCheckKey] = useState(settings.priceCheckKey);
+  const [lookupKey, setLookupKey] = useState(settings.lookupKey);
+  const [hideoutKey, setHideoutKey] = useState(settings.hideoutKey);
   const [logPath, setLogPath] = useState(settings.clientLogPath);
   const [health, setHealth] = useState<Awaited<ReturnType<typeof api.health>> | null>(null);
   const [desktopInfo, setDesktopInfo] = useState<Awaited<ReturnType<NonNullable<typeof bridge>['getAppInfo']>> | null>(null);
@@ -34,8 +36,10 @@ export function SettingsView() {
   useEffect(() => {
     setOverlayKey(settings.overlayKey);
     setPriceCheckKey(settings.priceCheckKey);
+    setLookupKey(settings.lookupKey);
+    setHideoutKey(settings.hideoutKey);
     setLogPath(settings.clientLogPath);
-  }, [settings.overlayKey, settings.priceCheckKey, settings.clientLogPath]);
+  }, [settings.overlayKey, settings.priceCheckKey, settings.lookupKey, settings.hideoutKey, settings.clientLogPath]);
 
   const refreshInfo = () => {
     api.health().then(setHealth).catch(() => undefined);
@@ -50,15 +54,23 @@ export function SettingsView() {
   const patch = (update: Partial<AppSettings>) => updateSettings(update);
 
   async function applyDesktop() {
-    patch({ overlayKey: overlayKey.trim(), priceCheckKey: priceCheckKey.trim(), clientLogPath: logPath.trim() });
+    patch({
+      overlayKey: overlayKey.trim() || 'Shift+Space',
+      priceCheckKey: priceCheckKey.trim() || 'Ctrl+D',
+      lookupKey: lookupKey.trim() || 'Ctrl+Q',
+      hideoutKey: hideoutKey.trim() || 'F5',
+      clientLogPath: logPath.trim(),
+    });
     if (!bridge) {
       pushToast('Saved. Global hotkeys and Client.txt watching are active in the desktop app.', 'info', 'Saved for browser preview');
       return;
     }
     try {
       const res = await bridge.configure({
-        overlayKey: overlayKey.trim(),
-        priceCheckKey: priceCheckKey.trim(),
+        overlayKey: overlayKey.trim() || 'Shift+Space',
+        priceCheckKey: priceCheckKey.trim() || 'Ctrl+D',
+        lookupKey: lookupKey.trim() || 'Ctrl+Q',
+        hideoutKey: hideoutKey.trim() || 'F5',
         clientLogPath: logPath.trim(),
         autoDetectLog: settings.autoDetectLog,
         closeOverlayOnBlur: settings.closeOverlayOnBlur,
@@ -170,7 +182,7 @@ export function SettingsView() {
             </div>
             <p className="offers-intro">
               {bridge
-                ? 'These hotkeys are registered system-wide by the desktop app. Use formats like Shift+Space, Ctrl+D or Alt+W. Hotkeys are only active while Exile Trader is running.'
+                ? 'These hotkeys are registered system-wide by the desktop app and only fire while Path of Exile (or the overlay) has focus. Use formats like Shift+Space, Ctrl+D, Ctrl+Q or F5.'
                 : 'Global hotkeys, overlay window and Client.txt tailing require the desktop app. They can be configured here and will apply once you run Exile Trader as the desktop app.'}
             </p>
             <div className="form-grid form-grid--settings">
@@ -181,6 +193,14 @@ export function SettingsView() {
               <label className="field">
                 <span>Price check (copy hovered item)</span>
                 <input value={priceCheckKey} onChange={(e) => setPriceCheckKey(e.target.value)} placeholder="Ctrl+D" spellCheck={false} />
+              </label>
+              <label className="field">
+                <span>Item lookup (Wiki / PoE2DB)</span>
+                <input value={lookupKey} onChange={(e) => setLookupKey(e.target.value)} placeholder="Ctrl+Q" spellCheck={false} />
+              </label>
+              <label className="field">
+                <span>Hideout teleport (/hideout)</span>
+                <input value={hideoutKey} onChange={(e) => setHideoutKey(e.target.value)} placeholder="F5" spellCheck={false} />
               </label>
               <label className="field field--span2">
                 <span>Client.txt path (optional)</span>

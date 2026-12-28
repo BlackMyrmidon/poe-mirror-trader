@@ -77,6 +77,8 @@ function Shell() {
         .configure({
           overlayKey: settings.overlayKey,
           priceCheckKey: settings.priceCheckKey,
+          lookupKey: settings.lookupKey,
+          hideoutKey: settings.hideoutKey,
           clientLogPath: settings.clientLogPath,
           autoDetectLog: settings.autoDetectLog,
           closeOverlayOnBlur: settings.closeOverlayOnBlur,
@@ -85,7 +87,15 @@ function Shell() {
         .catch(() => undefined);
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [settings.overlayKey, settings.priceCheckKey, settings.clientLogPath, settings.autoDetectLog, settings.closeOverlayOnBlur]);
+  }, [
+    settings.overlayKey,
+    settings.priceCheckKey,
+    settings.lookupKey,
+    settings.hideoutKey,
+    settings.clientLogPath,
+    settings.autoDetectLog,
+    settings.closeOverlayOnBlur,
+  ]);
 
   if (app.overlayPreview) {
     return (

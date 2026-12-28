@@ -26,6 +26,8 @@ interface HostMacro {
 interface HostConfig {
   overlayKey: string;
   priceCheckKey: string;
+  lookupKey: string;
+  hideoutKey: string;
   macros: HostMacro[];
   clientLogPath: string;
   autoDetectLog: boolean;
@@ -35,6 +37,8 @@ interface HostConfig {
 const DEFAULT_CONFIG: HostConfig = {
   overlayKey: 'Shift+Space',
   priceCheckKey: 'Ctrl+D',
+  lookupKey: 'Ctrl+Q',
+  hideoutKey: 'F5',
   macros: [],
   clientLogPath: '',
   autoDetectLog: true,
@@ -182,6 +186,8 @@ function syncShortcuts(): void {
 
   register(toAccelerator(hostConfig.overlayKey), () => toggleOverlay(), 'overlay toggle');
   register(toAccelerator(hostConfig.priceCheckKey), () => priceCheckHotkey(), 'price check');
+  register(toAccelerator(hostConfig.lookupKey), () => lookupHotkey(), 'item lookup');
+  register(toAccelerator(hostConfig.hideoutKey), () => hideoutHotkey(), 'hideout teleport');
   for (const macro of hostConfig.macros) {
     if (!macro.hotkey || !macro.text) continue;
     register(toAccelerator(macro.hotkey), () => sendChatText(macro.text, { fromHotkey: true, macroId: macro.id }), `macro ${macro.id}`);
@@ -290,21 +296,53 @@ async function sendChatText(
   return next;
 }
 
+async function readClipboardSafe(): Promise<string> {
+  try {
+    return await clipboard.readText();
+  } catch {
+    return '';
+  }
+}
+
 async function priceCheckHotkey(): Promise<void> {
   // Copy the hovered item while the game still has focus, then show the overlay.
   if (gameActive) {
     await simulateCopyItem();
     await sleep(160);
   }
-  let text = '';
-  try {
-    text = await clipboard.readText();
-  } catch {
-    text = '';
-  }
+  const text = await readClipboardSafe();
   showOverlay();
   await waitForOverlayReady(2500);
   overlayWindow?.webContents.send('overlay:clipboard-item', { text, pinned: true, at: Date.now() });
+}
+
+/**
+ * Ctrl + Q: open the wiki / PoE2DB (or PoEDB) chooser for the hovered item's
+ * type. When the game is focused the hovered item is copied first, exactly like
+ * the price-check hotkey, but no trade search is started.
+ */
+async function lookupHotkey(): Promise<void> {
+  const overlayWasVisible = overlayVisible;
+  let fromGame = false;
+  if (gameActive && !overlayWasVisible) {
+    await simulateCopyItem();
+    await sleep(160);
+    fromGame = true;
+  }
+  const text = await readClipboardSafe();
+  if (!overlayWasVisible) showOverlay();
+  await waitForOverlayReady(2500);
+  overlayWindow?.webContents.send('overlay:lookup-item', {
+    text,
+    fromGame,
+    overlayWasVisible,
+    at: Date.now(),
+  });
+}
+
+/** Built-in hideout teleport (/hideout) — does not depend on Toolbox macros. */
+function hideoutHotkey(): void {
+  void sendChatText('/hideout', { fromHotkey: true });
 }
 
 // ───────────────────────────── Overlay window ─────────────────────────────
@@ -551,6 +589,12 @@ function setupIpc(): void {
     clipboard.writeText(String(text ?? ''));
     return true;
   });
+  ipcMain.handle('shell:open-external', (_event, url: unknown) => {
+    const target = String(url ?? '');
+    if (!/^https?:\/\//i.test(target)) return false;
+    void shell.openExternal(target);
+    return true;
+  });
   ipcMain.handle('clipboard:read', () => clipboard.readText());
   ipcMain.handle('chat:send', (_event, text: unknown) => sendChatText(String(text ?? '')));
   ipcMain.handle('host:configure', (_event, input: unknown) => {
@@ -559,6 +603,8 @@ function setupIpc(): void {
     const beforeAuto = hostConfig.autoDetectLog;
     if (typeof patch.overlayKey === 'string' && patch.overlayKey.trim()) hostConfig.overlayKey = patch.overlayKey.trim();
     if (typeof patch.priceCheckKey === 'string' && patch.priceCheckKey.trim()) hostConfig.priceCheckKey = patch.priceCheckKey.trim();
+    if (typeof patch.lookupKey === 'string' && patch.lookupKey.trim()) hostConfig.lookupKey = patch.lookupKey.trim();
+    if (typeof patch.hideoutKey === 'string' && patch.hideoutKey.trim()) hostConfig.hideoutKey = patch.hideoutKey.trim();
     if (Array.isArray(patch.macros)) {
       hostConfig.macros = patch.macros
         .filter((m): m is HostMacro => Boolean(m) && typeof m === 'object' && typeof (m as HostMacro).id === 'string' && typeof (m as HostMacro).text === 'string')

@@ -1120,6 +1120,253 @@ html.overlay-window #root {
   color: var(--gold-2);
 }
 
+/* item actions + trade site link */
+
+.hud-item__actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.hud-tradelink {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hud-tradelink .btn {
+  text-decoration: none;
+}
+
+/* ───────────────────────────── Ctrl + Q lookup chooser ───────────────────────────── */
+
+.lookup-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 540;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 12px 14px;
+  pointer-events: none;
+}
+
+.lookup-layer .lookup-card,
+.overlay-root > .lookup-card {
+  pointer-events: auto;
+}
+
+.lookup-card {
+  width: min(500px, 100%);
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 12px 13px;
+  border-radius: 16px;
+  border: 1px solid rgba(228, 179, 90, 0.34);
+  background:
+    linear-gradient(180deg, rgba(228, 179, 90, 0.07), transparent 92px),
+    rgba(13, 14, 20, 0.982);
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(0, 0, 0, 0.6) inset;
+  animation: fadeIn 0.18s ease;
+}
+
+.lookup-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.lookup-card__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lookup-card__item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.028);
+}
+
+.lookup-card__item-text {
+  min-width: 0;
+}
+
+.lookup-card__name {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lookup-card__meta {
+  margin-top: 2px;
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-transform: capitalize;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lookup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.lookup-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.028);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.lookup-option:hover,
+.lookup-option:focus-visible {
+  outline: none;
+  border-color: rgba(228, 179, 90, 0.5);
+  background: rgba(228, 179, 90, 0.085);
+}
+
+.lookup-option__key {
+  flex: none;
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: rgba(0, 0, 0, 0.32);
+  color: var(--gold-2);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.lookup-option__icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(228, 179, 90, 0.08);
+  color: var(--gold-2);
+}
+
+.lookup-option__icon.is-wiki {
+  color: #a6cbff;
+  background: rgba(110, 160, 240, 0.12);
+  border-color: rgba(110, 160, 240, 0.22);
+}
+
+.lookup-option__icon.is-poedb-class {
+  color: #f2d18d;
+  background: rgba(228, 179, 90, 0.12);
+  border-color: rgba(228, 179, 90, 0.24);
+}
+
+.lookup-option__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.lookup-option__label {
+  font-size: 0.82rem;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.lookup-option__detail {
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.lookup-option__url {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: var(--faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lookup-option__go {
+  flex: none;
+  color: var(--gold);
+}
+
+.lookup-card__foot {
+  font-size: 0.69rem;
+  line-height: 1.5;
+  color: var(--faint);
+}
+
+.lookup-card__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 22px 14px 18px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong);
+  background: rgba(255, 255, 255, 0.022);
+  color: var(--muted);
+}
+
+.lookup-card__empty > svg {
+  color: var(--gold);
+}
+
+.lookup-card__empty strong {
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.lookup-card__empty p {
+  margin: 0;
+  max-width: 380px;
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.lookup-card__empty .lookup-card__tip {
+  font-size: 0.72rem;
+  color: var(--faint);
+}
+
 @media (max-width: 760px) {
   .overlay-root {
     padding: 10px;
@@ -1144,7 +1391,10 @@ html.overlay-window #root {
     max-width: calc(100% - 24px);
     font-size: 0.68rem;
   }
-  .hud {
+  /* Only the browser preview may grow past the viewport. The desktop overlay
+     window is 580 px wide (so it hits this media query) and must keep its
+     max-height so the HUD body scrolls instead of clipping on short monitors. */
+  .overlay-root--preview .hud {
     max-height: none;
   }
   .hud-convert {

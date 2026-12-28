@@ -24,10 +24,10 @@ Exile Trader combines the clipboard-driven price checking loved in **Awakened Po
 | **Campaign Guide** | Checkable routes and permanent-reward checklists for the PoE 1 ten-act campaign and the PoE 2 six-act full-release campaign. Progress is saved per game. |
 | **Map & Waystone Check** | Locally evaluated danger/reward rules for PoE 1 maps and PoE 2 waystones, three profiles, custom regex rules, and a one-click stash search regex. |
 | **Toolbox** | Editable chat macros with desktop hotkeys, stash regex presets, custom stash searches, a persistent notepad and a stopwatch. |
-| **Overlay HUD** | Compact frameless overlay with **Price / Alerts / Trades / Tools** tabs. The Price tab includes an **Affix ranges** editor: every matched affix is listed with tick boxes and editable min/max boxes, plus one-click **Within 75% / 80% / 85% / 90% / 100%** buttons that re-run the similar-item search at that fraction of your rolls. Global hotkeys are only registered while a Path of Exile window is in the foreground, so they do not hijack your browser or other apps. |
+| **Overlay HUD** | Compact frameless overlay with **Price / Alerts / Trades / Tools** tabs. The Price tab includes an **Affix ranges** editor: every matched affix is listed with tick boxes and editable min/max boxes, plus one-click **Within 75% / 80% / 85% / 90% / 100%** buttons that re-run the similar-item search at that fraction of your rolls. The HUD has a visible **Open on trade site** link for the current search, and `Ctrl + Q` opens a lookup chooser with the PoE Wiki item-type page, PoE2DB/PoEDB item page and class modifiers page (`#ModifiersCalc`). Global hotkeys are only registered while a Path of Exile window is in the foreground, so they do not hijack your browser or other apps. |
 | **No noise** | No ads, no Overwolf, no telemetry, no “rate us” popups, no unsolicited auto-updates. Everything except live market data works from local storage. |
 
-More detail, including what is intentionally out of scope for 0.2, is in [docs/FEATURES.md](docs/FEATURES.md).
+More detail, including what is intentionally out of scope, is in [docs/FEATURES.md](docs/FEATURES.md).
 
 ---
 
@@ -69,7 +69,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (65 tests)
+# Unit tests (72 tests)
 npm test
 
 # Optional end-to-end browser smoke test (needs Edge or Chrome installed)
@@ -84,11 +84,31 @@ npm run smoke
 | --- | --- |
 | `Shift + Space` | Show / hide the overlay HUD |
 | `Ctrl + D` | Copy the item under the cursor and open it in the overlay |
+| `Ctrl + Q` | Look up the hovered item type: PoE Wiki page, PoE2DB/PoEDB page and class modifiers page (e.g. `poe2db.tw/us/Daggers#ModifiersCalc`) |
+| `F5` | Teleport to your hideout (sends `/hideout` in game chat) |
 | `Esc` | Hide the overlay / close the preview |
-| `F5` / `F9` | Default chat macros (`/hideout`, `/exit`) — editable in Toolbox |
+| `F9` and other macros | Default chat macros (`/exit`, `/invite @last`, …) — editable in Toolbox |
 | `Ctrl + Shift + 1…` | Example macro hotkeys; assign any in Toolbox |
 
-Hotkeys are registered **only while a Path of Exile window is the foreground window** (real foreground-window detection on Windows), or while the overlay itself is open. You can change the overlay and price-check keys in Settings.
+Hotkeys are registered **only while a Path of Exile window is the foreground window** (real foreground-window detection on Windows), or while the overlay itself is open. You can change the overlay, price-check, lookup and hideout keys in Settings.
+
+### Ctrl + Q lookups (Wiki / PoE2DB / PoEDB)
+
+Hover any item in-game and press `Ctrl + Q`. Exile Trader copies the item (without starting a price check) and shows a compact chooser with keyboard shortcuts `1`–`3`:
+
+1. **Wiki page for the item type** — e.g. `https://www.poe2wiki.net/wiki/Ornate_Knife` for PoE 2, or `https://www.poewiki.net/wiki/Sapphire_Ring` for PoE 1.
+2. **Item page on PoE2DB / PoEDB** — e.g. `https://poe2db.tw/us/Ornate_Knife` (PoE 2) or `https://poedb.tw/us/Sapphire_Ring` (PoE 1).
+3. **Class modifiers page** when the item class is known — e.g. `https://poe2db.tw/us/Daggers#ModifiersCalc` for daggers, or `https://poe2db.tw/us/Rings#ModifiersCalc` for rings. Pages without a modifier calculator (armour, jewels, flasks) are linked without the anchor; currency and gems get the wiki + item page only.
+
+While the overlay HUD is already open, press `Ctrl + Q` (or click **Lookup** next to the item name) to look up the item currently on screen. The same links also appear in Price Check under the item tooltip. Click an option or press its number to open your browser; `Esc` closes the chooser.
+
+### Opening the search on the official trade site
+
+After any price check, Exile Trader builds the exact trade-site URL for the league and query:
+
+- Price Check results header: **Open on PoE 1 / PoE 2 trade site** and **Copy link**.
+- Overlay HUD: **Open on trade site** and **Copy link** below the listings.
+- PoE 1 links open `https://www.pathofexile.com/trade/search/<league>/<queryId>`; PoE 2 links open `https://www.pathofexile.com/trade2/search/poe2/<league>/<queryId>`. The link always reflects the last executed search (including your edited affix ranges).
 
 > **Display mode:** use *Windowed Fullscreen* (borderless) or *Windowed* in Path of Exile so the overlay can draw above the game. Exclusive fullscreen bypasses desktop compositing and will hide any external overlay. If the game runs as administrator, start Exile Trader as administrator too so it can read the clipboard and simulate hotkeys.
 
@@ -146,7 +166,7 @@ Yes: both games are supported whether they were installed from the Grinding Gear
 | What is detected | How it works |
 | --- | --- |
 | **Which game an item belongs to** | Clipboard text: PoE 2 copies begin with `Item Class:`; PoE 1 copies start with `Rarity:`. The workspace switches game/league automatically. |
-| **Overlay and hotkeys (`Shift + Space`, `Ctrl + D`, macros)** | Foreground window title: `Path of Exile` or `Path of Exile 2`. Steam and standalone launches use the same window titles, so both work. Hotkeys are only registered while the game is foreground. |
+| **Overlay and hotkeys (`Shift + Space`, `Ctrl + D`, `Ctrl + Q`, `F5`, macros)** | Foreground window title: `Path of Exile` or `Path of Exile 2`. Steam and standalone launches use the same window titles, so both work. Hotkeys are only registered while the game is foreground. |
 | **Automatic whisper capture (`Client.txt`)** | Every existing `logs\Client.txt` for **both games and both install sources** is tailed at once — standalone defaults (`Program Files (x86)\Grinding Gear Games\...`, `Program Files`, local programs folder, drive roots) and Steam libraries. Custom Steam library folders are discovered by reading `steamapps\libraryfolders.vdf` from the default Steam install. |
 | **Later-launched clients / second install source** | Logs are re-scanned about every 4.5 seconds, so starting the Steam client when the standalone log already exists (or vice versa) adds the new log without restarting Exile Trader. New logs are read from the end, so old history is not imported. |
 
@@ -219,7 +239,7 @@ For a deeper dive see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - **No ads, no telemetry, no analytics, no remote logging.** There is no Exile Trader server; your data stays on the machine running the app.
 - **GGG third-party policy friendly:** one key press produces at most one clipboard read or one chat line. Exile Trader never reads game memory, injects into the game process, automates gameplay or chains commands into one hotkey.
-- **Clipboard & `Client.txt` only.** `Ctrl + D` simulates a single `Ctrl + C` on the hovered item, reads the clipboard, then opens the overlay.
+- **Clipboard & `Client.txt` only.** `Ctrl + D` and `Ctrl + Q` simulate a single `Ctrl + C` on the hovered item, read the clipboard, then open the overlay. `F5` enters the single chat command `/hideout` (one key press, one chat line) only while the game is focused.
 - **`POESESSID`** (optional, PoE 1 stash import only) is typed by you, held in component state, forwarded only to `www.pathofexile.com` through the local backend for that request, and never written to disk, cache or logs.
 - **Renderer isolation:** Electron runs with `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`; only the explicit bridge in `electron/preload.ts` is exposed.
 - **Local data reset:** Settings → *Reset local data* clears settings, saved searches, tracker, stash, notes and campaign progress.
@@ -231,11 +251,11 @@ If the trade site shows a bot-check page, open <https://www.pathofexile.com/trad
 ## Testing
 
 ```bash
-npm test          # 65 unit tests, no network required
+npm test          # 72 unit tests, no network required
 npm run typecheck
 ```
 
-The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
+The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
 
 An optional end-to-end browser smoke test is included: `npm run smoke` (Playwright + installed Edge/Chrome). It starts its own Vite server, exercises every view and prints page/console errors; it needs network access for live market steps.
 
@@ -243,14 +263,14 @@ An optional end-to-end browser smoke test is included: `npm run smoke` (Playwrig
 
 ## Status & roadmap
 
-Version **0.2.2** implements the full main workflow, including editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, a system tray icon with close-to-tray dashboard behaviour, and simultaneous standalone + Steam `Client.txt` detection for both games. Honest notes on scope:
+Version **0.3.0** implements the full main workflow, including editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, a system tray icon with close-to-tray dashboard behaviour, simultaneous standalone + Steam `Client.txt` detection for both games, `Ctrl + Q` Wiki / PoE2DB lookup links, a built-in `F5` hideout teleport and visible trade-site links. Honest notes on scope:
 
 - **Instant estimates are live-listing based**, not a trained sale-history model. There is no public sale-history API for rare items, so Exile Trader shows the evidence (listings, range, modifier factors) instead of hiding it behind a single opaque number.
 - **No OCR / image recognition.** PoE 2 Well of Souls, Expedition Logbooks and Ritual Favours scanning are not included; they need reliable screenshot capture and per-patch image models.
 - **Service Board** is not included; it requires a moderated backend and provider reputation data.
 - **Live Watch uses polling every 15 seconds** rather than the private trade-site WebSocket. It is deliberately rate-limit friendly and works without cookies.
 - **PoE 2 has no public stash API**, so Stash Tracker for PoE 2 relies on Price Check / manual entries rather than automatic tab imports.
-- **Localization** is English-only in 0.2.2.
+- **Localization** is English-only in 0.3.0.
 - Planned: multi-language item parser (the parser is string-based and ready for translations), saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional account login for private leagues, and a signed release pipeline.
 
 ---

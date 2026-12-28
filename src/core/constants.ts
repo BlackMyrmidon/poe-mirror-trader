@@ -215,6 +215,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   reduceMotion: false,
   overlayKey: 'Shift+Space',
   priceCheckKey: 'Ctrl+D',
+  lookupKey: 'Ctrl+Q',
+  hideoutKey: 'F5',
   clientLogPath: '',
   autoDetectLog: true,
   closeOverlayOnBlur: true,

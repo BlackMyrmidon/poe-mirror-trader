@@ -46,7 +46,12 @@
 .item-panel__links {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.trade-link-btn {
+  text-decoration: none;
 }
 
 .item-panel__warning {

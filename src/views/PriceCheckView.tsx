@@ -30,11 +30,10 @@ import {
   formatAmount,
   formatSignedPercent,
   normalizeCurrencyId,
-  poedbUrl,
   primaryToCurrency,
   shortCurrency,
-  wikiUrl,
 } from '../core/format';
+import { buildLookupLinks } from '../core/lookup';
 import type { ModImpact } from '../core/pricing';
 import { SAMPLE_ITEMS } from '../core/sampleItems';
 import type { ExchangeOverview, ParsedItem, ProfileId, StatFilter } from '../core/types';
@@ -416,22 +415,23 @@ function ItemPanel({
             <Boxes size={14} /> {justAdded ? 'Added to stash' : 'Add to stash'}
           </button>
           <div className="item-panel__links">
-            <a
-              className="text-link"
-              href={wikiUrl(parsed.game, parsed.baseType)}
-              target="_blank"
-              rel="noreferrer noopener"
-            >
-              Wiki <ExternalLink size={11} />
-            </a>
-            <a
-              className="text-link"
-              href={poedbUrl(parsed.game, parsed.baseType)}
-              target="_blank"
-              rel="noreferrer noopener"
-            >
-              PoEDB <ExternalLink size={11} />
-            </a>
+            {buildLookupLinks(parsed).map((link) => (
+              <a
+                key={link.id}
+                className="text-link"
+                href={link.url}
+                target="_blank"
+                rel="noreferrer noopener"
+                title={link.detail}
+              >
+                {link.kind === 'wiki'
+                  ? parsed.game === 'poe2'
+                    ? 'PoE2 Wiki'
+                    : 'PoE Wiki'
+                  : link.shortLabel}{' '}
+                <ExternalLink size={11} />
+              </a>
+            ))}
           </div>
         </div>
       )}
@@ -1210,20 +1210,20 @@ function ResultsPanel({
             <>
               <button
                 type="button"
-                className="icon-btn icon-btn--sm"
-                onClick={() => onCopyLink(tradeUrl)}
+                className="btn btn--ghost btn--sm"
+                onClick={() => onCopyLink(tradeUrl!)}
                 title="Copy trade site link"
               >
-                <Copy size={14} />
+                <Copy size={13} /> Copy link
               </button>
               <a
-                className="icon-btn icon-btn--sm"
+                className="btn btn--outline btn--sm trade-link-btn"
                 href={tradeUrl}
                 target="_blank"
                 rel="noreferrer noopener"
-                title="Open this search on the official trade site"
+                title={`Open this exact search on the ${parsed?.game === 'poe2' ? 'PoE 2' : 'PoE 1'} trade site`}
               >
-                <ExternalLink size={14} />
+                <ExternalLink size={14} /> Open on {parsed?.game === 'poe2' ? 'PoE 2' : 'PoE 1'} trade site
               </a>
             </>
           )}
@@ -1260,9 +1260,20 @@ function ResultsPanel({
               : 'Listings came back without usable prices. Refresh or open the search on the trade site.'
           }
         >
-          <button type="button" className="btn btn--outline btn--sm" onClick={onBroad}>
-            Try Broad profile
-          </button>
+          {tradeUrl ? (
+            <a
+              className="btn btn--outline btn--sm trade-link-btn"
+              href={tradeUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              <ExternalLink size={14} /> Open on {parsed?.game === 'poe2' ? 'PoE 2' : 'PoE 1'} trade site
+            </a>
+          ) : (
+            <button type="button" className="btn btn--outline btn--sm" onClick={onBroad}>
+              Try Broad profile
+            </button>
+          )}
         </EmptyState>
       )}
 

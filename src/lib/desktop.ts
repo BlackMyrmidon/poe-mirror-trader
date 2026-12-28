@@ -12,6 +12,9 @@ export interface DesktopBridge {
   }>;
   onOverlayVisibility: (cb: (visible: boolean) => void) => () => void;
   onClipboardItem: (cb: (payload: { text: string; pinned?: boolean; at: number }) => void) => () => void;
+  onLookupItem: (
+    cb: (payload: { text: string; fromGame?: boolean; overlayWasVisible?: boolean; at: number }) => void,
+  ) => () => void;
   onWhisperLine: (cb: (payload: { line: string; at: number; game?: GameId }) => void) => () => void;
   onMacroTrigger: (cb: (payload: { id: string; text: string }) => void) => () => void;
   onOpenView: (cb: (payload: { view: string }) => void) => () => void;
@@ -21,9 +24,12 @@ export interface DesktopBridge {
   sendChat: (text: string) => Promise<'sent' | 'copied' | 'failed'>;
   copyText: (text: string) => Promise<boolean>;
   readClipboard: () => Promise<string>;
+  openExternal: (url: string) => Promise<boolean>;
   configure: (payload: {
     overlayKey?: string;
     priceCheckKey?: string;
+    lookupKey?: string;
+    hideoutKey?: string;
     macros?: Array<{ id: string; hotkey?: string; text: string }>;
     clientLogPath?: string;
     autoDetectLog?: boolean;

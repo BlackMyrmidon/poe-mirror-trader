@@ -23,7 +23,7 @@ This page describes what each part of Exile Trader does, how it compares with th
 | Map / waystone check + stash regex | map check + stash widgets | no | **Yes with profiles, custom rules, regex copy** |
 | Stash regex presets | stash search widgets | no | **Yes + custom presets** |
 | Macros / notepad / stopwatch | yes | partially | **Yes + overlay mini tools** |
-| In-game overlay | yes | yes | **Yes — compact 4-tab HUD with editable affix ranges and quick 75–100% similar-item searches** |
+| In-game overlay | yes | yes | **Yes — compact 4-tab HUD with editable affix ranges, quick 75–100% similar-item searches, `Ctrl + Q` Wiki/PoE2DB lookup and trade-site links** |
 | Ads / Overwolf / upsells | none | Overwolf + ads, Premium | **None** |
 | Price-history charts | no | yes (market history pages) | **7-day sparkline from poe.ninja; longer history not included** |
 | OCR-based scanning (Well of Souls, Ritual, Logbooks) | no | yes | **Not in 0.2 (see roadmap)** |
@@ -32,6 +32,8 @@ This page describes what each part of Exile Trader does, how it compares with th
 ## Price Check
 
 1. Copy an item in-game (`Ctrl + C`) and press **Paste clipboard**, or press `Ctrl + D` in the desktop overlay. You can also expand **Edit text** and paste manually.
+   - After a search, the results header has **Open on PoE 1 / PoE 2 trade site** and **Copy link** buttons. They open the exact search URL for the current league and query (`pathofexile.com/trade/search/<league>/<id>` for PoE 1, `pathofexile.com/trade2/search/poe2/<league>/<id>` for PoE 2).
+   - Under the item tooltip, **PoE Wiki / PoE2 Wiki**, **PoEDB / PoE2DB** and the class modifiers link (e.g. *Daggers mods*) open the matching item-type pages.
 2. Exile Trader detects the game from the text (`Item Class:` → PoE 2, otherwise PoE 1). If the workspace is on the other game, it offers a one-click switch so the right league and exchange rates load.
 3. Modifiers are matched to the official trade stat table. Advanced-description metadata such as `{ Prefix Modifier "Virulent" (Tier: 5) — Life }` supplies tier, affix and roll range; plain copies still work using section order.
 4. **Pseudo filters** sum explicit-like modifiers into trade-site pseudo stats: total elemental resistance, total resistance, total life/mana/energy shield, total attributes. Implicits stay separate so they never inflate a pseudo threshold.
@@ -106,13 +108,15 @@ Currency and stackable exchange items skip trade search. The estimate shows the 
 ## Toolbox
 
 - **Chat macros:** label, chat text and optional global hotkey. Default macros include `/hideout` (F5), `/exit` (F9), `@last ty`, `/invite @last`, `/tradewith @last`, `/hideout @last` and `/kick @last`. Hotkeys are registered through the desktop shell and are active only while the game is focused. `@last` follows the same convention as Awakened PoE Trade / EE2: it is replaced by the last whisper partner when typing into chat.
+- **`F5` hideout teleport** is also built into the desktop shell (Settings → *Hideout teleport*), independent of saved Toolbox macros. Pressing it while the game is focused sends `/hideout` once in chat; when the overlay is open over the game it hides first and restores focus before typing. If the overlay was opened from the dashboard or a browser, it only copies `/hideout` and never injects keys into another window.
 - **Stash search presets:** dump-tab and map/waystone-rolling regexes per game, click to copy, plus user-saved presets.
 - **Notepad:** persistent local text with copy/clear.
 - **Stopwatch:** start, pause, reset; also available in the overlay Tools tab.
 
 ## Overlay HUD
 
-- **Price:** check the clipboard, paste text, run a sample, view the compact estimate (range, reliability, up to two modifier factors) and the three cheapest listings with whisper buttons. **Watch** starts a 15-second Live Watch for the checked item; new listings chime and populate **Alerts**.
+- **Price:** check the clipboard, paste text, run a sample, view the compact estimate (range, reliability, up to two modifier factors) and the three cheapest listings with whisper buttons. **Watch** starts a 15-second Live Watch for the checked item; new listings chime and populate **Alerts**. Below the listings, **Open on trade site** opens the exact search on the official PoE 1 or PoE 2 trade site and **Copy link** copies it.
+- **`Ctrl + Q` lookup chooser:** pressing `Ctrl + Q` while playing copies the hovered item and opens a compact chooser instead of a price check. It lists the **community wiki page for the item type** (`poe2wiki.net/wiki/<Base_Type>` for PoE 2, `poewiki.net/wiki/<Base_Type>` for PoE 1), the **item page on PoE2DB / PoEDB** (`poe2db.tw/us/<Base_Type>`, `poedb.tw/us/<Base_Type>`) and — when the item class is known — the **class modifiers page** (`poe2db.tw/us/Daggers#ModifiersCalc` for daggers, `poedb.tw/us/Rings#ModifiersCalc` for rings, etc.). PoE2DB pages without a modifier calculator (body armours, helmets, gloves, boots, shields, jewels, flasks, waystones, tablets) are linked without the anchor; currency and gems show the wiki and item pages only. Press `1`–`3` or click an option to open your browser; `Esc` closes the chooser. With the HUD already open, `Ctrl + Q` or the **Lookup** button next to the item name looks up the item on screen. The same links are listed under the tooltip in Price Check.
 - **Affix ranges (similar-item search tuning):** every modifier matched to a trade stat appears under the item, enabled filters first, with tier / `PSEUDO` / `IMPLICIT` tags. Each row has a tick box and two numeric boxes (`min` – `max`). All matched affixes are shown at once — there is no inner list scrollbar, and the HUD grows to fit a full six-affix item plus its implicit and pseudo sums (only the whole HUD scrolls if the monitor’s work area is unusually short).
   - Editing any box clears the active percentage chip and marks the panel as edited; **Apply & search** (or pressing Enter in a box) re-runs the query with those bounds. Blank min means no lower bound; blank max means no upper bound. Right-click a box to clear it.
   - Quick buttons **Within 75% / 80% / 85% / 90% / 100%** set every numeric affix minimum to that percentage of the item’s rolled value (pseudo sums use a straight percentage; discrete values such as `+1 to Level of all Skill Gems` stay exact) and immediately search again. `100%` means exact rolled values.
@@ -136,7 +140,7 @@ Currency and stackable exchange items skip trade search. The estimate shows the 
 ## Settings
 
 - Per-game display currency, default pricing profile, compact listings, live-watch chime, reduced motion.
-- Overlay toggle key, price-check key, optional manual `Client.txt` path, auto-detection toggle, hide-on-blur toggle.
+- Overlay toggle key, price-check key, item lookup key (`Ctrl+Q`), hideout teleport key (`F5`), optional manual `Client.txt` path, auto-detection toggle, hide-on-blur toggle.
 - Desktop shell status, log detection status, cache entry count, refresh exchange rates, open overlay, and a two-step **Reset local data**.
 - About section with data sources, credits and version.
 

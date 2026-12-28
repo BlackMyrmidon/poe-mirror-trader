@@ -4,9 +4,12 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   BellRing,
+  BookOpen,
   CheckCircle2,
   ClipboardPaste,
   Clock3,
+  Copy,
+  ExternalLink,
   HandCoins,
   Home,
   MonitorUp,
@@ -26,9 +29,10 @@ import {
 } from 'lucide-react';
 import { EmptyState, Spinner, ToastHost } from '../components/Feedback';
 import { ListingCard } from '../components/ListingCard';
+import { LookupCard } from '../components/LookupCard';
 import { Sparkline } from '../components/Sparkline';
 import { BrandMark } from '../components/Brand';
-import { GAMES, KIND_LABEL } from '../core/constants';
+import { GAMES, KIND_LABEL, tradeWebUrl } from '../core/constants';
 import {
   convertCurrency,
   convertToPrimary,
@@ -42,6 +46,7 @@ import {
   shortCurrency,
 } from '../core/format';
 import { parseItem } from '../core/itemParser';
+import { buildLookupLinks } from '../core/lookup';
 import {
   estimateFromExchange,
   estimateFromListings,
@@ -66,8 +71,9 @@ import type {
 } from '../core/types';
 import { parseWhisperLine, offerFromWhisper, defaultMacros } from '../core/whisper';
 import { api, liveEventsUrl } from '../lib/api';
-import { playAlertTone, readClipboardText, sendToGame } from '../lib/clipboard';
+import { copyText, playAlertTone, readClipboardText, sendToGame } from '../lib/clipboard';
 import { desktop } from '../lib/desktop';
+import { openExternalUrl } from '../lib/external';
 import { readStored } from '../lib/storage';
 import { loadOffers, addOffer, addSale, setOfferStatus, updateOffer } from '../lib/tracker';
 import { useApp } from '../state/AppContext';
@@ -119,6 +125,16 @@ interface WatchHit {
   at: number;
 }
 
+interface LookupState {
+  open: boolean;
+  item: ParsedItem | null;
+  error: string | null;
+  /** True when the overlay was opened just for this lookup (Ctrl + Q from the game). */
+  primary: boolean;
+}
+
+const EMPTY_LOOKUP: LookupState = { open: false, item: null, error: null, primary: false };
+
 function emptyQuick(): QuickState {
   return {
     parsed: null,
@@ -147,14 +163,64 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   const [pasteDraft, setPasteDraft] = useState('');
   const [showPaste, setShowPaste] = useState(false);
   const [watchMessage, setWatchMessage] = useState('');
+  const [lookup, setLookup] = useState<LookupState>(EMPTY_LOOKUP);
   const runToken = useRef(0);
   const watchesRef = useRef<WatchUi[]>([]);
   const settingsRef = useRef(app.settings);
   settingsRef.current = app.settings;
+  const quickRef = useRef(quick);
+  quickRef.current = quick;
+  const appRef = useRef(app);
+  appRef.current = app;
+  const lookupRef = useRef<LookupState>(EMPTY_LOOKUP);
+  lookupRef.current = lookup;
 
   useEffect(() => {
     watchesRef.current = watches;
   }, [watches]);
+
+  const closeLookup = useCallback(() => {
+    const primary = lookupRef.current.open && lookupRef.current.primary;
+    setLookup(EMPTY_LOOKUP);
+    if (primary && mode === 'desktop') bridge?.hideOverlay();
+  }, [mode, bridge]);
+
+  const openLookupLink = useCallback(
+    (url: string) => {
+      const primary = lookupRef.current.open && lookupRef.current.primary;
+      openExternalUrl(url);
+      if (primary) {
+        setLookup(EMPTY_LOOKUP);
+        if (mode === 'desktop') bridge?.hideOverlay();
+      }
+    },
+    [mode, bridge],
+  );
+
+  // Keyboard shortcuts inside the lookup chooser: 1–9 opens an option, Esc closes.
+  useEffect(() => {
+    if (!lookup.open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeLookup();
+        return;
+      }
+      const item = lookupRef.current.item;
+      if (!item || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (!/^[1-9]$/.test(e.key)) return;
+      const link = buildLookupLinks(item)[Number(e.key) - 1];
+      if (!link) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openLookupLink(link.url);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [lookup.open, closeLookup, openLookupLink]);
 
   const stopWatch = useCallback(async (id: string) => {
     const watch = watchesRef.current.find((w) => w.id === id);
@@ -286,17 +352,48 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       setTab('price');
       void checkItem(payload.text);
     });
-    return () => offClip();
+    const offVisibility = bridge.onOverlayVisibility((visible) => {
+      // Clear a chooser opened from the game when the overlay hides on blur so
+      // the next overlay open starts from the normal HUD.
+      if (!visible) setLookup(EMPTY_LOOKUP);
+    });
+    const offLookup = bridge.onLookupItem((payload) => {
+      setTab('price');
+      const current = quickRef.current.parsed;
+      let item: ParsedItem | null = null;
+      let error: string | null = null;
+      if (!payload.fromGame && current) {
+        // Ctrl + Q while the HUD is open: look up the item already on screen.
+        item = current;
+      } else if (payload.text?.trim()) {
+        try {
+          item = parseItem(payload.text, { game: appRef.current.game });
+        } catch (err) {
+          error = err instanceof Error ? err.message : 'Clipboard does not contain a readable item.';
+        }
+      } else {
+        error = `Clipboard is empty. Hover an item in-game and press ${settingsRef.current.lookupKey || 'Ctrl+Q'}.`;
+      }
+      if (item && item.game !== appRef.current.game) appRef.current.setGame(item.game);
+      setLookup({ open: true, item, error, primary: !payload.overlayWasVisible });
+    });
+    return () => {
+      offClip();
+      offLookup();
+      offVisibility();
+    };
   }, [bridge, checkItem]);
 
   // Escape closes preview, or hides the desktop overlay.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (lookupRef.current.open) return; // handled by the lookup chooser
         if (mode === 'preview') onClose?.();
         else bridge?.hideOverlay();
       }
       if (mode === 'preview' && e.shiftKey && e.code === 'Space') {
+        if (lookupRef.current.open) return;
         const target = e.target as HTMLElement | null;
         if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
         e.preventDefault();
@@ -306,9 +403,6 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mode, onClose, bridge]);
-
-  const appRef = useRef(app);
-  appRef.current = app;
 
   // Tracker live updates (including whispers captured by the main process).
   useEffect(() => {
@@ -357,6 +451,18 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     (o) => o.game === app.game && o.league === app.league && (o.status === 'new' || o.status === 'invited' || o.status === 'trading'),
   );
   const activeWatches = watches.filter((w) => !w.error);
+  const tradeUrl =
+    parsed && quick.queryId && !checkingCurrency
+      ? tradeWebUrl(parsed.game, app.leagueFor(parsed.game), quick.queryId)
+      : null;
+  const lookupKeyLabel = app.settings.lookupKey || 'Ctrl+Q';
+  const hideoutKeyLabel = app.settings.hideoutKey || 'F5';
+  const priceCheckKeyLabel = app.settings.priceCheckKey || 'Ctrl+D';
+
+  function openLookupForCurrent() {
+    if (!parsed) return;
+    setLookup({ open: true, item: parsed, error: null, primary: false });
+  }
 
   function updateQuickFilter(key: string, patch: Partial<StatFilter>) {
     setQuick((prev) => {
@@ -557,6 +663,23 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     else bridge?.hideOverlay();
   };
 
+  // Ctrl + Q from the game opens the overlay as a focused lookup chooser.
+  if (lookup.open && lookup.primary) {
+    return (
+      <div className={cx('overlay-root', mode === 'preview' && 'overlay-root--preview')}>
+        {mode === 'preview' && <PreviewGameBackdrop />}
+        <LookupCard
+          item={lookup.item}
+          error={lookup.error}
+          hotkey={lookupKeyLabel}
+          onClose={closeLookup}
+          onOpen={openLookupLink}
+        />
+        {mode === 'desktop' && <ToastHost />}
+      </div>
+    );
+  }
+
   return (
     <div className={cx('overlay-root', mode === 'preview' && 'overlay-root--preview')}>
       {mode === 'preview' && <PreviewGameBackdrop />}
@@ -713,23 +836,35 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                         {parsed.isCorrupted ? ' · corrupted' : ''}
                       </div>
                     </div>
-                    {(quick.query || checkingCurrency || quick.isDirty) && !busy && (
+                    <div className="hud-item__actions">
                       <button
                         type="button"
                         className="btn btn--outline btn--sm"
-                        onClick={() => void startWatch()}
-                        disabled={checkingCurrency || !quick.query || quick.isDirty}
-                        title={
-                          checkingCurrency
-                            ? 'Currency items are watched from the Exchange view'
-                            : quick.isDirty
-                              ? 'Apply your affix range changes first'
-                              : 'Watch for new listings matching the current affix ranges'
-                        }
+                        onClick={openLookupForCurrent}
+                        title={`Look up this item type on the wiki and ${
+                          parsed.game === 'poe2' ? 'PoE2DB' : 'PoEDB'
+                        } (${lookupKeyLabel})`}
                       >
-                        <Radio size={13} /> Watch
+                        <BookOpen size={13} /> Lookup
                       </button>
-                    )}
+                      {(quick.query || checkingCurrency || quick.isDirty) && !busy && (
+                        <button
+                          type="button"
+                          className="btn btn--outline btn--sm"
+                          onClick={() => void startWatch()}
+                          disabled={checkingCurrency || !quick.query || quick.isDirty}
+                          title={
+                            checkingCurrency
+                              ? 'Currency items are watched from the Exchange view'
+                              : quick.isDirty
+                                ? 'Apply your affix range changes first'
+                                : 'Watch for new listings matching the current affix ranges'
+                          }
+                        >
+                          <Radio size={13} /> Watch
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {!checkingCurrency && quick.stage !== 'parsing' && (
@@ -851,9 +986,40 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                     <div className="hud-muted">No listings matched. Press Sample or open the full app to loosen modifiers.</div>
                   )}
 
+                  {tradeUrl && (
+                    <div className="hud-tradelink">
+                      <a
+                        className="btn btn--outline btn--sm"
+                        href={tradeUrl}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        title={`Open this exact ${parsed?.game === 'poe2' ? 'PoE 2' : 'PoE 1'} search on the official trade site`}
+                      >
+                        <ExternalLink size={13} /> Open on trade site
+                      </a>
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm"
+                        onClick={() =>
+                          void copyText(tradeUrl).then((ok) =>
+                            app.pushToast(
+                              ok ? 'Trade site link copied.' : 'Could not copy the trade link.',
+                              ok ? 'success' : 'error',
+                            ),
+                          )
+                        }
+                        title="Copy the trade site link"
+                      >
+                        <Copy size={13} /> Copy link
+                      </button>
+                    </div>
+                  )}
+
                   <div className="hud-footer">
                     <span className="hud-hint">
-                      {bridge ? 'Ctrl + D checks the hovered item · Shift + Space toggles the overlay' : 'Preview mode — the desktop app reads the clipboard automatically'}
+                      {bridge
+                        ? `${priceCheckKeyLabel} checks item · ${lookupKeyLabel} wiki/DB · ${hideoutKeyLabel} hideout · ${app.settings.overlayKey} toggles`
+                        : 'Preview mode — the desktop app reads the clipboard automatically'}
                     </span>
                     <button
                       type="button"
@@ -1019,6 +1185,18 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
           {tab === 'tools' && <OverlayTools onOpenApp={() => { if (mode === 'preview') onClose?.(); if (bridge) bridge.showDashboard(); app.setView('toolbox'); }} />}
         </div>
       </div>
+
+      {lookup.open && !lookup.primary && (
+        <div className="lookup-layer">
+          <LookupCard
+            item={lookup.item}
+            error={lookup.error}
+            hotkey={lookupKeyLabel}
+            onClose={closeLookup}
+            onOpen={openLookupLink}
+          />
+        </div>
+      )}
 
       {mode === 'desktop' && <ToastHost />}
     </div>

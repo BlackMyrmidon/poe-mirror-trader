@@ -1,12 +1,4 @@
-import type {
-  GameId,
-  ItemCategory,
-  ItemProperty,
-  ModKind,
-  ParsedItem,
-  ParsedMod,
-  Rarity,
-} from './types';
+import type { GameId, ItemCategory, ItemProperty, ModKind, ParsedItem, ParsedMod, Rarity } from './types';
 
 const RARITY_MAP: Record<string, Rarity> = {
   normal: 'normal',
@@ -149,7 +141,10 @@ function splitSections(text: string): string[][] {
 
 function stripPropertyAnnotations(value: string): string {
   return value
-    .replace(/\s*\((?:augmented|unmet|local|implicit|crafted|fractured|rune|fire|cold|lightning|chaos|physical|elemental)\)\s*$/gi, '')
+    .replace(
+      /\s*\((?:augmented|unmet|local|implicit|crafted|fractured|rune|fire|cold|lightning|chaos|physical|elemental)\)\s*$/gi,
+      '',
+    )
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -188,7 +183,8 @@ function parsePropertyLine(
   if (lower === 'quality') kind = 'quality';
   else if (/damage|critical|attacks per second|attack speed|cast time|reload time/.test(lower)) kind = 'damage';
   else if (/armour|evasion|energy shield|ward|block|reduction/.test(lower)) kind = 'defence';
-  else if (/map tier|waystone tier|item quantity|item rarity|pack size|monster |area level|revives/.test(lower)) kind = 'map';
+  else if (/map tier|waystone tier|item quantity|item rarity|pack size|monster |area level|revives/.test(lower))
+    kind = 'map';
   else if (lower === 'level' || lower === 'next level' || lower === 'experience') kind = 'gem';
   return { label, value, kind };
 }
@@ -358,12 +354,10 @@ function resolveUntaggedKinds(rawMods: RawModLine[]): void {
 }
 
 function inferCategory(
-  game: GameId,
   itemClass: string | undefined,
   baseType: string,
   rarity: Rarity,
   mapTier: number | undefined,
-  gemLevel: number | undefined,
 ): ItemCategory {
   if (rarity === 'currency') return 'currency';
   if (rarity === 'divination') return 'card';
@@ -383,7 +377,9 @@ function inferCategory(
     if (c.includes('flask') || c.includes('charm') || c.includes('tincture')) return 'flask';
     if (c.includes('quiver')) return 'quiver';
     if (/body armour|helmet|glove|boot|shield|buckler|focus/.test(c)) return 'armour';
-    if (/bow|crossbow|wand|sceptre|staff|spear|flail|dagger|claw|sword|axe|mace|trap|talisman|quarterstaff|weapon/.test(c)) {
+    if (
+      /bow|crossbow|wand|sceptre|staff|spear|flail|dagger|claw|sword|axe|mace|trap|talisman|quarterstaff|weapon/.test(c)
+    ) {
       return 'weapon';
     }
   }
@@ -397,10 +393,16 @@ function inferCategory(
   if (/flask|tincture/i.test(baseType)) return 'flask';
   if (/quiver/i.test(baseType)) return 'quiver';
   if (/shield|buckler|focus/i.test(baseType)) return 'armour';
-  if (/body armour|robe|vest|cuirass|plate|mail|garb|tunic|coat|regalia|brigandine|carapace|leather|scale|lamellar|doublet|jerkin|buckskin|trickster|silks|raiment|vestment|garment|wraps/i.test(baseType)) {
+  if (
+    /body armour|robe|vest|cuirass|plate|mail|garb|tunic|coat|regalia|brigandine|carapace|leather|scale|lamellar|doublet|jerkin|buckskin|trickster|silks|raiment|vestment|garment|wraps/i.test(
+      baseType,
+    )
+  ) {
     return 'armour';
   }
-  if (/helmet|helm|hood|mask|cap|crown|circlet|hat|burgonet|sallet|bascinet|greathelm|diadem|tiara|mitre/i.test(baseType)) {
+  if (
+    /helmet|helm|hood|mask|cap|crown|circlet|hat|burgonet|sallet|bascinet|greathelm|diadem|tiara|mitre/i.test(baseType)
+  ) {
     return 'armour';
   }
   if (/gloves|gauntlets|mitts|grips|handwraps/i.test(baseType)) return 'armour';
@@ -505,12 +507,21 @@ export function parseItem(rawInput: string, opts?: { game?: GameId }): ParsedIte
     const lines = sections[s];
     const first = lines[0];
 
-    if (/^Requirements?:/i.test(first) || lines.every((line) => /^(Requirements?:|Level:|[\d,]+\s*(Str|Dex|Int)\b)/i.test(line))) {
+    if (
+      /^Requirements?:/i.test(first) ||
+      lines.every((line) => /^(Requirements?:|Level:|[\d,]+\s*(Str|Dex|Int)\b)/i.test(line))
+    ) {
       item.requirements = parseRequires(lines);
       continue;
     }
 
-    if (lines.every((line) => FLAG_LINES.has(line.toLowerCase().replace(/\.$/, '')) || INFLUENCE_LINES[line.toLowerCase().replace(/\.$/, '')])) {
+    if (
+      lines.every(
+        (line) =>
+          FLAG_LINES.has(line.toLowerCase().replace(/\.$/, '')) ||
+          INFLUENCE_LINES[line.toLowerCase().replace(/\.$/, '')],
+      )
+    ) {
       parseFlagLines(lines, item);
       continue;
     }
@@ -660,18 +671,15 @@ export function parseItem(rawInput: string, opts?: { game?: GameId }): ParsedIte
 
   item.mods.sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind]);
 
-  item.category = inferCategory(
-    game,
-    itemClass,
-    baseType,
-    rarity,
-    item.mapTier,
-    item.gemLevel,
-  );
+  item.category = inferCategory(itemClass, baseType, rarity, item.mapTier);
 
   // Normal/currency items sometimes report a gem level but aren't gems; no harm.
   if (!item.warning) {
-    if (item.mods.length === 0 && ['rare', 'unique', 'magic', 'normal'].includes(item.rarity) && item.category !== 'currency') {
+    if (
+      item.mods.length === 0 &&
+      ['rare', 'unique', 'magic', 'normal'].includes(item.rarity) &&
+      item.category !== 'currency'
+    ) {
       item.warning =
         'No modifiers were copied. Enable "Advanced Descriptions" in game options (Ctrl + Alt + C while hovering) for the best search.';
     }
@@ -682,5 +690,3 @@ export function parseItem(rawInput: string, opts?: { game?: GameId }): ParsedIte
 export function displayModsByKind(item: ParsedItem, kind: ModKind): ParsedMod[] {
   return item.mods.filter((m) => m.kind === kind);
 }
-
-

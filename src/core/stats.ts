@@ -1,13 +1,5 @@
 import { deriveEquipmentFilters } from './equipmentFilters';
-import type {
-  ModKind,
-  ParsedItem,
-  ParsedMod,
-  ProfileId,
-  StatFilter,
-  TradeStat,
-  UnmatchedMod,
-} from './types';
+import type { ModKind, ParsedItem, ParsedMod, ProfileId, StatFilter, TradeStat, UnmatchedMod } from './types';
 
 export interface StatsIndex {
   byCanonical: Map<string, TradeStat[]>;
@@ -39,7 +31,11 @@ export function canonicalStatText(input: string): string {
   s = s.replace(/#\s+#/g, '# to #');
   s = s.toLowerCase();
   // Normalize punctuation & whitespace.
-  s = s.replace(/[’']/g, "'").replace(/[.;:]+/g, ' ').replace(/\s+/g, ' ').trim();
+  s = s
+    .replace(/[’']/g, "'")
+    .replace(/[.;:]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   return s;
 }
 
@@ -106,7 +102,11 @@ export function resolveStat(
     if (match) return match;
   }
   // Any non-pseudo is better than nothing (e.g. mercenary/ultimatum stats).
-  return pool.find((c) => ['explicit', 'implicit', 'crafted', 'fractured', 'rune', 'enchant', 'desecrated'].includes(c.type)) ?? pool[0];
+  return (
+    pool.find((c) =>
+      ['explicit', 'implicit', 'crafted', 'fractured', 'rune', 'enchant', 'desecrated'].includes(c.type),
+    ) ?? pool[0]
+  );
 }
 
 const EXPLICIT_LIKE: ModKind[] = ['explicit', 'crafted', 'fractured', 'desecrated'];
@@ -161,8 +161,7 @@ const PSEUDO_RULES: PseudoRule[] = [
     label: 'Total Chaos Resistance',
     weight: 40,
     family: 'resistance',
-    matches: (c) =>
-      c === '#% to chaos resistance' || c === '#% to all resistances' ? 'direct' : null,
+    matches: (c) => (c === '#% to chaos resistance' || c === '#% to all resistances' ? 'direct' : null),
   },
   {
     id: 'pseudo.pseudo_total_life',
@@ -191,10 +190,7 @@ const PSEUDO_RULES: PseudoRule[] = [
     weight: 30,
     family: 'attribute',
     matches: (c) =>
-      c === '# to strength' ||
-      c === '# to dexterity' ||
-      c === '# to intelligence' ||
-      c === '# to all attributes'
+      c === '# to strength' || c === '# to dexterity' || c === '# to intelligence' || c === '# to all attributes'
         ? 'attribute'
         : null,
   },
@@ -238,7 +234,10 @@ function statWeight(canonical: string, mod: ParsedMod, item: ParsedItem): number
   else if (/increased movement speed/.test(c) && !/monster|minion|enemy|while|when|if/.test(c)) w = 62;
   else if (/increased attack speed/.test(c) && !/monster|minion|enemy|while|when|if/.test(c)) w = 54;
   else if (/increased cast speed/.test(c) && !/monster|minion|enemy|while|when|if/.test(c)) w = 44;
-  else if (/critical strike chance|critical hit chance|critical damage bonus|critical strike multiplier/.test(c) && !/monster|enemy|minion/.test(c)) {
+  else if (
+    /critical strike chance|critical hit chance|critical damage bonus|critical strike multiplier/.test(c) &&
+    !/monster|enemy|minion/.test(c)
+  ) {
     w = item.category === 'weapon' ? 46 : 36;
   } else if (/adds # to # .*damage/.test(c) && !/monster|minion|enemy/.test(c)) w = 38;
   else if (/increased .*damage/.test(c) && !/monster|minion|enemy|taken|against|when|while|if/.test(c)) {
@@ -249,7 +248,8 @@ function statWeight(canonical: string, mod: ParsedMod, item: ParsedItem): number
   else if (/regenerat|leech|gain .* on|life gained/.test(c)) w = 15;
   else if (/reduced|less|fewer/.test(c)) w = 16;
   else if (/light radius|stun recovery|thorns|reflect|blind|knockback|culling|rampage/.test(c)) w = 4;
-  else if (/additional|extra|chain|fork|pierce|projectile|totem|trap|mine|curse|golem|skeleton|zombie|spectre/.test(c)) w = 46;
+  else if (/additional|extra|chain|fork|pierce|projectile|totem|trap|mine|curse|golem|skeleton|zombie|spectre/.test(c))
+    w = 46;
   else if (mod.kind === 'implicit') w = Math.max(w, 18);
   return w + Math.min(mod.value ?? 0, 20) * 0.05;
 }
@@ -269,11 +269,7 @@ export interface BuildFiltersResult {
   canonicalById: Map<string, string>;
 }
 
-export function buildStatFilters(
-  item: ParsedItem,
-  stats: TradeStat[],
-  profile: ProfileId,
-): BuildFiltersResult {
+export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: ProfileId): BuildFiltersResult {
   const index = buildStatsIndex(stats);
   const filters: StatFilter[] = [];
   const unmatched: UnmatchedMod[] = [];
@@ -393,9 +389,7 @@ export function buildStatFilters(
       const f = cand.filter;
       if (f.pseudo) {
         const rule = PSEUDO_RULES.find((r) => r.id === f.statId);
-        const hasTotalResistance = pseudoCandidates.some(
-          (p) => p.filter.statId === 'pseudo.pseudo_total_resistance',
-        );
+        const hasTotalResistance = pseudoCandidates.some((p) => p.filter.statId === 'pseudo.pseudo_total_resistance');
         const skipElemental = f.statId === 'pseudo.pseudo_total_elemental_resistance' && hasTotalResistance;
         if (rule && !skipElemental && rule.weight >= 52) {
           f.enabled = true;
@@ -432,7 +426,12 @@ export function buildStatFilters(
 
   // Build final list in a sensible display order: enabled first, then pseudo, then weight.
   const finalList = [...pseudoCandidates.map((c) => c.filter), ...explicitCandidates.map((c) => c.filter)];
-  finalList.sort((a, b) => Number(b.enabled) - Number(a.enabled) || Number(Boolean(b.pseudo)) - Number(Boolean(a.pseudo)) || b.weight - a.weight);
+  finalList.sort(
+    (a, b) =>
+      Number(b.enabled) - Number(a.enabled) ||
+      Number(Boolean(b.pseudo)) - Number(Boolean(a.pseudo)) ||
+      b.weight - a.weight,
+  );
   // Derived DPS / defence thresholds are appended grayed out and disabled; the
   // user opts in to them individually (never auto-enabled by any profile).
   const derived = deriveEquipmentFilters(item, profile);

@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { GameId, TradeAuthState, TravelResult } from '../core/types';
 import { desktop } from '../lib/desktop';
 import { useToast } from './ToastContext';

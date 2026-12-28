@@ -15,10 +15,7 @@ export function craftOfExileUrl(game: GameId): string {
  */
 export function looksLikeAdvancedItemText(text: string): boolean {
   if (!text) return false;
-  return (
-    /\{[^}\n]*Modifier[^}\n]*\}/i.test(text) ||
-    /\(\s*\d+(?:\.\d+)?\s*[-–—]\s*\d+(?:\.\d+)?\s*\)/.test(text)
-  );
+  return /\{[^}\n]*Modifier[^}\n]*\}/i.test(text) || /\(\s*\d+(?:\.\d+)?\s*[-–—]\s*\d+(?:\.\d+)?\s*\)/.test(text);
 }
 
 export async function copyItemForCraftOfExile(

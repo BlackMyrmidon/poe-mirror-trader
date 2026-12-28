@@ -31,8 +31,8 @@ export function OverlayAlertsPane({
           title="No live watch on the overlay yet"
           description={
             <>
-              Check an item on the <strong>Price</strong> tab and press <strong>Watch</strong>. Exile Trader re-checks the search
-              every 15 seconds and alerts you here when a new listing appears.
+              Check an item on the <strong>Price</strong> tab and press <strong>Watch</strong>. Exile Trader re-checks
+              the search every 15 seconds and alerts you here when a new listing appears.
             </>
           }
         >
@@ -56,7 +56,12 @@ export function OverlayAlertsPane({
                   </div>
                 </div>
                 {!watch.error ? (
-                  <button type="button" className="icon-btn icon-btn--sm" onClick={() => onStopWatch(watch.id)} title="Stop watching">
+                  <button
+                    type="button"
+                    className="icon-btn icon-btn--sm"
+                    onClick={() => onStopWatch(watch.id)}
+                    title="Stop watching"
+                  >
                     <Square size={12} />
                   </button>
                 ) : (
@@ -68,14 +73,21 @@ export function OverlayAlertsPane({
           {watchMessage && <div className="hud-muted">{watchMessage}</div>}
           {hits.length === 0 ? (
             <div className="hud-waiting">
-              <span className="live-dot" /> Waiting for a new listing… you can keep playing, a chime will play when one arrives.
+              <span className="live-dot" /> Waiting for a new listing… you can keep playing, a chime will play when one
+              arrives.
             </div>
           ) : (
             <div className="hud-listings">
               {hits.map((hit) => {
-                const ov = app.overview && app.overview.game === hit.game && app.overview.league === hit.league ? app.overview : null;
+                const ov =
+                  app.overview && app.overview.game === hit.game && app.overview.league === hit.league
+                    ? app.overview
+                    : null;
                 const dc = app.displayCurrencyFor(hit.game);
-                const primary = ov && hit.listing.price ? convertToPrimary(hit.listing.price.amount, hit.listing.price.currency, ov) : null;
+                const primary =
+                  ov && hit.listing.price
+                    ? convertToPrimary(hit.listing.price.amount, hit.listing.price.currency, ov)
+                    : null;
                 const pricedHit: PricedListing = {
                   ...hit.listing,
                   primaryValue: primary,
@@ -87,7 +99,14 @@ export function OverlayAlertsPane({
                       <span className="chip chip--new">NEW</span> {hit.league} ·{' '}
                       {new Date(hit.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </div>
-                    <ListingCard listing={pricedHit} displayCurrency={dc} overview={ov} compact isNew onWhisper={onWhisper} />
+                    <ListingCard
+                      listing={pricedHit}
+                      displayCurrency={dc}
+                      overview={ov}
+                      compact
+                      isNew
+                      onWhisper={onWhisper}
+                    />
                   </div>
                 );
               })}

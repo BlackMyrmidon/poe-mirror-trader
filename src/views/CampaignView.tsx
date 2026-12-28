@@ -1,15 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Check,
-  ChevronRight,
-  CircleDot,
-  Crown,
-  Gift,
-  MapPin,
-  RotateCcw,
-  Shield,
-  Sparkles,
-} from 'lucide-react';
+import { Check, ChevronRight, CircleDot, Crown, Gift, MapPin, RotateCcw, Shield, Sparkles } from 'lucide-react';
 import { SectionTitle } from '../components/Feedback';
 import { CAMPAIGN, CAMPAIGN_REWARDS } from '../core/campaign';
 import { GAMES } from '../core/constants';
@@ -90,19 +80,28 @@ export function CampaignView() {
             {totals.done} of {totals.total} steps complete
           </h2>
           <p>
-            Tick steps as you go — progress is saved per game on this PC. {game === 'poe2'
+            Tick steps as you go — progress is saved per game on this PC.{' '}
+            {game === 'poe2'
               ? 'PoE 2 routes follow the 1.0 six-act campaign (area levels 1–64).'
               : 'PoE 1 routes follow the classic 10-act campaign to level 70.'}
           </p>
         </div>
         <div className="campaign-overview__progress">
-          <div className="campaign-ring" style={{ background: `conic-gradient(var(--gold) ${totals.pct * 3.6}deg, rgba(255,255,255,0.07) 0deg)` }}>
+          <div
+            className="campaign-ring"
+            style={{ background: `conic-gradient(var(--gold) ${totals.pct * 3.6}deg, rgba(255,255,255,0.07) 0deg)` }}
+          >
             <div className="campaign-ring__inner">
               <strong>{totals.pct}%</strong>
               <span>complete</span>
             </div>
           </div>
-          <button type="button" className="btn btn--outline btn--sm" onClick={resetProgress} disabled={totals.done === 0}>
+          <button
+            type="button"
+            className="btn btn--outline btn--sm"
+            onClick={resetProgress}
+            disabled={totals.done === 0}
+          >
             <RotateCcw size={14} /> Reset progress
           </button>
         </div>
@@ -174,10 +173,20 @@ export function CampaignView() {
                 </span>
               </div>
               <div className="campaign-act__toolbar-actions">
-                <button type="button" className="btn btn--outline btn--sm" onClick={() => toggleAct(selected.id, false)} disabled={selectedStats.done === 0}>
+                <button
+                  type="button"
+                  className="btn btn--outline btn--sm"
+                  onClick={() => toggleAct(selected.id, false)}
+                  disabled={selectedStats.done === 0}
+                >
                   Unmark act
                 </button>
-                <button type="button" className="btn btn--gold btn--sm" onClick={() => toggleAct(selected.id, true)} disabled={selectedStats.done === selectedStats.total}>
+                <button
+                  type="button"
+                  className="btn btn--gold btn--sm"
+                  onClick={() => toggleAct(selected.id, true)}
+                  disabled={selectedStats.done === selectedStats.total}
+                >
                   <Check size={14} /> Mark act complete
                 </button>
               </div>

@@ -25,7 +25,9 @@ export function PreviewGameBackdrop() {
         </div>
         <div className="fake-chat">
           <div>#&lt;Conquerors of Wraeclast&gt; Welcome to Wraeclast, Exile.</div>
-          <div className="fake-chat__whisper">@From Kayn_Buyer: Hi, I would like to buy your Headhunter Heavy Belt listed for 280 divine…</div>
+          <div className="fake-chat__whisper">
+            @From Kayn_Buyer: Hi, I would like to buy your Headhunter Heavy Belt listed for 280 divine…
+          </div>
           <div>#&lt;Trade&gt; WTB Expert Sapphire Ring, paying well.</div>
         </div>
       </div>

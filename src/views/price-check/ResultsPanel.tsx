@@ -1,13 +1,16 @@
-import { AlertTriangle, ArrowUpRight, Copy, ExternalLink, RefreshCw, SearchX, TrendingDown, TrendingUp } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Copy,
+  ExternalLink,
+  RefreshCw,
+  SearchX,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react';
 import { EmptyState, RateLimitBadge } from '../../components/Feedback';
 import { ListingCard } from '../../components/ListingCard';
-import {
-  cx,
-  currencyTitle,
-  formatAmount,
-  formatSignedPercent,
-  shortCurrency,
-} from '../../core/format';
+import { cx, currencyTitle, formatAmount, formatSignedPercent, shortCurrency } from '../../core/format';
 import type { ExchangeOverview, ParsedItem } from '../../core/types';
 import type { usePriceCheck } from '../../state/PriceCheckContext';
 
@@ -15,7 +18,6 @@ export function ResultsPanel({
   parsed,
   listings,
   total,
-  queryId,
   tradeUrl,
   displayCurrency,
   overview,
@@ -39,7 +41,6 @@ export function ResultsPanel({
   parsed: ParsedItem | null;
   listings: ReturnType<typeof usePriceCheck>['priced'];
   total: number | null;
-  queryId: string | null;
   tradeUrl: string | null;
   displayCurrency: string;
   overview: ExchangeOverview | null;
@@ -78,8 +79,8 @@ export function ResultsPanel({
         </div>
         <div className="currency-quick">
           <p>
-            Currency items are priced from the live Currency Exchange. Open the Exchange view to compare bulk offers, convert
-            amounts and browse 7-day trends for every currency in the league.
+            Currency items are priced from the live Currency Exchange. Open the Exchange view to compare bulk offers,
+            convert amounts and browse 7-day trends for every currency in the league.
           </p>
           {overview && exchangeItem && (
             <div className="currency-quick__rows">

@@ -37,7 +37,10 @@ const PROFILES: Array<{ id: MapProfile; label: string; hint: string }> = [
 ];
 
 const VERDICT: Record<MapAnalysis['verdict'], { label: string; sub: string }> = {
-  danger: { label: 'Risky — reroll or build around it', sub: 'At least one deadly modifier or a heavy stack of dangerous ones.' },
+  danger: {
+    label: 'Risky — reroll or build around it',
+    sub: 'At least one deadly modifier or a heavy stack of dangerous ones.',
+  },
   caution: { label: 'Playable with care', sub: 'Some dangerous modifiers are present. Check them against your build.' },
   safe: { label: 'Looks safe to run', sub: 'No dangerous modifiers matched the current profile.' },
 };
@@ -57,7 +60,10 @@ export function MapCheckView() {
   const [text, setText] = useState('');
   const [draft, setDraft] = useState('');
   const [profile, setProfile] = usePersistentState<MapProfile>('map.profile', 'xp');
-  const [customRules, setCustomRules] = usePersistentState<Record<string, CustomMapRule[]>>('map.customRules', { poe1: [], poe2: [] });
+  const [customRules, setCustomRules] = usePersistentState<Record<string, CustomMapRule[]>>('map.customRules', {
+    poe1: [],
+    poe2: [],
+  });
   const [analysis, setAnalysis] = useState<MapAnalysis | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [newLabel, setNewLabel] = useState('');
@@ -252,7 +258,13 @@ export function MapCheckView() {
             <span className="sample-row__label">{GAMES[game].short} samples</span>
             <div className="sample-row__buttons">
               {SAMPLE_MAPS[game].map((sample) => (
-                <button key={sample.id} type="button" className="chip-btn" title={sample.hint} onClick={() => chooseSample(sample.text)}>
+                <button
+                  key={sample.id}
+                  type="button"
+                  className="chip-btn"
+                  title={sample.hint}
+                  onClick={() => chooseSample(sample.text)}
+                >
                   {sample.label}
                 </button>
               ))}
@@ -269,8 +281,8 @@ export function MapCheckView() {
           )}
 
           <p className="panel-footnote">
-            <Info size={12} /> Mods are matched locally with readable rules — nothing is uploaded. Use the generated regex in your
-            stash search bar to highlight maps with the same dangers.
+            <Info size={12} /> Mods are matched locally with readable rules — nothing is uploaded. Use the generated
+            regex in your stash search bar to highlight maps with the same dangers.
           </p>
         </section>
 
@@ -297,7 +309,10 @@ export function MapCheckView() {
                     )}
                   </div>
                   <div className="map-verdict__text">
-                    <span className="eyebrow">{GAMES[game].short} · {profile === 'xp' ? 'XP / Leveling' : profile === 'currency' ? 'Currency' : 'Safe run'} profile</span>
+                    <span className="eyebrow">
+                      {GAMES[game].short} ·{' '}
+                      {profile === 'xp' ? 'XP / Leveling' : profile === 'currency' ? 'Currency' : 'Safe run'} profile
+                    </span>
                     <h2>{VERDICT[analysis.verdict].label}</h2>
                     <p>{VERDICT[analysis.verdict].sub}</p>
                   </div>
@@ -307,8 +322,12 @@ export function MapCheckView() {
                       <strong>{analysis.item.mapTier ?? '?'}</strong>
                     </div>
                     <div className="map-counts">
-                      <span className="danger-count">{analysis.results.filter((r) => r.matched && r.kind === 'danger').length} danger</span>
-                      <span className="reward-count">{analysis.rewardCount} reward{analysis.rewardCount === 1 ? '' : 's'}</span>
+                      <span className="danger-count">
+                        {analysis.results.filter((r) => r.matched && r.kind === 'danger').length} danger
+                      </span>
+                      <span className="reward-count">
+                        {analysis.rewardCount} reward{analysis.rewardCount === 1 ? '' : 's'}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -336,13 +355,17 @@ export function MapCheckView() {
                       <button
                         type="button"
                         className="btn btn--gold btn--sm"
-                        onClick={() => void copyRegex(analysis.stashRegex, 'Stash regex copied — paste it into your stash search.')}
+                        onClick={() =>
+                          void copyRegex(analysis.stashRegex, 'Stash regex copied — paste it into your stash search.')
+                        }
                         disabled={!analysis.stashRegex}
                       >
                         <Copy size={14} /> Copy stash regex
                       </button>
                     </div>
-                    <code className="map-stash-regex__code">{analysis.stashRegex || 'No dangerous mods matched — nothing to search.'}</code>
+                    <code className="map-stash-regex__code">
+                      {analysis.stashRegex || 'No dangerous mods matched — nothing to search.'}
+                    </code>
                   </div>
                 )}
               </section>
@@ -358,8 +381,8 @@ export function MapCheckView() {
                   </div>
                   {rulesForGame.length === 0 ? (
                     <p className="panel-note">
-                      Add rules for modifiers that counter your build, for example <code>cannot leech</code> or <code>reduced
-                      aura effect</code>. Rules are saved separately for PoE 1 and PoE 2.
+                      Add rules for modifiers that counter your build, for example <code>cannot leech</code> or{' '}
+                      <code>reduced aura effect</code>. Rules are saved separately for PoE 1 and PoE 2.
                     </p>
                   ) : (
                     <div className="custom-rule-list">
@@ -370,7 +393,12 @@ export function MapCheckView() {
                             <strong>{rule.label}</strong>
                             <code>{rule.pattern}</code>
                           </div>
-                          <button type="button" className="icon-btn icon-btn--sm" onClick={() => deleteCustomRule(rule.id)} title={`Delete ${rule.label}`}>
+                          <button
+                            type="button"
+                            className="icon-btn icon-btn--sm"
+                            onClick={() => deleteCustomRule(rule.id)}
+                            title={`Delete ${rule.label}`}
+                          >
                             <Trash2 size={13} />
                           </button>
                         </div>
@@ -381,7 +409,11 @@ export function MapCheckView() {
                     <div className="form-grid form-grid--rule">
                       <label className="field">
                         <span>Name</span>
-                        <input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="e.g. Cannot leech" />
+                        <input
+                          value={newLabel}
+                          onChange={(e) => setNewLabel(e.target.value)}
+                          placeholder="e.g. Cannot leech"
+                        />
                       </label>
                       <label className="field">
                         <span>Tier</span>
@@ -393,7 +425,11 @@ export function MapCheckView() {
                       </label>
                       <label className="field field--span2">
                         <span>Regex (case-insensitive, matched against each mod line)</span>
-                        <input value={newPattern} onChange={(e) => setNewPattern(e.target.value)} placeholder="cannot leech|reduced aura effect" />
+                        <input
+                          value={newPattern}
+                          onChange={(e) => setNewPattern(e.target.value)}
+                          placeholder="cannot leech|reduced aura effect"
+                        />
                       </label>
                     </div>
                     <button type="button" className="btn btn--outline btn--sm" onClick={addCustomRule}>
@@ -416,7 +452,13 @@ export function MapCheckView() {
                     <div className="rule-reference">
                       {builtinForGame.map((rule) => (
                         <div className="rule-ref-row" key={rule.id}>
-                          <span className={cx('sev-pill', `sev-pill--${rule.severity}`, rule.kind !== 'danger' && 'sev-pill--reward')}>
+                          <span
+                            className={cx(
+                              'sev-pill',
+                              `sev-pill--${rule.severity}`,
+                              rule.kind !== 'danger' && 'sev-pill--reward',
+                            )}
+                          >
                             {rule.kind === 'danger' ? `T${rule.severity}` : '★'}
                           </span>
                           <div>
@@ -432,14 +474,16 @@ export function MapCheckView() {
                         <span className="sev-pill sev-pill--3">T3</span> Deadly: reroll unless your build ignores it.
                       </li>
                       <li>
-                        <span className="sev-pill sev-pill--2">T2</span> Dangerous: extra damage, speed, ailments or crits.
+                        <span className="sev-pill sev-pill--2">T2</span> Dangerous: extra damage, speed, ailments or
+                        crits.
                       </li>
                       <li>
-                        <span className="sev-pill sev-pill--1">T1</span> Annoying: slows the run or pressures flask uptime.
+                        <span className="sev-pill sev-pill--1">T1</span> Annoying: slows the run or pressures flask
+                        uptime.
                       </li>
                       <li>
-                        <span className="sev-pill sev-pill--reward">★</span> Reward: density, rarity or league mechanics worth
-                        running for.
+                        <span className="sev-pill sev-pill--reward">★</span> Reward: density, rarity or league mechanics
+                        worth running for.
                       </li>
                     </ul>
                   )}

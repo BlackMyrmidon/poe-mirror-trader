@@ -1,12 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type {
-  GameId,
-  LiveEvent,
-  LiveSessionInfo,
-  TradeListing,
-  TradeQuery,
-} from '../src/core/types';
+import type { GameId, LiveEvent, LiveSessionInfo, TradeQuery } from '../src/core/types';
 import { UpstreamError } from './http';
 import { fetchListings, searchTrade } from './trade';
 
@@ -121,9 +115,7 @@ export async function startLiveSession(
 
   // Stop the oldest idle session when at capacity.
   if (activeCount() >= MAX_SESSIONS) {
-    const oldest = [...sessions.values()]
-      .filter((s) => s.timer)
-      .sort((a, b) => a.lastActivity - b.lastActivity)[0];
+    const oldest = [...sessions.values()].filter((s) => s.timer).sort((a, b) => a.lastActivity - b.lastActivity)[0];
     if (oldest) {
       stopSession(oldest);
       sessions.delete(oldest.info.id);

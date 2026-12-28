@@ -1,6 +1,5 @@
 import {
   ArrowLeftRight,
-  BookOpenText,
   Boxes,
   CircleDollarSign,
   HandCoins,

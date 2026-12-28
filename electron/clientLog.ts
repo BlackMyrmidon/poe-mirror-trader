@@ -156,10 +156,7 @@ export class ClientLogWatcher {
   private lastError: string | null = null;
   private ticks = 0;
 
-  constructor(
-    onWhisper: (line: string, game: GameId) => void,
-    onStatus: (status: LogStatus) => void,
-  ) {
+  constructor(onWhisper: (line: string, game: GameId) => void, onStatus: (status: LogStatus) => void) {
     this.onWhisper = onWhisper;
     this.onStatus = onStatus;
   }

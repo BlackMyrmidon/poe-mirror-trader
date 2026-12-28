@@ -27,7 +27,8 @@ export function OverlayTradesPane({
         <div className="hud-trade-list">
           {offers.map((offer) => {
             const ov = app.overview && app.overview.game === offer.game ? app.overview : null;
-            const dc = offer.game === 'poe1' || offer.game === 'poe2' ? app.displayCurrencyFor(offer.game) : displayCurrency;
+            const dc =
+              offer.game === 'poe1' || offer.game === 'poe2' ? app.displayCurrencyFor(offer.game) : displayCurrency;
             const primary = ov ? convertToPrimary(offer.priceAmount, offer.priceCurrency, ov) : null;
             const disp = primary != null && ov ? primaryToCurrency(primary, dc, ov) : null;
             return (
@@ -44,24 +45,40 @@ export function OverlayTradesPane({
                 <div className="hud-trade__item">{offer.item}</div>
                 <div className="hud-trade__actions">
                   {offer.status === 'new' && (
-                    <button type="button" className="btn btn--gold btn--sm" onClick={() => onOfferAction(offer, 'invite')}>
+                    <button
+                      type="button"
+                      className="btn btn--gold btn--sm"
+                      onClick={() => onOfferAction(offer, 'invite')}
+                    >
                       <UserPlus size={13} /> Invite
                     </button>
                   )}
                   {(offer.status === 'new' || offer.status === 'invited') && (
-                    <button type="button" className="btn btn--outline btn--sm" onClick={() => onOfferAction(offer, 'hideout')}>
+                    <button
+                      type="button"
+                      className="btn btn--outline btn--sm"
+                      onClick={() => onOfferAction(offer, 'hideout')}
+                    >
                       <Home size={13} /> Hideout
                     </button>
                   )}
                   {offer.status === 'invited' && (
-                    <button type="button" className="btn btn--gold btn--sm" onClick={() => onOfferAction(offer, 'trade')}>
+                    <button
+                      type="button"
+                      className="btn btn--gold btn--sm"
+                      onClick={() => onOfferAction(offer, 'trade')}
+                    >
                       <HandCoins size={13} /> Trade
                     </button>
                   )}
                   <button type="button" className="btn btn--ghost btn--sm" onClick={() => onOfferAction(offer, 'sold')}>
                     <CheckCircle2 size={13} /> {offer.direction === 'in' ? 'Sold' : 'Bought'}
                   </button>
-                  <button type="button" className="btn btn--ghost btn--sm btn--danger-text" onClick={() => onOfferAction(offer, 'decline')}>
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm btn--danger-text"
+                    onClick={() => onOfferAction(offer, 'decline')}
+                  >
                     Decline
                   </button>
                 </div>

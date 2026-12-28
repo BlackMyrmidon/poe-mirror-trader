@@ -3,12 +3,7 @@ import packageJson from '../package.json' with { type: 'json' };
 import type { GameId } from '../src/core/types';
 import { cache } from './cache';
 import { UpstreamError } from './http';
-import {
-  attachLiveClient,
-  listLiveSessions,
-  startLiveSession,
-  stopLiveSession,
-} from './live';
+import { attachLiveClient, listLiveSessions, startLiveSession, stopLiveSession } from './live';
 import { fetchEconomyOverview, fetchNinjaLeagues } from './ninja';
 import { importPoe1Stash } from './stash';
 import {

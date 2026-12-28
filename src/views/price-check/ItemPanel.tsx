@@ -124,8 +124,8 @@ export function ItemPanel({
           <Info size={16} />
           <div>
             <p>
-              This is a <strong>{GAMES[parsed.game].short}</strong> item. Switch the workspace to {GAMES[parsed.game].short} for
-              its league and exchange rates.
+              This is a <strong>{GAMES[parsed.game].short}</strong> item. Switch the workspace to{' '}
+              {GAMES[parsed.game].short} for its league and exchange rates.
             </p>
             <button type="button" className="btn btn--sm btn--outline" onClick={onSwitchGame}>
               Switch to {GAMES[parsed.game].short}
@@ -145,8 +145,8 @@ export function ItemPanel({
             title="Check an item in under a second"
             description={
               <>
-                Hover an item in-game and press <kbd>Ctrl + C</kbd>, then hit <strong>Paste clipboard</strong>. You can also
-                press <kbd>Ctrl + D</kbd> in the desktop overlay or paste text manually.
+                Hover an item in-game and press <kbd>Ctrl + C</kbd>, then hit <strong>Paste clipboard</strong>. You can
+                also press <kbd>Ctrl + D</kbd> in the desktop overlay or paste text manually.
               </>
             }
           />
@@ -179,7 +179,11 @@ export function ItemPanel({
               className="btn btn--outline btn--sm"
               onClick={onAddToStash}
               disabled={!canAddToStash}
-              title={canAddToStash ? 'Save this item and its estimated value to your Stash Tracker' : 'Wait for an estimate first'}
+              title={
+                canAddToStash
+                  ? 'Save this item and its estimated value to your Stash Tracker'
+                  : 'Wait for an estimate first'
+              }
             >
               <Boxes size={14} /> {justAdded ? 'Added to stash' : 'Add to stash'}
             </button>
@@ -202,11 +206,7 @@ export function ItemPanel({
                 rel="noreferrer noopener"
                 title={link.detail}
               >
-                {link.kind === 'wiki'
-                  ? parsed.game === 'poe2'
-                    ? 'PoE2 Wiki'
-                    : 'PoE Wiki'
-                  : link.shortLabel}{' '}
+                {link.kind === 'wiki' ? (parsed.game === 'poe2' ? 'PoE2 Wiki' : 'PoE Wiki') : link.shortLabel}{' '}
                 <ExternalLink size={11} />
               </a>
             ))}

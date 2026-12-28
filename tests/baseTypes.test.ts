@@ -55,7 +55,6 @@ describe('PoE 2 Coin items', () => {
     expect(typeFilters.category).toBeUndefined();
     expect(query.query.stats[0].filters).toEqual([{ id: 'explicit.stat_554899692', value: { min: 1 } }]);
   });
-
 });
 
 describe('magic item base type resolution', () => {

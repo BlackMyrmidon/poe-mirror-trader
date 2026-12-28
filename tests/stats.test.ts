@@ -36,9 +36,7 @@ describe('canonicalStatText', () => {
     expect(canonicalStatText('+59 to maximum Life')).toBe('# to maximum life');
     expect(canonicalStatText('# to maximum Life')).toBe('# to maximum life');
     expect(canonicalStatText('Adds 12(8-12) to 21(14-21) Physical Damage')).toBe('adds # to # physical damage');
-    expect(canonicalStatText('22% increased [StunThreshold|Stun Threshold]')).toBe(
-      '#% increased stun threshold',
-    );
+    expect(canonicalStatText('22% increased [StunThreshold|Stun Threshold]')).toBe('#% increased stun threshold');
     expect(canonicalStatText('+5 to Strength (rune)')).toBe('# to strength');
   });
 });
@@ -55,12 +53,8 @@ describe('resolveStat', () => {
   it('only prefers (Local) modifiers on weapons', () => {
     const weapon = { category: 'weapon' as const };
     const ring = { category: 'accessory' as const };
-    expect(resolveStat('18% increased Attack Speed', 'explicit', index, weapon)?.id).toBe(
-      'explicit.stat_as_local',
-    );
-    expect(resolveStat('18% increased Attack Speed', 'explicit', index, ring)?.id).toBe(
-      'explicit.stat_as',
-    );
+    expect(resolveStat('18% increased Attack Speed', 'explicit', index, weapon)?.id).toBe('explicit.stat_as_local');
+    expect(resolveStat('18% increased Attack Speed', 'explicit', index, ring)?.id).toBe('explicit.stat_as');
   });
 
   it('returns undefined for unknown modifiers', () => {
@@ -166,9 +160,39 @@ describe('tolerance ranges for similar-item searches', () => {
 
   it('applyTolerance resets max bounds and preserves non-numeric filters', () => {
     const filters = [
-      { key: 'a', statId: 'life', text: '+98 to maximum Life', canonical: '# to maximum life', kind: 'explicit' as const, value: 98, min: 83, max: 110, enabled: true, weight: 60 },
-      { key: 'b', statId: 'flag', text: 'Cannot be Frozen', canonical: 'cannot be frozen', kind: 'explicit' as const, enabled: true, weight: 10 },
-      { key: 'c', statId: 'pseudo', text: 'Total Elemental Resistance', canonical: '#% total elemental resistance', kind: 'pseudo' as const, value: 79, min: 71, enabled: false, pseudo: true, weight: 90 },
+      {
+        key: 'a',
+        statId: 'life',
+        text: '+98 to maximum Life',
+        canonical: '# to maximum life',
+        kind: 'explicit' as const,
+        value: 98,
+        min: 83,
+        max: 110,
+        enabled: true,
+        weight: 60,
+      },
+      {
+        key: 'b',
+        statId: 'flag',
+        text: 'Cannot be Frozen',
+        canonical: 'cannot be frozen',
+        kind: 'explicit' as const,
+        enabled: true,
+        weight: 10,
+      },
+      {
+        key: 'c',
+        statId: 'pseudo',
+        text: 'Total Elemental Resistance',
+        canonical: '#% total elemental resistance',
+        kind: 'pseudo' as const,
+        value: 79,
+        min: 71,
+        enabled: false,
+        pseudo: true,
+        weight: 90,
+      },
     ];
     const eighty = applyTolerance(filters, 80);
     expect(eighty[0]).toMatchObject({ value: 98, min: 78, enabled: true });

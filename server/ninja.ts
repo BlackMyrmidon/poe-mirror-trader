@@ -1,11 +1,5 @@
 import { NINJA_CATEGORIES, ninjaBase } from '../src/core/constants';
-import type {
-  ExchangeItem,
-  ExchangeOverview,
-  GameId,
-  LeagueInfo,
-  NormalizedUnique,
-} from '../src/core/types';
+import type { ExchangeItem, ExchangeOverview, GameId, LeagueInfo, NormalizedUnique } from '../src/core/types';
 import { cache } from './cache';
 import { httpJson, UpstreamError } from './http';
 
@@ -56,11 +50,7 @@ function normalizeSparkline(raw: unknown): { data: number[]; totalChange?: numbe
 export async function fetchNinjaLeagues(gameInput: unknown): Promise<LeagueInfo[]> {
   const game = requireGame(gameInput);
   const { value } = await cache.getOrSet(`ninja:leagues:${game}`, 30 * 60 * 1000, async () => {
-    const { data } = await httpJson<Array<{ id: string; name?: string }>>(
-      `${ninjaBase(game)}/leagues`,
-      {},
-      'ninja',
-    );
+    const { data } = await httpJson<Array<{ id: string; name?: string }>>(`${ninjaBase(game)}/leagues`, {}, 'ninja');
     return (Array.isArray(data) ? data : []).map((l) => ({ id: l.id, text: l.name ?? l.id, isPopular: true }));
   });
   return value;
@@ -83,8 +73,7 @@ function normalizeExchange(game: GameId, league: string, category: string, raw: 
     if (!id) continue;
     const meta = metaById.get(id) ?? {};
     const spark = normalizeSparkline(line?.sparkline);
-    const changePercent =
-      spark.totalChange ?? (spark.data.length ? spark.data[spark.data.length - 1] : 0);
+    const changePercent = spark.totalChange ?? (spark.data.length ? spark.data[spark.data.length - 1] : 0);
     items.push({
       id,
       name: String(meta.name ?? id.replace(/-/g, ' ')),
@@ -107,9 +96,7 @@ function normalizeExchange(game: GameId, league: string, category: string, raw: 
     category,
     primary: String(core.primary ?? (game === 'poe1' ? 'chaos' : 'divine')),
     secondary: String(core.secondary ?? (game === 'poe1' ? 'divine' : 'chaos')),
-    rates: Object.fromEntries(
-      Object.entries(core.rates ?? {}).map(([k, v]) => [k, asNumber(v)]),
-    ),
+    rates: Object.fromEntries(Object.entries(core.rates ?? {}).map(([k, v]) => [k, asNumber(v)])),
     items,
     fetchedAt: Date.now(),
     stale,
@@ -122,9 +109,7 @@ function normalizeItems(game: GameId, league: string, category: string, raw: any
     const name = String(line?.name ?? '');
     if (!name) continue;
     const spark = normalizeSparkline(line?.sparkLine ?? line?.sparkline);
-    const primaryValue = asNumber(
-      game === 'poe1' ? line?.chaosValue : line?.primaryValue ?? line?.chaosValue,
-    );
+    const primaryValue = asNumber(game === 'poe1' ? line?.chaosValue : (line?.primaryValue ?? line?.chaosValue));
     if (primaryValue <= 0) continue;
     items.push({
       id: String(line?.id ?? line?.detailsId ?? name),

@@ -12,7 +12,12 @@
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
-  transition: filter 0.15s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.08s ease;
+  transition:
+    filter 0.15s ease,
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.08s ease;
 }
 
 .btn:active:not(:disabled) {
@@ -27,7 +32,9 @@
   background: linear-gradient(180deg, #f2ca7c, #d9a147);
   color: #1d1406;
   border-color: rgba(255, 226, 160, 0.45);
-  box-shadow: 0 5px 16px rgba(228, 179, 90, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow:
+    0 5px 16px rgba(228, 179, 90, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .btn--gold:hover:not(:disabled) {
@@ -94,7 +101,10 @@
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.03);
   color: var(--muted);
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .icon-btn:hover:not(:disabled) {
@@ -159,9 +169,7 @@
 
 .panel {
   position: relative;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.022), transparent 110px),
-    var(--panel);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.022), transparent 110px), var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-soft);
@@ -325,7 +333,10 @@
   color: var(--text-soft);
   font-size: 0.72rem;
   font-weight: 600;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .chip-btn:hover:not(:disabled) {
@@ -678,7 +689,10 @@
   color: var(--text);
   font-size: 0.82rem;
   line-height: 1.35;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background 0.15s ease;
 }
 
 .field select,
@@ -686,9 +700,15 @@
 .hud-convert select {
   appearance: none;
   padding-right: 26px;
-  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-  background-position: calc(100% - 13px) 52%, calc(100% - 9px) 52%;
-  background-size: 4px 4px, 4px 4px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 13px) 52%,
+    calc(100% - 9px) 52%;
+  background-size:
+    4px 4px,
+    4px 4px;
   background-repeat: no-repeat;
   cursor: pointer;
 }
@@ -786,7 +806,9 @@
   cursor: pointer;
   display: inline-grid;
   place-content: center;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition:
+    background 0.12s ease,
+    border-color 0.12s ease;
 }
 
 .checkbox::after {
@@ -818,7 +840,9 @@
   border: 1px solid var(--border-strong);
   background: rgba(255, 255, 255, 0.07);
   cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
   flex: none;
 }
 
@@ -832,7 +856,9 @@
   border-radius: 50%;
   background: #c8cbd8;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-  transition: transform 0.18s ease, background 0.18s ease;
+  transition:
+    transform 0.18s ease,
+    background 0.18s ease;
 }
 
 .switch:checked {
@@ -862,7 +888,9 @@
   color: var(--muted);
   font-size: 0.72rem;
   font-weight: 600;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .segmented__btn.is-active {
@@ -1021,7 +1049,12 @@
 
 .skeleton {
   border-radius: 9px;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.035) 25%, rgba(255, 255, 255, 0.08) 37%, rgba(255, 255, 255, 0.035) 63%);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.035) 25%,
+    rgba(255, 255, 255, 0.08) 37%,
+    rgba(255, 255, 255, 0.035) 63%
+  );
   background-size: 300% 100%;
   animation: shimmer 1.5s ease infinite;
 }
@@ -1094,10 +1127,10 @@
   padding: 10px 12px 11px;
   border-radius: 8px;
   border: 1px solid rgba(160, 128, 78, 0.42);
-  background:
-    linear-gradient(180deg, rgba(40, 32, 22, 0.92), rgba(11, 11, 13, 0.97)),
-    #0d0d10;
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(180deg, rgba(40, 32, 22, 0.92), rgba(11, 11, 13, 0.97)), #0d0d10;
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.55);
   color: #d7d5cf;
   font-size: 0.79rem;
   line-height: 1.5;
@@ -1295,7 +1328,9 @@
   border-radius: 11px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.024);
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
 }
 
 .listing-wrap:hover .listing-card,

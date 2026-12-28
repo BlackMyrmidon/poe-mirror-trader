@@ -1,18 +1,11 @@
-import {
-  CURRENCY_ALIASES,
-  CURRENCY_META,
-  GAMES,
-  slugify,
-} from './constants';
+import { CURRENCY_ALIASES, CURRENCY_META, GAMES, slugify } from './constants';
 import type { ExchangeItem, ExchangeOverview, GameId, TradePrice } from './types';
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-export function cx(
-  ...parts: Array<string | false | null | undefined>
-): string {
+export function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' ');
 }
 
@@ -78,10 +71,7 @@ export function currencyTitle(currency: string | undefined): string {
   );
 }
 
-export function formatPrice(
-  amount: number | null | undefined,
-  currency: string | undefined,
-): string {
+export function formatPrice(amount: number | null | undefined, currency: string | undefined): string {
   return `${formatAmount(amount)} ${shortCurrency(currency)}`;
 }
 
@@ -274,9 +264,7 @@ export function priceInCurrency(
 }
 
 export function displayOptionsFor(game: GameId): string[] {
-  return game === 'poe1'
-    ? ['chaos', 'divine', 'exalted', 'mirror']
-    : ['divine', 'exalted', 'chaos', 'mirror'];
+  return game === 'poe1' ? ['chaos', 'divine', 'exalted', 'mirror'] : ['divine', 'exalted', 'chaos', 'mirror'];
 }
 
 /** Convert a listing's price into primary reference value. */

@@ -56,7 +56,13 @@ export function ProfileBar({
             </button>
           ))}
         </div>
-        <button type="button" className="icon-btn" onClick={onRefresh} disabled={busy} title={`Re-run search (${activeProfile?.hint ?? ''})`}>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onRefresh}
+          disabled={busy}
+          title={`Re-run search (${activeProfile?.hint ?? ''})`}
+        >
           <RefreshCw size={15} className={cx(busy && 'spin')} />
         </button>
       </div>

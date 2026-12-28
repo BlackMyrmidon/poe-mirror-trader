@@ -156,7 +156,10 @@ export function createTradeAuthService(broadcast: (channel: string, payload: unk
       };
     }
     const result = await travelToHideout(game, listingId);
-    if (result.status === 'failed' && /session expired|sign in again|session was rejected/i.test(result.message ?? '')) {
+    if (
+      result.status === 'failed' &&
+      /session expired|sign in again|session was rejected/i.test(result.message ?? '')
+    ) {
       void refresh(true);
     }
     return result;

@@ -71,7 +71,8 @@ export async function sendToGame(text: string, opts?: { copyOnly?: boolean }): P
 
 export function playAlertTone(): void {
   try {
-    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const Ctor =
+      window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return;
     const ctx = new Ctor();
     const now = ctx.currentTime;

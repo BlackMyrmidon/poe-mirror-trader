@@ -100,7 +100,8 @@ export function ToolboxView() {
   async function runMacro(macro: MacroItem) {
     const res = await sendToGame(macro.text);
     if (res === 'sent') pushToast(`Sent “${macro.text}” to game chat.`, 'success');
-    else if (res === 'copied') pushToast(`Copied “${macro.text}” — the desktop app sends it straight to chat.`, 'info', 'Copied macro');
+    else if (res === 'copied')
+      pushToast(`Copied “${macro.text}” — the desktop app sends it straight to chat.`, 'info', 'Copied macro');
     else pushToast('Could not copy the macro.', 'error');
   }
 
@@ -150,8 +151,8 @@ export function ToolboxView() {
               </span>
             </div>
             <p className="offers-intro">
-              Click <strong>Send</strong> to run a macro. In the desktop app, macros with a hotkey fire while the game is focused.
-              Use <code>@last</code> to target the latest whisper partner in chat.
+              Click <strong>Send</strong> to run a macro. In the desktop app, macros with a hotkey fire while the game
+              is focused. Use <code>@last</code> to target the latest whisper partner in chat.
             </p>
 
             <div className="macro-list">
@@ -179,7 +180,12 @@ export function ToolboxView() {
                     list="macro-hotkeys"
                     spellCheck={false}
                   />
-                  <button type="button" className="icon-btn" onClick={() => void runMacro(macro)} title={`Send “${macro.text}”`}>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => void runMacro(macro)}
+                    title={`Send “${macro.text}”`}
+                  >
                     <Send size={14} />
                   </button>
                   <button
@@ -208,16 +214,34 @@ export function ToolboxView() {
             </datalist>
 
             <div className="macro-add">
-              <input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="Label (e.g. Hideout)" aria-label="New macro label" />
-              <input value={newText} onChange={(e) => setNewText(e.target.value)} placeholder="Chat text (e.g. /hideout)" aria-label="New macro chat text" spellCheck={false} />
-              <input value={newHotkey} onChange={(e) => setNewHotkey(e.target.value)} placeholder="Hotkey (optional)" aria-label="New macro hotkey" list="macro-hotkeys" spellCheck={false} />
+              <input
+                value={newLabel}
+                onChange={(e) => setNewLabel(e.target.value)}
+                placeholder="Label (e.g. Hideout)"
+                aria-label="New macro label"
+              />
+              <input
+                value={newText}
+                onChange={(e) => setNewText(e.target.value)}
+                placeholder="Chat text (e.g. /hideout)"
+                aria-label="New macro chat text"
+                spellCheck={false}
+              />
+              <input
+                value={newHotkey}
+                onChange={(e) => setNewHotkey(e.target.value)}
+                placeholder="Hotkey (optional)"
+                aria-label="New macro hotkey"
+                list="macro-hotkeys"
+                spellCheck={false}
+              />
               <button type="button" className="btn btn--outline btn--sm" onClick={addMacro}>
                 <Plus size={14} /> Add macro
               </button>
             </div>
             <div className="panel-footnote">
-              <Info size={12} /> Hotkey examples: F1–F10, Ctrl+Shift+1. Each press sends a single line. Do not chain commands into one
-              hotkey — that is against the game’s third-party policy.
+              <Info size={12} /> Hotkey examples: F1–F10, Ctrl+Shift+1. Each press sends a single line. Do not chain
+              commands into one hotkey — that is against the game’s third-party policy.
             </div>
           </section>
 
@@ -232,8 +256,8 @@ export function ToolboxView() {
               </span>
             </div>
             <p className="offers-intro">
-              Click a preset to copy the search string, then paste it into your stash or vendor search bar. Preset regexes work with
-              PoE’s built-in regex search.
+              Click a preset to copy the search string, then paste it into your stash or vendor search bar. Preset
+              regexes work with PoE’s built-in regex search.
             </p>
 
             {groups.map((group) => (
@@ -288,8 +312,19 @@ export function ToolboxView() {
             )}
 
             <div className="stash-search-add">
-              <input value={searchLabel} onChange={(e) => setSearchLabel(e.target.value)} placeholder="Preset name (e.g. My dump rares)" aria-label="New stash search label" />
-              <input value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder='Search text or regex, e.g. "fractured|six-link"' aria-label="New stash search text" spellCheck={false} />
+              <input
+                value={searchLabel}
+                onChange={(e) => setSearchLabel(e.target.value)}
+                placeholder="Preset name (e.g. My dump rares)"
+                aria-label="New stash search label"
+              />
+              <input
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder='Search text or regex, e.g. "fractured|six-link"'
+                aria-label="New stash search text"
+                spellCheck={false}
+              />
               <button type="button" className="btn btn--outline btn--sm" onClick={addCustomSearch}>
                 <Plus size={14} /> Save preset
               </button>
@@ -318,10 +353,21 @@ export function ToolboxView() {
                 {running ? <Pause size={15} /> : <Play size={15} />}
                 {running ? 'Pause' : elapsed > 0 ? 'Resume' : 'Start'}
               </button>
-              <button type="button" className="btn btn--ghost" onClick={() => setElapsed(0)} disabled={running || elapsed === 0} title="Reset timer (pause first)">
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => setElapsed(0)}
+                disabled={running || elapsed === 0}
+                title="Reset timer (pause first)"
+              >
                 <Square size={14} /> Stop
               </button>
-              <button type="button" className="btn btn--ghost" onClick={resetStopwatch} disabled={elapsed === 0 && !running}>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={resetStopwatch}
+                disabled={elapsed === 0 && !running}
+              >
                 <RotateCcw size={14} /> Reset
               </button>
             </div>

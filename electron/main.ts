@@ -223,13 +223,22 @@ function setupIpc(): void {
     const patch = (inputPayload && typeof inputPayload === 'object' ? inputPayload : {}) as Partial<HostConfig>;
     const beforeLogPath = hostConfig.clientLogPath;
     const beforeAuto = hostConfig.autoDetectLog;
-    if (typeof patch.overlayKey === 'string' && patch.overlayKey.trim()) hostConfig.overlayKey = patch.overlayKey.trim();
-    if (typeof patch.priceCheckKey === 'string' && patch.priceCheckKey.trim()) hostConfig.priceCheckKey = patch.priceCheckKey.trim();
+    if (typeof patch.overlayKey === 'string' && patch.overlayKey.trim())
+      hostConfig.overlayKey = patch.overlayKey.trim();
+    if (typeof patch.priceCheckKey === 'string' && patch.priceCheckKey.trim())
+      hostConfig.priceCheckKey = patch.priceCheckKey.trim();
     if (typeof patch.lookupKey === 'string' && patch.lookupKey.trim()) hostConfig.lookupKey = patch.lookupKey.trim();
-    if (typeof patch.hideoutKey === 'string' && patch.hideoutKey.trim()) hostConfig.hideoutKey = patch.hideoutKey.trim();
+    if (typeof patch.hideoutKey === 'string' && patch.hideoutKey.trim())
+      hostConfig.hideoutKey = patch.hideoutKey.trim();
     if (Array.isArray(patch.macros)) {
       hostConfig.macros = patch.macros
-        .filter((m): m is HostMacro => Boolean(m) && typeof m === 'object' && typeof (m as HostMacro).id === 'string' && typeof (m as HostMacro).text === 'string')
+        .filter(
+          (m): m is HostMacro =>
+            Boolean(m) &&
+            typeof m === 'object' &&
+            typeof (m as HostMacro).id === 'string' &&
+            typeof (m as HostMacro).text === 'string',
+        )
         .map((m) => ({ id: m.id, text: m.text, hotkey: typeof m.hotkey === 'string' ? m.hotkey : '' }));
     }
     if (typeof patch.clientLogPath === 'string') hostConfig.clientLogPath = patch.clientLogPath.trim();
@@ -251,7 +260,9 @@ function setupIpc(): void {
   ipcMain.handle('trade:refresh-auth', async () => tradeAuth.refresh(true));
   ipcMain.handle('trade:login', async () => tradeAuth.login());
   ipcMain.handle('trade:logout', async () => tradeAuth.logout());
-  ipcMain.handle('trade:travel', async (_event, game: unknown, listingId: unknown) => tradeAuth.travel(game, listingId));
+  ipcMain.handle('trade:travel', async (_event, game: unknown, listingId: unknown) =>
+    tradeAuth.travel(game, listingId),
+  );
 }
 
 // ───────────────────────────── Startup ─────────────────────────────

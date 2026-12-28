@@ -48,10 +48,13 @@ export function OverlayTools({ onOpenApp }: { onOpenApp: () => void }) {
 
   const items = useMemo(() => (overview ? overview.items.filter((i) => i.primaryValue > 0) : []), [overview]);
   const ids = new Set(items.map((i) => i.id));
-  const activeFrom = ids.has(from) ? from : items[0]?.id ?? '';
-  const activeTo = ids.has(to) && to !== activeFrom ? to : items.find((i) => i.id !== activeFrom)?.id ?? '';
+  const activeFrom = ids.has(from) ? from : (items[0]?.id ?? '');
+  const activeTo = ids.has(to) && to !== activeFrom ? to : (items.find((i) => i.id !== activeFrom)?.id ?? '');
   const amount = Number(amountText);
-  const result = overview && activeFrom && activeTo && Number.isFinite(amount) ? convertCurrency(Math.max(0, amount), activeFrom, activeTo, overview) : null;
+  const result =
+    overview && activeFrom && activeTo && Number.isFinite(amount)
+      ? convertCurrency(Math.max(0, amount), activeFrom, activeTo, overview)
+      : null;
   const macros = useMemo(() => readStored('toolbox.macros', defaultMacros()).slice(0, 6), [macroTick]);
 
   return (
@@ -94,7 +97,8 @@ export function OverlayTools({ onOpenApp }: { onOpenApp: () => void }) {
               {result != null ? `${formatAmount(result)} ${shortCurrency(activeTo)}` : '—'}
               {overview && (
                 <span className="muted">
-                  1 {shortCurrency(activeFrom)} = {formatAmount(convertCurrency(1, activeFrom, activeTo, overview) ?? 0)} {shortCurrency(activeTo)}
+                  1 {shortCurrency(activeFrom)} ={' '}
+                  {formatAmount(convertCurrency(1, activeFrom, activeTo, overview) ?? 0)} {shortCurrency(activeTo)}
                 </span>
               )}
             </div>
@@ -110,7 +114,11 @@ export function OverlayTools({ onOpenApp }: { onOpenApp: () => void }) {
           <span className="hud-stopwatch">{formatClock(elapsed)}</span>
         </div>
         <div className="hud-stopwatch-actions">
-          <button type="button" className={cx('btn', 'btn--sm', running ? 'btn--outline' : 'btn--gold')} onClick={() => setRunning((v) => !v)}>
+          <button
+            type="button"
+            className={cx('btn', 'btn--sm', running ? 'btn--outline' : 'btn--gold')}
+            onClick={() => setRunning((v) => !v)}
+          >
             {running ? <Pause size={13} /> : <Play size={13} />}
             {running ? 'Pause' : elapsed > 0 ? 'Resume' : 'Start'}
           </button>
@@ -138,7 +146,18 @@ export function OverlayTools({ onOpenApp }: { onOpenApp: () => void }) {
               type="button"
               className="hud-macro"
               title={macro.hotkey ? `${macro.text} · hotkey ${macro.hotkey}` : macro.text}
-              onClick={() => void sendToGame(macro.text).then((res) => pushToast(res === 'sent' ? `Sent ${macro.text}` : res === 'copied' ? `Copied ${macro.text}` : 'Could not copy macro', res === 'failed' ? 'error' : 'success'))}
+              onClick={() =>
+                void sendToGame(macro.text).then((res) =>
+                  pushToast(
+                    res === 'sent'
+                      ? `Sent ${macro.text}`
+                      : res === 'copied'
+                        ? `Copied ${macro.text}`
+                        : 'Could not copy macro',
+                    res === 'failed' ? 'error' : 'success',
+                  ),
+                )
+              }
             >
               <Send size={12} /> {macro.label}
             </button>

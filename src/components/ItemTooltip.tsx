@@ -51,7 +51,8 @@ export function tooltipFromParsed(item: ParsedItem): TooltipData {
   if (item.explicitMods.length) sections.push({ lines: item.explicitMods, tone: 'explicit' });
   if (item.craftedMods.length) sections.push({ label: 'Crafted', lines: item.craftedMods, tone: 'crafted' });
   if (item.fracturedMods.length) sections.push({ label: 'Fractured', lines: item.fracturedMods, tone: 'fractured' });
-  if (item.desecratedMods.length) sections.push({ label: 'Desecrated', lines: item.desecratedMods, tone: 'desecrated' });
+  if (item.desecratedMods.length)
+    sections.push({ label: 'Desecrated', lines: item.desecratedMods, tone: 'desecrated' });
   return {
     name: item.name,
     typeLine: item.typeLine,
@@ -106,7 +107,6 @@ export function tooltipFromTrade(item: NormalizedTradeItem, fallbackIcon?: strin
 }
 
 export function ItemTooltip({ data, className }: { data: TooltipData; className?: string }) {
-  const isStack = data.stackSize != null && data.typeLine !== '';
   const hasItemLevelProp = data.properties.some((p) => /^item level$/i.test(p.label));
   const hasStackProp = data.properties.some((p) => /^stack size$/i.test(p.label));
   const showMetaLevel = data.itemLevel != null && !hasItemLevelProp;
@@ -177,7 +177,9 @@ export function ItemTooltip({ data, className }: { data: TooltipData; className?
       {(showMetaLevel || showMetaStack || data.sockets) && (
         <div className="item-tooltip__section item-tooltip__meta">
           {showMetaLevel && <div>Item Level: {data.itemLevel}</div>}
-          {data.sockets && !data.properties.some((p) => /^sockets$/i.test(p.label)) && <div>Sockets: {data.sockets}</div>}
+          {data.sockets && !data.properties.some((p) => /^sockets$/i.test(p.label)) && (
+            <div>Sockets: {data.sockets}</div>
+          )}
           {showMetaStack && data.stackSize && (
             <div>
               Stack Size: {data.stackSize.current}/{data.stackSize.max}

@@ -135,12 +135,22 @@ export function TopBar() {
         )}
 
         {app.overviewError && (
-          <button type="button" className="icon-btn icon-btn--sm" onClick={app.refreshOverview} title={app.overviewError}>
+          <button
+            type="button"
+            className="icon-btn icon-btn--sm"
+            onClick={app.refreshOverview}
+            title={app.overviewError}
+          >
             <RefreshCw size={14} />
           </button>
         )}
 
-        <button type="button" className="btn btn--outline btn--overlay" onClick={openOverlay} title="Open the in-game overlay (or preview it in the browser)">
+        <button
+          type="button"
+          className="btn btn--outline btn--overlay"
+          onClick={openOverlay}
+          title="Open the in-game overlay (or preview it in the browser)"
+        >
           <MonitorUp size={15} />
           <span>{bridge ? 'Open overlay' : 'Preview overlay'}</span>
         </button>

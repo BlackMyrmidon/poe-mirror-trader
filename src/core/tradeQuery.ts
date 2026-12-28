@@ -1,11 +1,5 @@
 import { CATEGORY_TO_TRADE_OPTION } from './constants';
-import type {
-  ListingType,
-  ParsedItem,
-  ProfileId,
-  StatFilter,
-  TradeQuery,
-} from './types';
+import type { ListingType, ParsedItem, ProfileId, StatFilter, TradeQuery } from './types';
 
 export interface BuildQueryOptions {
   profile: ProfileId;
@@ -17,11 +11,7 @@ export interface BuildQueryOptions {
   relaxItemFilters?: boolean;
 }
 
-function setFilter(
-  filters: Record<string, unknown>,
-  path: string[],
-  value: unknown,
-): void {
+function setFilter(filters: Record<string, unknown>, path: string[], value: unknown): void {
   let node = filters;
   for (let i = 0; i < path.length - 1; i++) {
     const key = path[i];
@@ -38,9 +28,7 @@ function setFilter(
   }
 }
 
-export function emptyTradeQuery(
-  listingType: ListingType = 'online',
-): TradeQuery {
+export function emptyTradeQuery(listingType: ListingType = 'online'): TradeQuery {
   return {
     query: {
       status: { option: listingType ?? 'online' },
@@ -54,11 +42,7 @@ export function emptyTradeQuery(
 /**
  * Build an official trade-site query from a parsed item + selected filters.
  */
-export function buildTradeQuery(
-  item: ParsedItem,
-  filters: StatFilter[],
-  opts: BuildQueryOptions,
-): TradeQuery {
+export function buildTradeQuery(item: ParsedItem, filters: StatFilter[], opts: BuildQueryOptions): TradeQuery {
   const q = emptyTradeQuery(opts.listingType ?? 'online');
   const { query } = q;
   const profile = opts.profile;
@@ -215,14 +199,8 @@ export function buildMarketQuery(form: MarketSearchForm): TradeQuery {
 
 export function queryIsEmpty(query: TradeQuery, form?: MarketSearchForm): boolean {
   if (form) {
-    return (
-      !form.name.trim() &&
-      !form.type.trim() &&
-      !form.category &&
-      !form.term?.trim() &&
-      !form.rarity
-    );
+    return !form.name.trim() && !form.type.trim() && !form.category && !form.term?.trim() && !form.rarity;
   }
   const q = query.query;
-  return !q.name && !q.type && !q.term && !(q.stats?.[0]?.filters?.length);
+  return !q.name && !q.type && !q.term && !q.stats?.[0]?.filters?.length;
 }

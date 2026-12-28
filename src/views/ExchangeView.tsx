@@ -16,7 +16,6 @@ import { Sparkline } from '../components/Sparkline';
 import { NINJA_CATEGORIES, type NinjaCategory } from '../core/constants';
 import {
   convertCurrency,
-  convertToPrimary,
   cx,
   formatAmount,
   formatSignedPercent,
@@ -89,7 +88,9 @@ export function ExchangeView() {
     const effectiveCategory = NINJA_CATEGORIES[game].some((c) => c.id === category) ? category : 'Currency';
     setLoading(true);
     setError(null);
-    setData((prev) => (prev && prev.game === game && prev.league === league && prev.category === effectiveCategory ? prev : null));
+    setData((prev) =>
+      prev && prev.game === game && prev.league === league && prev.category === effectiveCategory ? prev : null,
+    );
     api
       .economy(game, league, effectiveCategory, { force: nonce > 0, signal: controller.signal })
       .then((res) => {
@@ -134,9 +135,8 @@ export function ExchangeView() {
   const isExchangeCategory = EXCHANGE_CATEGORIES[game].some((c) => c.id === category);
 
   const conversionOverview: ExchangeOverview | null = data?.kind === 'exchange' ? data : app.overview;
-  const primary = data?.kind === 'exchange'
-    ? data.primary
-    : app.overview?.primary ?? (game === 'poe1' ? 'chaos' : 'divine');
+  const primary =
+    data?.kind === 'exchange' ? data.primary : (app.overview?.primary ?? (game === 'poe1' ? 'chaos' : 'divine'));
   const displayCurrency = app.displayCurrencyFor(game);
 
   const rows = useMemo<EconomyRow[]>(() => {
@@ -169,9 +169,7 @@ export function ExchangeView() {
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = q
-      ? rows.filter((r) => `${r.name} ${r.subtitle}`.toLowerCase().includes(q))
-      : rows;
+    const list = q ? rows.filter((r) => `${r.name} ${r.subtitle}`.toLowerCase().includes(q)) : rows;
     const dir = sort.dir === 'asc' ? 1 : -1;
     return [...list].sort((a, b) => {
       switch (sort.key) {
@@ -180,7 +178,7 @@ export function ExchangeView() {
         case 'price':
           return (a.primaryValue - b.primaryValue) * dir;
         case 'volume':
-          return (a.volume - b.volume) * dir || (b.primaryValue - a.primaryValue);
+          return (a.volume - b.volume) * dir || b.primaryValue - a.primaryValue;
         case 'change':
           return (a.changePercent - b.changePercent) * dir;
         default:
@@ -284,11 +282,7 @@ export function ExchangeView() {
           </div>
 
           {error && !data && (
-            <EmptyState
-              icon={<Info size={24} />}
-              title="Economy data unavailable"
-              description={error}
-            >
+            <EmptyState icon={<Info size={24} />} title="Economy data unavailable" description={error}>
               <button type="button" className="btn btn--outline btn--sm" onClick={() => setNonce((n) => n + 1)}>
                 <RefreshCw size={14} /> Retry
               </button>
@@ -424,9 +418,7 @@ export function ExchangeView() {
           </div>
         </section>
 
-        {isExchangeCategory && data?.kind === 'exchange' && data.category === 'Currency' && (
-          <OffersPanel data={data} />
-        )}
+        {isExchangeCategory && data?.kind === 'exchange' && data.category === 'Currency' && <OffersPanel data={data} />}
       </div>
     </div>
   );
@@ -440,7 +432,7 @@ function cssId(value: string): string {
 
 function ConverterPanel() {
   const app = useApp();
-  const { overview, game, settings } = app;
+  const { overview, game } = app;
   const { pushToast } = useToast();
   const defaults = game === 'poe1' ? { from: 'divine', to: 'chaos' } : { from: 'divine', to: 'exalted' };
   const [from, setFrom] = usePersistentState<string>(`exchange.converter.${game}.from`, defaults.from);
@@ -455,16 +447,22 @@ function ConverterPanel() {
   const availableIds = useMemo(() => new Set(options.map((i) => i.id)), [options]);
   const fallbackFrom = overview?.primary ?? defaults.from;
   const fallbackTo = overview?.secondary ?? defaults.to;
-  const activeFrom = availableIds.has(from) ? from : availableIds.has(fallbackFrom) ? fallbackFrom : options[0]?.id ?? '';
-  const activeTo = availableIds.has(to) && to !== activeFrom
-    ? to
-    : availableIds.has(fallbackTo) && fallbackTo !== activeFrom
-      ? fallbackTo
-      : options.find((i) => i.id !== activeFrom)?.id ?? '';
+  const activeFrom = availableIds.has(from)
+    ? from
+    : availableIds.has(fallbackFrom)
+      ? fallbackFrom
+      : (options[0]?.id ?? '');
+  const activeTo =
+    availableIds.has(to) && to !== activeFrom
+      ? to
+      : availableIds.has(fallbackTo) && fallbackTo !== activeFrom
+        ? fallbackTo
+        : (options.find((i) => i.id !== activeFrom)?.id ?? '');
 
   const amount = Number(amountText);
   const safeAmount = Number.isFinite(amount) && amount > 0 ? amount : 0;
-  const result = overview && activeFrom && activeTo ? convertCurrency(safeAmount, activeFrom, activeTo, overview) : null;
+  const result =
+    overview && activeFrom && activeTo ? convertCurrency(safeAmount, activeFrom, activeTo, overview) : null;
   const unitFromTo = overview && activeFrom && activeTo ? convertCurrency(1, activeFrom, activeTo, overview) : null;
   const unitToFrom = overview && activeFrom && activeTo ? convertCurrency(1, activeTo, activeFrom, overview) : null;
 
@@ -541,7 +539,13 @@ function ConverterPanel() {
               </div>
             </div>
 
-            <button type="button" className="swap-btn" onClick={swap} title="Swap currencies" aria-label="Swap currencies">
+            <button
+              type="button"
+              className="swap-btn"
+              onClick={swap}
+              title="Swap currencies"
+              aria-label="Swap currencies"
+            >
               <Repeat2 size={16} />
             </button>
 
@@ -549,7 +553,10 @@ function ConverterPanel() {
               <label className="field">
                 <span>You receive</span>
                 <div className="converter-input-row converter-input-row--out">
-                  <div className="converter-result" title={result != null ? `${formatAmount(result)} ${activeTo}` : undefined}>
+                  <div
+                    className="converter-result"
+                    title={result != null ? `${formatAmount(result)} ${activeTo}` : undefined}
+                  >
                     {result != null ? formatAmount(result) : '—'}
                   </div>
                   <select value={activeTo} onChange={(e) => setTo(e.target.value)} aria-label="To currency">
@@ -580,10 +587,15 @@ function ConverterPanel() {
 
           <div className="converter-footer">
             <span className="panel-footnote panel-footnote--inline">
-              <Info size={12} /> Rates from the live Currency Exchange, cached for 5 minutes. Actual fills vary with stock and
-              liquidity.
+              <Info size={12} /> Rates from the live Currency Exchange, cached for 5 minutes. Actual fills vary with
+              stock and liquidity.
             </span>
-            <button type="button" className="btn btn--outline btn--sm" onClick={() => void copyResult()} disabled={result == null}>
+            <button
+              type="button"
+              className="btn btn--outline btn--sm"
+              onClick={() => void copyResult()}
+              disabled={result == null}
+            >
               <Copy size={13} /> Copy result
             </button>
           </div>
@@ -634,7 +646,9 @@ function PulsePanel({
         raw: it,
       };
     });
-    const liquid = rows.filter((r) => (data.kind === 'exchange' ? r.volume >= 20 : (r as EconomyRow).sparkline.length > 1));
+    const liquid = rows.filter((r) =>
+      data.kind === 'exchange' ? r.volume >= 20 : (r as EconomyRow).sparkline.length > 1,
+    );
     const sorted = [...liquid].sort((a, b) => b.changePercent - a.changePercent);
     const gainers = sorted.filter((r) => r.changePercent > 0.2).slice(0, 3);
     const losers = sorted
@@ -644,7 +658,7 @@ function PulsePanel({
     return { gainers, losers };
   }, [data]);
 
-  const primary = data?.kind === 'exchange' ? data.primary : conversionOverview?.primary ?? 'chaos';
+  const primary = data?.kind === 'exchange' ? data.primary : (conversionOverview?.primary ?? 'chaos');
 
   return (
     <section className="panel pulse-panel">
@@ -678,7 +692,13 @@ function PulsePanel({
             </div>
             {movers.gainers.length === 0 && <div className="pulse-empty">No gainers</div>}
             {movers.gainers.map((row) => (
-              <PulseRow key={row.id} row={row} primary={primary} conversionOverview={conversionOverview} displayCurrency={displayCurrency} />
+              <PulseRow
+                key={row.id}
+                row={row}
+                primary={primary}
+                conversionOverview={conversionOverview}
+                displayCurrency={displayCurrency}
+              />
             ))}
           </div>
           <div className="pulse-col">
@@ -687,7 +707,13 @@ function PulsePanel({
             </div>
             {movers.losers.length === 0 && <div className="pulse-empty">No losers</div>}
             {movers.losers.map((row) => (
-              <PulseRow key={row.id} row={row} primary={primary} conversionOverview={conversionOverview} displayCurrency={displayCurrency} />
+              <PulseRow
+                key={row.id}
+                row={row}
+                primary={primary}
+                conversionOverview={conversionOverview}
+                displayCurrency={displayCurrency}
+              />
             ))}
           </div>
         </div>
@@ -780,8 +806,6 @@ function OffersPanel({ data }: { data: Extract<EconomyOverview, { kind: 'exchang
     setLoading(false);
   }, [pairKey, defaultHave, defaultWant]);
 
-  const haveItem = currencyOptions.find((c) => c.id === have);
-  const wantItem = currencyOptions.find((c) => c.id === want);
   const amount = Number(amountText);
   const safeAmount = Number.isFinite(amount) && amount > 0 ? amount : 0;
 
@@ -873,8 +897,8 @@ function OffersPanel({ data }: { data: Extract<EconomyOverview, { kind: 'exchang
         </span>
       </div>
       <p className="offers-intro">
-        Compare live sellers for a currency pair. Enter how much you want to give, then whisper a seller — the whisper asks for your
-        amount at their rate (up to their stock). One request per search.
+        Compare live sellers for a currency pair. Enter how much you want to give, then whisper a seller — the whisper
+        asks for your amount at their rate (up to their stock). One request per search.
       </p>
 
       <div className="offers-form">
@@ -897,7 +921,13 @@ function OffersPanel({ data }: { data: Extract<EconomyOverview, { kind: 'exchang
             ))}
           </select>
         </label>
-        <button type="button" className="swap-btn swap-btn--sm" onClick={swapPair} title="Swap currencies" aria-label="Swap pair">
+        <button
+          type="button"
+          className="swap-btn swap-btn--sm"
+          onClick={swapPair}
+          title="Swap currencies"
+          aria-label="Swap pair"
+        >
           <ArrowLeftRight size={14} />
         </button>
         <label className="field">
@@ -932,7 +962,12 @@ function OffersPanel({ data }: { data: Extract<EconomyOverview, { kind: 'exchang
             onFocus={(e) => e.target.select()}
           />
         </label>
-        <button type="button" className="btn btn--gold btn--block" onClick={() => void findOffers()} disabled={loading || have === want}>
+        <button
+          type="button"
+          className="btn btn--gold btn--block"
+          onClick={() => void findOffers()}
+          disabled={loading || have === want}
+        >
           {loading ? <Spinner size={14} /> : <Search size={14} />}
           {loading ? 'Finding sellers…' : 'Find bulk offers'}
         </button>
@@ -992,12 +1027,31 @@ function OffersPanel({ data }: { data: Extract<EconomyOverview, { kind: 'exchang
                       {limited && !hidden && <span className="mini-badge mini-badge--warn">stock limited</span>}
                     </div>
                     <div className="offer-row__meta">
-                      <span className={cx('status-dot', offer.account.status === 'online' ? 'online' : offer.account.status === 'afk' ? 'afk' : 'offline')} />
+                      <span
+                        className={cx(
+                          'status-dot',
+                          offer.account.status === 'online'
+                            ? 'online'
+                            : offer.account.status === 'afk'
+                              ? 'afk'
+                              : 'offline',
+                        )}
+                      />
                       {offer.account.ign || offer.account.name}
-                      {offer.stock > 0 && <> · stock {formatAmount(offer.stock)} {shortCurrency(offer.get.currency)}</>}
+                      {offer.stock > 0 && (
+                        <>
+                          {' '}
+                          · stock {formatAmount(offer.stock)} {shortCurrency(offer.get.currency)}
+                        </>
+                      )}
                     </div>
                   </div>
-                  <button type="button" className="btn btn--gold btn--sm" onClick={() => void whisperOffer(offer)} title={offer.whisper}>
+                  <button
+                    type="button"
+                    className="btn btn--gold btn--sm"
+                    onClick={() => void whisperOffer(offer)}
+                    title={offer.whisper}
+                  >
                     <Send size={13} /> Whisper
                   </button>
                 </div>
@@ -1012,8 +1066,8 @@ function OffersPanel({ data }: { data: Extract<EconomyOverview, { kind: 'exchang
 
       {!query && !loading && !error && (
         <div className="offers-idle">
-          <ArrowRight size={16} /> Pick a pair above and find online sellers — the official bulk exchange returns their stock and
-          whisper automatically.
+          <ArrowRight size={16} /> Pick a pair above and find online sellers — the official bulk exchange returns their
+          stock and whisper automatically.
         </div>
       )}
     </section>

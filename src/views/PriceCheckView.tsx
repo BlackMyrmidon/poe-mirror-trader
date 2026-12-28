@@ -21,8 +21,7 @@ export function PriceCheckView() {
   const [justAdded, setJustAdded] = useState(false);
 
   const parsed = pc.parsed;
-  const activeOverview =
-    parsed && app.overview && app.overview.game === parsed.game ? app.overview : null;
+  const activeOverview = parsed && app.overview && app.overview.game === parsed.game ? app.overview : null;
   const displayCurrency = parsed ? app.displayCurrencyFor(parsed.game) : app.displayCurrency;
   const busy = pc.stage === 'parsing' || pc.stage === 'searching' || pc.stage === 'fetching';
   const mismatch = Boolean(parsed && parsed.game !== app.game && !activeOverview);
@@ -63,11 +62,7 @@ export function PriceCheckView() {
       pushToast(`Whispered ${listing.account.ign || listing.account.name}.`, 'success', 'Whisper sent');
     } else if (result === 'copied') {
       addOffer(offer);
-      pushToast(
-        'Whisper copied to clipboard. The desktop app pastes and sends it for you.',
-        'info',
-        'Whisper copied',
-      );
+      pushToast('Whisper copied to clipboard. The desktop app pastes and sends it for you.', 'info', 'Whisper copied');
     } else {
       pushToast('Could not copy the whisper. Check clipboard permissions.', 'error');
     }
@@ -188,7 +183,6 @@ export function PriceCheckView() {
                 filters={pc.filters}
                 unmatched={pc.unmatched}
                 profile={pc.profile}
-                stage={pc.stage}
                 isDirty={pc.isDirty}
                 busy={busy}
                 onUpdate={pc.updateFilter}
@@ -201,7 +195,6 @@ export function PriceCheckView() {
               parsed={parsed}
               listings={pc.priced}
               total={pc.total}
-              queryId={pc.queryId}
               tradeUrl={pc.tradeUrl}
               displayCurrency={displayCurrency}
               overview={activeOverviewForCurrency}

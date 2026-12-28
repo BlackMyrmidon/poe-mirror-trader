@@ -1,11 +1,4 @@
-import type {
-  AppSettings,
-  GameId,
-  ItemCategory,
-  ListingType,
-  ProfileId,
-  Rarity,
-} from './types';
+import type { AppSettings, GameId, ItemCategory, ListingType, ProfileId, Rarity } from './types';
 
 export const GAMES: Record<
   GameId,
@@ -48,10 +41,7 @@ export const GAMES: Record<
   },
 };
 
-export const CURRENCY_META: Record<
-  string,
-  { name: string; short: string; color?: string }
-> = {
+export const CURRENCY_META: Record<string, { name: string; short: string; color?: string }> = {
   chaos: { name: 'Chaos Orb', short: 'chaos', color: '#d9b56b' },
   divine: { name: 'Divine Orb', short: 'div', color: '#f4e3a1' },
   exalted: { name: 'Exalted Orb', short: 'exalted', color: '#e8c36a' },
@@ -171,8 +161,7 @@ export const PROFILES: Array<{
   {
     id: 'crafting',
     label: 'Crafting Base',
-    hint:
-      'Base type only. PoE 1 includes non-unique bases; PoE 2 keeps the current rarity.',
+    hint: 'Base type only. PoE 1 includes non-unique bases; PoE 2 keeps the current rarity.',
   },
 ];
 
@@ -277,31 +266,22 @@ export const CATEGORY_TO_TRADE_OPTION: Record<GameId, Partial<Record<ItemCategor
 export const TRADE_SITE_BASE = 'https://www.pathofexile.com';
 
 export function tradeApiBase(game: GameId): string {
-  return game === 'poe1'
-    ? 'https://www.pathofexile.com/api/trade'
-    : 'https://www.pathofexile.com/api/trade2';
+  return game === 'poe1' ? 'https://www.pathofexile.com/api/trade' : 'https://www.pathofexile.com/api/trade2';
 }
 
 export function tradeSearchUrl(game: GameId, league: string): string {
   const l = encodeURIComponent(league);
-  return game === 'poe1'
-    ? `${tradeApiBase(game)}/search/${l}`
-    : `${tradeApiBase(game)}/search/poe2/${l}`;
+  return game === 'poe1' ? `${tradeApiBase(game)}/search/${l}` : `${tradeApiBase(game)}/search/poe2/${l}`;
 }
 
 export function tradeExchangeUrl(game: GameId, league: string): string {
   const l = encodeURIComponent(league);
-  return game === 'poe1'
-    ? `${tradeApiBase(game)}/exchange/${l}`
-    : `${tradeApiBase(game)}/exchange/poe2/${l}`;
+  return game === 'poe1' ? `${tradeApiBase(game)}/exchange/${l}` : `${tradeApiBase(game)}/exchange/poe2/${l}`;
 }
 
 export function tradeWebUrl(game: GameId, league: string, queryId?: string): string {
   const l = encodeURIComponent(league);
-  const base =
-    game === 'poe1'
-      ? `${TRADE_SITE_BASE}/trade/search/${l}`
-      : `${TRADE_SITE_BASE}/trade2/search/poe2/${l}`;
+  const base = game === 'poe1' ? `${TRADE_SITE_BASE}/trade/search/${l}` : `${TRADE_SITE_BASE}/trade2/search/poe2/${l}`;
   return queryId ? `${base}/${queryId}` : base;
 }
 
@@ -312,10 +292,7 @@ export function tradeWebUrl(game: GameId, league: string, queryId?: string): str
  */
 export function tradeSellerUrl(game: GameId, league: string, account: string): string {
   const l = encodeURIComponent(league);
-  const base =
-    game === 'poe1'
-      ? `${TRADE_SITE_BASE}/trade/search/${l}`
-      : `${TRADE_SITE_BASE}/trade2/search/poe2/${l}`;
+  const base = game === 'poe1' ? `${TRADE_SITE_BASE}/trade/search/${l}` : `${TRADE_SITE_BASE}/trade2/search/poe2/${l}`;
   const payload = {
     query: {
       status: { option: 'any' },

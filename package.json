@@ -25,7 +25,9 @@
     "test:e2e:all": "npm run test:e2e && npm run test:e2e:electron",
     "ci": "npm run typecheck && npm test && npm run build && npm run test:e2e",
     "smoke": "node scripts/smoke.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@fontsource/cinzel": "^6.0.0",
@@ -45,6 +47,7 @@
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",

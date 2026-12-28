@@ -9,8 +9,12 @@ describe('Craft of Exile copy helpers', () => {
   });
 
   it('detects advanced Ctrl+Alt+C item text via modifier metadata or roll ranges', () => {
-    expect(looksLikeAdvancedItemText('{ Prefix Modifier "Virile" (Tier: 5) — Life }\n+98(90-99) to maximum Life')).toBe(true);
-    expect(looksLikeAdvancedItemText('Rarity: Rare\nDoom Loop\nSapphire Ring\n--------\n+98 to maximum Life')).toBe(false);
+    expect(looksLikeAdvancedItemText('{ Prefix Modifier "Virile" (Tier: 5) — Life }\n+98(90-99) to maximum Life')).toBe(
+      true,
+    );
+    expect(looksLikeAdvancedItemText('Rarity: Rare\nDoom Loop\nSapphire Ring\n--------\n+98 to maximum Life')).toBe(
+      false,
+    );
     expect(looksLikeAdvancedItemText('+22(20-30)% to Cold Resistance')).toBe(true);
     expect(looksLikeAdvancedItemText('')).toBe(false);
   });

@@ -39,10 +39,7 @@ export function Sparkline({
     return [x, y] as const;
   });
   const line = points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
-  const zeroY =
-    min <= 0 && max >= 0
-      ? pad + (1 - (0 - min) / span) * (h - pad * 2)
-      : points[0][1];
+  const zeroY = min <= 0 && max >= 0 ? pad + (1 - (0 - min) / span) * (h - pad * 2) : points[0][1];
   const areaPath = `${line} L${points[points.length - 1][0].toFixed(2)},${h - 1} L${points[0][0].toFixed(2)},${h - 1} Z`;
   const first = values[0];
   const last = values[values.length - 1];
@@ -64,7 +61,15 @@ export function Sparkline({
           <stop offset="100%" stopColor={tone} stopOpacity="0" />
         </linearGradient>
       </defs>
-      <line x1={pad} x2={w - pad} y1={zeroY} y2={zeroY} stroke="rgba(255,255,255,0.09)" strokeWidth="1" strokeDasharray="2 3" />
+      <line
+        x1={pad}
+        x2={w - pad}
+        y1={zeroY}
+        y2={zeroY}
+        stroke="rgba(255,255,255,0.09)"
+        strokeWidth="1"
+        strokeDasharray="2 3"
+      />
       {area && <path d={areaPath} fill={`url(#spark-${id})`} />}
       <path d={line} fill="none" stroke={tone} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
       <circle cx={points[points.length - 1][0]} cy={points[points.length - 1][1]} r={2.1} fill={tone} />

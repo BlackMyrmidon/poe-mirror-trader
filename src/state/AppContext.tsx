@@ -1,13 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_SETTINGS, GAMES } from '../core/constants';
 import { displayOptionsFor } from '../core/format';
 import type { AppSettings, ExchangeOverview, GameId, LeagueInfo } from '../core/types';
@@ -15,15 +6,7 @@ import { api } from '../lib/api';
 import { clearAllStored, usePersistentState } from '../lib/storage';
 
 export type ViewId =
-  | 'price-check'
-  | 'market'
-  | 'exchange'
-  | 'tracker'
-  | 'stash'
-  | 'campaign'
-  | 'map-check'
-  | 'toolbox'
-  | 'settings';
+  'price-check' | 'market' | 'exchange' | 'tracker' | 'stash' | 'campaign' | 'map-check' | 'toolbox' | 'settings';
 
 interface AppContextValue {
   view: ViewId;
@@ -55,9 +38,10 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 function fallbackLeagues(game: GameId): LeagueInfo[] {
-  const defaults = game === 'poe1'
-    ? ['Covens', 'Hardcore Covens', 'Standard', 'Hardcore']
-    : ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'Standard', 'Hardcore'];
+  const defaults =
+    game === 'poe1'
+      ? ['Covens', 'Hardcore Covens', 'Standard', 'Hardcore']
+      : ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'Standard', 'Hardcore'];
   return defaults.map((id) => ({ id, text: id, isPopular: true }));
 }
 
@@ -87,10 +71,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [game, setGameState] = usePersistentState<GameId>('game', 'poe2');
   const setGame = useCallback((next: GameId) => setGameState(next), [setGameState]);
 
-  const [leagueByGame, setLeagueByGame] = usePersistentState<Record<GameId, string>>(
-    'leagueByGame',
-    { poe1: GAMES.poe1.defaultLeague, poe2: GAMES.poe2.defaultLeague },
-  );
+  const [leagueByGame, setLeagueByGame] = usePersistentState<Record<GameId, string>>('leagueByGame', {
+    poe1: GAMES.poe1.defaultLeague,
+    poe2: GAMES.poe2.defaultLeague,
+  });
   const league = leagueByGame[game] || GAMES[game].defaultLeague;
   const setLeague = useCallback(
     (next: string) => {
@@ -98,10 +82,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [game, setLeagueByGame],
   );
-  const leagueFor = useCallback(
-    (g: GameId) => leagueByGame[g] || GAMES[g].defaultLeague,
-    [leagueByGame],
-  );
+  const leagueFor = useCallback((g: GameId) => leagueByGame[g] || GAMES[g].defaultLeague, [leagueByGame]);
 
   const [leaguesByGame, setLeaguesByGame] = useState<Record<GameId, LeagueInfo[]>>({
     poe1: fallbackLeagues('poe1'),
@@ -122,8 +103,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setLeaguesByGame((prev) => ({ ...prev, [game]: list }));
           const current = leagueByGame[game];
           if (!list.some((l) => l.id === current)) {
-            const preferred =
-              list.find((l) => l.id === GAMES[game].defaultLeague) ?? list[0];
+            const preferred = list.find((l) => l.id === GAMES[game].defaultLeague) ?? list[0];
             setLeague(preferred.id);
           }
         }
@@ -231,10 +211,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const [overlayPreview, setOverlayPreview] = useState(false);
   const [exchangeFocus, setExchangeFocus] = useState<string | null>(null);
-  const openExchangeFor = useCallback((itemId: string | null) => {
-    setExchangeFocus(itemId);
-    setView('exchange');
-  }, [setView]);
+  const openExchangeFor = useCallback(
+    (itemId: string | null) => {
+      setExchangeFocus(itemId);
+      setView('exchange');
+    },
+    [setView],
+  );
 
   const resetAllData = useCallback(() => {
     clearAllStored();

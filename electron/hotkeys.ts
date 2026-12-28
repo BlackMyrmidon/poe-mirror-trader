@@ -266,9 +266,25 @@ export function createShortcutManager(hooks: ShortcutHooks): ShortcutManager {
     const register = (accelerator: string | null, callback: () => void, label: string) => {
       if (!accelerator || seen.has(accelerator)) return;
       if (
-        ['Ctrl+C', 'Control+C', 'Control+V', 'Ctrl+V', 'Control+A', 'Ctrl+A', 'Return', 'Enter', 'Escape', 'Tab', 'Delete', 'Up', 'Down', 'Left', 'Right', 'Home', 'End'].includes(
-          accelerator,
-        )
+        [
+          'Ctrl+C',
+          'Control+C',
+          'Control+V',
+          'Ctrl+V',
+          'Control+A',
+          'Ctrl+A',
+          'Return',
+          'Enter',
+          'Escape',
+          'Tab',
+          'Delete',
+          'Up',
+          'Down',
+          'Left',
+          'Right',
+          'Home',
+          'End',
+        ].includes(accelerator)
       ) {
         console.warn(`[hotkeys] "${label}" uses reserved key ${accelerator}; skipped.`);
         return;

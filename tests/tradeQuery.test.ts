@@ -57,10 +57,17 @@ describe('buildTradeQuery — item price checks', () => {
 
   it('adds item level, quality and corruption constraints in exact mode', () => {
     const corrupted = parseItem(
-      SAMPLE_ITEMS.poe2[0].text.replace('+98(90-99) to maximum Life', '+98(90-99) to maximum Life\n--------\nCorrupted'),
+      SAMPLE_ITEMS.poe2[0].text.replace(
+        '+98(90-99) to maximum Life',
+        '+98(90-99) to maximum Life\n--------\nCorrupted',
+      ),
     );
     const built = buildStatFilters(corrupted, STATS, 'exact');
-    const query = buildTradeQuery(corrupted, built.filters, { profile: 'exact', listingType: 'online', currency: 'divine' });
+    const query = buildTradeQuery(corrupted, built.filters, {
+      profile: 'exact',
+      listingType: 'online',
+      currency: 'divine',
+    });
     const filters = query.query.filters as any;
     expect(filters.type_filters.filters.ilvl.min).toBe(82);
     expect(filters.misc_filters.filters.corrupted.option).toBe('true');
@@ -89,7 +96,9 @@ describe('buildTradeQuery — item price checks', () => {
       const query = buildTradeQuery(item, [], { profile: 'quick', listingType: status });
       expect(query.query.status.option).toBe(status);
     }
-    expect(buildTradeQuery(item, [], { profile: 'quick', listingType: 'securable' }).query.status.option).toBe('securable');
+    expect(buildTradeQuery(item, [], { profile: 'quick', listingType: 'securable' }).query.status.option).toBe(
+      'securable',
+    );
   });
 });
 

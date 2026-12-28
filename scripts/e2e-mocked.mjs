@@ -7,7 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-if (!fs.existsSync(path.join(root, 'dist', 'index.html')) || !fs.existsSync(path.join(root, 'dist-server', 'standalone.mjs'))) {
+if (
+  !fs.existsSync(path.join(root, 'dist', 'index.html')) ||
+  !fs.existsSync(path.join(root, 'dist-server', 'standalone.mjs'))
+) {
   console.error('Run "npm run build" before the mocked E2E suite.');
   process.exit(1);
 }
@@ -126,9 +129,15 @@ let seq = 0;
 let lastStatus = 'available';
 let lastListing = mockListing(true);
 
-await context.route('https://beta.craftofexile.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'Craft of Exile mock' }));
-await page.route('**/api/trade/stats*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ stats: [] }) }));
-await page.route('**/api/trade/items*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ baseTypes: [] }) }));
+await context.route('https://beta.craftofexile.com/**', (route) =>
+  route.fulfill({ status: 200, contentType: 'text/html', body: 'Craft of Exile mock' }),
+);
+await page.route('**/api/trade/stats*', (route) =>
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ stats: [] }) }),
+);
+await page.route('**/api/trade/items*', (route) =>
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ baseTypes: [] }) }),
+);
 await page.route('**/api/leagues*', (route) =>
   route.fulfill({
     status: 200,
@@ -156,7 +165,14 @@ await page.route('**/api/ninja/economy*', (route) =>
       items: [
         { id: 'divine', name: 'Divine Orb', primaryValue: 1, volumePrimaryValue: 0, sparkline: [], changePercent: 0 },
         { id: 'chaos', name: 'Chaos Orb', primaryValue: 0.05, volumePrimaryValue: 0, sparkline: [], changePercent: 0 },
-        { id: 'exalted', name: 'Exalted Orb', primaryValue: 1 / 350, volumePrimaryValue: 0, sparkline: [], changePercent: 0 },
+        {
+          id: 'exalted',
+          name: 'Exalted Orb',
+          primaryValue: 1 / 350,
+          volumePrimaryValue: 0,
+          sparkline: [],
+          changePercent: 0,
+        },
       ],
       fetchedAt: Date.now(),
     }),
@@ -169,10 +185,18 @@ await page.route('**/api/trade/search', async (route) => {
   lastStatus = body?.query?.query?.status?.option ?? 'available';
   lastListing = mockListing(lastStatus === 'securable' || lastStatus === 'available');
   searches.push({ id, body });
-  await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id, total: 1, result: ['listing-1'] }) });
+  await route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ id, total: 1, result: ['listing-1'] }),
+  });
 });
 await page.route('**/api/trade/fetch', async (route) => {
-  await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ listings: [lastListing] }) });
+  await route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ listings: [lastListing] }),
+  });
 });
 
 try {
@@ -194,11 +218,26 @@ try {
     })),
   );
   assert(derived.length === 2, 'weapon shows Physical DPS and Elemental DPS rows');
-  assert(derived[0].text?.includes('= 345.95') && derived[0].min === '294', 'Physical DPS shows raw 345.95 with Quick min 294');
-  assert(/quality & mods incl/.test(derived[0].contrib || ''), 'Physical DPS contributor explains quality/modifiers are included');
-  assert(derived[1].text?.includes('= 70.55') && derived[1].min === '59.9', 'Elemental DPS shows raw 70.55 with Quick min 59.9');
-  assert(derived.every((row) => row.checked === false && row.opacity === '0.55'), 'derived rows start off and grayed out');
-  assert((await page.locator('.estimate-main').innerText()).includes('chaos'), 'adaptive currency shows small estimate in chaos');
+  assert(
+    derived[0].text?.includes('= 345.95') && derived[0].min === '294',
+    'Physical DPS shows raw 345.95 with Quick min 294',
+  );
+  assert(
+    /quality & mods incl/.test(derived[0].contrib || ''),
+    'Physical DPS contributor explains quality/modifiers are included',
+  );
+  assert(
+    derived[1].text?.includes('= 70.55') && derived[1].min === '59.9',
+    'Elemental DPS shows raw 70.55 with Quick min 59.9',
+  );
+  assert(
+    derived.every((row) => row.checked === false && row.opacity === '0.55'),
+    'derived rows start off and grayed out',
+  );
+  assert(
+    (await page.locator('.estimate-main').innerText()).includes('chaos'),
+    'adaptive currency shows small estimate in chaos',
+  );
 
   const beforeToggle = searches.length;
   await page.locator('.filter-row.is-derived').first().locator('input[type=checkbox]').check();
@@ -209,20 +248,35 @@ try {
   assert(pdpsSearch?.min === 294, 'search request includes equipment_filters.filters.pdps.min = 294');
   assert((await page.locator('.apply-btn').count()) === 0, 'no Apply click is needed for the derived toggle');
   const tradeHref = await page.locator('a.trade-link-btn').getAttribute('href');
-  assert(Boolean(tradeHref && tradeHref.endsWith(`/${searches.at(-1).id}`)), 'Open on trade site link uses the new query id');
-  assert((await page.locator('.listing-card__amount').first().innerText()).includes('chaos'), 'listing card uses adaptive currency (chaos)');
-  assert((await page.locator('.listing-card__actions .btn').first().innerText()).includes('Seller'), 'instant listing shows Seller button');
+  assert(
+    Boolean(tradeHref && tradeHref.endsWith(`/${searches.at(-1).id}`)),
+    'Open on trade site link uses the new query id',
+  );
+  assert(
+    (await page.locator('.listing-card__amount').first().innerText()).includes('chaos'),
+    'listing card uses adaptive currency (chaos)',
+  );
+  assert(
+    (await page.locator('.listing-card__actions .btn').first().innerText()).includes('Seller'),
+    'instant listing shows Seller button',
+  );
 
   console.log('Seller modes: In Person and Instant Buyout');
   await page.locator('[aria-label="Seller listing type"] button', { hasText: /^Instant$/ }).click();
   await page.waitForTimeout(500);
   assert(searches.at(-1)?.body?.query?.query?.status?.option === 'securable', 'Instant mode sends status securable');
-  assert((await page.locator('.listing-card__actions .btn').first().innerText()).includes('Seller'), 'Instant listing card shows Seller');
+  assert(
+    (await page.locator('.listing-card__actions .btn').first().innerText()).includes('Seller'),
+    'Instant listing card shows Seller',
+  );
   assert((await page.locator('.mini-badge--instant').count()) === 1, 'Instant listing card shows instant fee badge');
   await page.locator('[aria-label="Seller listing type"] button', { hasText: /^In Person$/ }).click();
   await page.waitForTimeout(500);
   assert(searches.at(-1)?.body?.query?.query?.status?.option === 'online', 'In Person mode sends status online');
-  assert((await page.locator('.listing-card__actions .btn').first().innerText()).includes('Whisper'), 'In Person listing card shows Whisper');
+  assert(
+    (await page.locator('.listing-card__actions .btn').first().innerText()).includes('Whisper'),
+    'In Person listing card shows Whisper',
+  );
   await page.locator('[aria-label="Seller listing type"] button', { hasText: /^Both$/ }).click();
   await page.waitForTimeout(500);
   assert(searches.at(-1)?.body?.query?.query?.status?.option === 'available', 'Both mode sends status available');
@@ -231,10 +285,16 @@ try {
   const popupPromise = context.waitForEvent('page', { timeout: 5000 });
   await page.getByRole('button', { name: /Craft of Exile/ }).click();
   const popup = await popupPromise;
-  assert(popup.url().startsWith('https://beta.craftofexile.com/?game=poe2'), 'Craft of Exile opens the PoE 2 beta site');
+  assert(
+    popup.url().startsWith('https://beta.craftofexile.com/?game=poe2'),
+    'Craft of Exile opens the PoE 2 beta site',
+  );
   await popup.close().catch(() => undefined);
   const clip = await page.evaluate(() => navigator.clipboard.readText());
-  assert(clip.includes('Rarity: Rare') && /\{[^}\n]*Modifier/.test(clip), 'Craft of Exile copies advanced item text with modifier metadata');
+  assert(
+    clip.includes('Rarity: Rare') && /\{[^}\n]*Modifier/.test(clip),
+    'Craft of Exile copies advanced item text with modifier metadata',
+  );
 
   console.log('Overlay preview: derived DPS auto-search');
   await page.goto(`${server.url}/?view=campaign`, { waitUntil: 'domcontentloaded' });
@@ -252,12 +312,21 @@ try {
   await page.waitForTimeout(500);
   const hudAfter = await page.locator('.hud-tradelink a').getAttribute('href');
   assert(searches.length === overlaySearchCount + 1, 'overlay derived toggle runs one immediate search');
-  assert(searches.at(-1)?.body?.query?.query?.filters?.equipment_filters?.filters?.pdps?.min === 294, 'overlay search sends pdps min 294');
-  assert(Boolean(hudBefore && hudAfter && hudBefore !== hudAfter && hudAfter.endsWith(`/${searches.at(-1).id}`)), 'overlay trade link updates to the new query');
-  const hudRow = await page.locator('.hud-affix.is-derived').first().evaluate((row) => ({
-    on: row.classList.contains('is-on'),
-    calc: row.querySelector('.hud-affix__calc')?.textContent?.trim(),
-  }));
+  assert(
+    searches.at(-1)?.body?.query?.query?.filters?.equipment_filters?.filters?.pdps?.min === 294,
+    'overlay search sends pdps min 294',
+  );
+  assert(
+    Boolean(hudBefore && hudAfter && hudBefore !== hudAfter && hudAfter.endsWith(`/${searches.at(-1).id}`)),
+    'overlay trade link updates to the new query',
+  );
+  const hudRow = await page
+    .locator('.hud-affix.is-derived')
+    .first()
+    .evaluate((row) => ({
+      on: row.classList.contains('is-on'),
+      calc: row.querySelector('.hud-affix__calc')?.textContent?.trim(),
+    }));
   assert(hudRow.on && hudRow.calc === '= 345.95', 'overlay derived row is on and shows raw calculated value');
 
   assert(pageErrors.length === 0, 'no uncaught page errors');

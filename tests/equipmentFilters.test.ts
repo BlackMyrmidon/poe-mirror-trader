@@ -111,9 +111,7 @@ describe('equipment threshold filters (pseudo DPS / defences)', () => {
     expect(filters.equipment_filters.filters.edps).toEqual({ min: 74.8 });
     expect(query.query.stats[0].filters).toEqual([]);
     // Editable max values are passed through too.
-    const withMax = enabled.map((f) =>
-      f.tradeFilterId === 'pdps' ? { ...f, min: 100, max: 150 } : f,
-    );
+    const withMax = enabled.map((f) => (f.tradeFilterId === 'pdps' ? { ...f, min: 100, max: 150 } : f));
     const q2 = buildTradeQuery(item, withMax, { profile: 'quick' });
     expect((q2.query.filters as any).equipment_filters.filters.pdps).toEqual({ min: 100, max: 150 });
   });
@@ -142,9 +140,7 @@ Item Level: 80`);
     // 121-286 avg = 203.5; * 1.70 APS = 345.95 PDPS. Chaos is not elemental.
     expect(exactPhys.value).toBe(345.95);
     expect(exactPhys.min).toBe(345.95);
-    expect(exactPhys.contributors?.[0]).toBe(
-      '121–286 phys (quality & mods incl.) × 1.7 APS = 345.95 DPS',
-    );
+    expect(exactPhys.contributors?.[0]).toBe('121–286 phys (quality & mods incl.) × 1.7 APS = 345.95 DPS');
     // 3-80 avg = 41.5; * 1.70 APS = 70.55 EDPS.
     expect(exactEle.value).toBe(70.55);
     expect(exactEle.min).toBe(70.55);
@@ -306,7 +302,11 @@ Item Level: 85`);
       ['Energy Shield', 226, 'armour_filters', 'es'],
       ['Chance to Block', 43, 'armour_filters', 'block'],
     ]);
-    const q1 = buildTradeQuery(poe1Shield, poe1Derived.map((f) => ({ ...f, enabled: true })), { profile: 'quick' });
+    const q1 = buildTradeQuery(
+      poe1Shield,
+      poe1Derived.map((f) => ({ ...f, enabled: true })),
+      { profile: 'quick' },
+    );
     const f1 = q1.query.filters as any;
     expect(f1.armour_filters.filters.block).toEqual({ min: Math.floor(43 * 0.85) });
     expect(f1.armour_filters.filters.es).toEqual({ min: Math.floor(226 * 0.85) });

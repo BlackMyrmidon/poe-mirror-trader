@@ -101,7 +101,8 @@ export const MAP_RULES: MapRuleDef[] = [
   {
     id: 'poe1-monster-crit',
     label: 'Monster Critical Strikes',
-    pattern: 'monsters have \\+?\\d+% increased critical strike chance|\\+\\d+% to monster critical strike multiplier|monsters have \\d+% increased critical hit chance',
+    pattern:
+      'monsters have \\+?\\d+% increased critical strike chance|\\+\\d+% to monster critical strike multiplier|monsters have \\d+% increased critical hit chance',
     severity: 2,
     kind: 'danger',
     stash: 'Critical Strike Chance|Critical.*Multiplier|Critical Hit Chance',
@@ -117,7 +118,8 @@ export const MAP_RULES: MapRuleDef[] = [
   {
     id: 'poe1-ailment-immunity',
     label: 'Monster Ailment Immunity / Avoidance',
-    pattern: 'monsters are immune to|monsters have \\d+% chance to avoid (elemental )?ailments|monsters have \\d+% reduced effect of (shock|chill|freeze|ignite)',
+    pattern:
+      'monsters are immune to|monsters have \\d+% chance to avoid (elemental )?ailments|monsters have \\d+% reduced effect of (shock|chill|freeze|ignite)',
     severity: 2,
     kind: 'danger',
     stash: 'immune to|Avoid.*Ailments',
@@ -165,7 +167,8 @@ export const MAP_RULES: MapRuleDef[] = [
   {
     id: 'poe1-monster-damage',
     label: 'Increased Monster Damage',
-    pattern: 'monsters have \\d+% increased damage|monsters deal \\d+% increased damage|unique boss deals \\d+% increased damage',
+    pattern:
+      'monsters have \\d+% increased damage|monsters deal \\d+% increased damage|unique boss deals \\d+% increased damage',
     severity: 1,
     kind: 'danger',
     stash: 'increased Damage|deals.*increased Damage',
@@ -197,7 +200,8 @@ export const MAP_RULES: MapRuleDef[] = [
   {
     id: 'poe1-totems',
     label: 'Monsters Cannot Be Taunted / Totem Resist',
-    pattern: 'monsters cannot be taunted|totems cannot be taunted|monsters take reduced extra damage from critical strikes',
+    pattern:
+      'monsters cannot be taunted|totems cannot be taunted|monsters take reduced extra damage from critical strikes',
     severity: 1,
     kind: 'danger',
     stash: 'cannot be Taunted|reduced extra Damage from Critical',
@@ -231,7 +235,8 @@ export const MAP_RULES: MapRuleDef[] = [
   {
     id: 'poe2-extra-damage',
     label: 'Monsters Gain Extra Damage',
-    pattern: 'monsters gain \\d+% of .*damage as extra|monsters deal \\d+% increased damage|monsters deal \\d+% extra damage',
+    pattern:
+      'monsters gain \\d+% of .*damage as extra|monsters deal \\d+% increased damage|monsters deal \\d+% extra damage',
     severity: 2,
     kind: 'danger',
     stash: 'as Extra.*Damage|Monsters deal.*Damage',
@@ -271,7 +276,8 @@ export const MAP_RULES: MapRuleDef[] = [
   {
     id: 'poe2-monster-res',
     label: 'Monster Resistances',
-    pattern: 'monsters have \\+?\\d+% (increased )?(to )?(all )?(elemental )?resistances|monsters have \\+\\d+% to elemental resistances',
+    pattern:
+      'monsters have \\+?\\d+% (increased )?(to )?(all )?(elemental )?resistances|monsters have \\+\\d+% to elemental resistances',
     severity: 1,
     kind: 'danger',
     stash: 'Monster.*Resistances',
@@ -287,7 +293,8 @@ export const MAP_RULES: MapRuleDef[] = [
   {
     id: 'poe2-flask',
     label: 'Reduced Flask Charges / Recovery',
-    pattern: 'players (have|gain) \\d+% (reduced|less) (flask charges|flask charges gained|life recovery|recovery)|flasks? .*reduced',
+    pattern:
+      'players (have|gain) \\d+% (reduced|less) (flask charges|flask charges gained|life recovery|recovery)|flasks? .*reduced',
     severity: 1,
     kind: 'danger',
     stash: 'Flask Charges|Flask.*Recovery',
@@ -337,7 +344,8 @@ export const MAP_RULES: MapRuleDef[] = [
   {
     id: 'reward-league',
     label: 'League Mechanic',
-    pattern: 'area contains .*(breach|ritual|expedition|delirium|strongbox|shrine|abyss|legion|blight|incursion|harvest|ultimatum|heist)|area contains an? (breach|ritual|expedition|mirror of delirium)',
+    pattern:
+      'area contains .*(breach|ritual|expedition|delirium|strongbox|shrine|abyss|legion|blight|incursion|harvest|ultimatum|heist)|area contains an? (breach|ritual|expedition|mirror of delirium)',
     severity: 2,
     kind: 'currency',
     stash: 'Breach|Ritual|Expedition|Delirium|Strongbox|Shrine|Abyss|Legion|Blight|Incursion|Harvest|Ultimatum',
@@ -448,7 +456,13 @@ export function analyzeMap(
   const propertyRules: Array<{ label: string; regex: RegExp; kind: MapRuleKind; min: number; stash: string }> = [
     { label: 'High Item Quantity', regex: /^item quantity$/i, kind: 'currency', min: 30, stash: 'Item Quantity' },
     { label: 'Increased Item Rarity', regex: /^item rarity$/i, kind: 'currency', min: 25, stash: 'Item Rarity' },
-    { label: 'Increased Pack Size', regex: /^(monster pack size|monsters have \d+% increased pack size)$/i, kind: 'currency', min: 12, stash: 'Pack Size' },
+    {
+      label: 'Increased Pack Size',
+      regex: /^(monster pack size|monsters have \d+% increased pack size)$/i,
+      kind: 'currency',
+      min: 12,
+      stash: 'Pack Size',
+    },
   ];
   if (profile !== 'safe') {
     for (const prop of item.properties) {
@@ -498,10 +512,7 @@ export function analyzeMap(
 }
 
 /** Regex presets for the Toolbox stash search widget. */
-export const STASH_SEARCH_PRESETS: Record<
-  GameId,
-  Array<{ group: string; label: string; text: string }>
-> = {
+export const STASH_SEARCH_PRESETS: Record<GameId, Array<{ group: string; label: string; text: string }>> = {
   poe1: [
     { group: 'Dump tab', label: 'Currency', text: '"currency"' },
     { group: 'Dump tab', label: 'Divination Cards', text: '"divination card"' },
@@ -509,12 +520,24 @@ export const STASH_SEARCH_PRESETS: Record<
     { group: 'Dump tab', label: 'Scarabs', text: '"scarab"' },
     { group: 'Dump tab', label: 'Essences', text: '"essence"' },
     { group: 'Dump tab', label: 'Gems', text: '"gem"' },
-    { group: 'Dump tab', label: 'Rares (good bases)', text: '"opal ring|steel ring|vermilion ring|ametrine|spiked gloves|two-toned|stygian vise|abyss"' },
+    {
+      group: 'Dump tab',
+      label: 'Rares (good bases)',
+      text: '"opal ring|steel ring|vermilion ring|ametrine|spiked gloves|two-toned|stygian vise|abyss"',
+    },
     { group: 'Dump tab', label: '6-links', text: '"6 linked"' },
     { group: 'Map rolling', label: 'Reflect', text: '"reflect"' },
     { group: 'Map rolling', label: 'No regen', text: '"cannot regenerate"' },
-    { group: 'Map rolling', label: 'Dangerous mods (combined)', text: '"reflect|cannot regenerate|maximum resistances|extra damage as|critical strike chance|additional projectiles"' },
-    { group: 'Map rolling', label: 'High quantity', text: '"item quantity: \\+[5-9][0-9]|item quantity: \\+1[0-9][0-9]"' },
+    {
+      group: 'Map rolling',
+      label: 'Dangerous mods (combined)',
+      text: '"reflect|cannot regenerate|maximum resistances|extra damage as|critical strike chance|additional projectiles"',
+    },
+    {
+      group: 'Map rolling',
+      label: 'High quantity',
+      text: '"item quantity: \\+[5-9][0-9]|item quantity: \\+1[0-9][0-9]"',
+    },
   ],
   poe2: [
     { group: 'Dump tab', label: 'Currency', text: '"currency"' },
@@ -528,6 +551,10 @@ export const STASH_SEARCH_PRESETS: Record<
     { group: 'Waystone rolling', label: 'Critical Hit Chance', text: '"critical hit chance"' },
     { group: 'Waystone rolling', label: 'Monster damage', text: '"monsters deal"' },
     { group: 'Waystone rolling', label: 'Stun buildup', text: '"stun buildup"' },
-    { group: 'Waystone rolling', label: 'Dangerous mods (combined)', text: '"critical|penetrate|extra.*damage|stun buildup|chance to (poison|bleed|inflict)"' },
+    {
+      group: 'Waystone rolling',
+      label: 'Dangerous mods (combined)',
+      text: '"critical|penetrate|extra.*damage|stun buildup|chance to (poison|bleed|inflict)"',
+    },
   ],
 };

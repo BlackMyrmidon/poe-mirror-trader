@@ -8,7 +8,7 @@ files:
   - dist-electron/**
   - dist/**
   - package.json
-  - "!**/*.map"
+  - '!**/*.map'
 asarUnpack:
   - node_modules/uiohook-napi/**
 extraResources:

@@ -99,7 +99,9 @@ html.overlay-window #root {
   height: 82px;
   border-radius: 50%;
   border: 3px solid rgba(160, 136, 92, 0.65);
-  box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.65), 0 10px 30px rgba(0, 0, 0, 0.5);
+  box-shadow:
+    inset 0 0 22px rgba(0, 0, 0, 0.65),
+    0 10px 30px rgba(0, 0, 0, 0.5);
 }
 
 .fake-orb--life {
@@ -188,7 +190,9 @@ html.overlay-window #root {
   height: 9px;
   border-radius: 50%;
   background: #f4d48a;
-  box-shadow: 0 0 0 4px rgba(244, 212, 138, 0.22), 0 0 14px rgba(244, 212, 138, 0.8);
+  box-shadow:
+    0 0 0 4px rgba(244, 212, 138, 0.22),
+    0 0 14px rgba(244, 212, 138, 0.8);
 }
 
 .fake-chat {
@@ -253,10 +257,10 @@ html.overlay-window #root {
   flex-direction: column;
   border-radius: 16px;
   border: 1px solid rgba(228, 179, 90, 0.3);
-  background:
-    linear-gradient(180deg, rgba(228, 179, 90, 0.065), transparent 86px),
-    rgba(13, 14, 20, 0.975);
-  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(0, 0, 0, 0.6) inset;
+  background: linear-gradient(180deg, rgba(228, 179, 90, 0.065), transparent 86px), rgba(13, 14, 20, 0.975);
+  box-shadow:
+    0 26px 70px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(0, 0, 0, 0.6) inset;
   overflow: hidden;
   animation: fadeIn 0.18s ease;
 }
@@ -328,7 +332,10 @@ html.overlay-window #root {
   color: var(--muted);
   font-size: 0.76rem;
   font-weight: 600;
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease;
 }
 
 .hud__tab:hover {
@@ -573,7 +580,10 @@ html.overlay-window #root {
   font-weight: 700;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .tol-chip:hover:not(:disabled) {
@@ -788,8 +798,7 @@ html.overlay-window #root {
   border-radius: 12px;
   border: 1px solid rgba(228, 179, 90, 0.22);
   background:
-    radial-gradient(120% 130% at 100% 0%, rgba(228, 179, 90, 0.11), transparent 58%),
-    rgba(255, 255, 255, 0.024);
+    radial-gradient(120% 130% at 100% 0%, rgba(228, 179, 90, 0.11), transparent 58%), rgba(255, 255, 255, 0.024);
 }
 
 .hud-estimate__left {
@@ -1151,7 +1160,10 @@ html.overlay-window #root {
   color: var(--text-soft);
   font-size: 0.72rem;
   font-weight: 600;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .hud-macro:hover {
@@ -1210,10 +1222,10 @@ html.overlay-window #root {
   padding: 12px 13px;
   border-radius: 16px;
   border: 1px solid rgba(228, 179, 90, 0.34);
-  background:
-    linear-gradient(180deg, rgba(228, 179, 90, 0.07), transparent 92px),
-    rgba(13, 14, 20, 0.982);
-  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(0, 0, 0, 0.6) inset;
+  background: linear-gradient(180deg, rgba(228, 179, 90, 0.07), transparent 92px), rgba(13, 14, 20, 0.982);
+  box-shadow:
+    0 26px 70px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(0, 0, 0, 0.6) inset;
   animation: fadeIn 0.18s ease;
 }
 
@@ -1284,7 +1296,9 @@ html.overlay-window #root {
   color: var(--text);
   text-align: left;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .lookup-option:hover,

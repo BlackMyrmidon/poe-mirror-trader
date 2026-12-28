@@ -48,7 +48,12 @@ export function ToastHost() {
               {toast.title && <div className="toast__title">{toast.title}</div>}
               <div className="toast__msg">{toast.message}</div>
             </div>
-            <button type="button" className="toast__close" onClick={() => dismissToast(toast.id)} aria-label="Dismiss notification">
+            <button
+              type="button"
+              className="toast__close"
+              onClick={() => dismissToast(toast.id)}
+              aria-label="Dismiss notification"
+            >
               <X size={14} />
             </button>
           </div>

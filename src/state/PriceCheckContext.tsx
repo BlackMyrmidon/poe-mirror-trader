@@ -1,13 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { withResolvedBaseType } from '../core/baseTypes';
 import { tradeWebUrl } from '../core/constants';
 import { findExchangeMatch } from '../core/format';
@@ -185,12 +176,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
     if (!parsed) return null;
     if (checkingCurrency) {
       if (exchangeItem && activeOverview) {
-        return estimateFromExchange(
-          exchangeItem,
-          activeOverview,
-          displayCurrency,
-          parsed.stackSize?.current ?? 1,
-        );
+        return estimateFromExchange(exchangeItem, activeOverview, displayCurrency, parsed.stackSize?.current ?? 1);
       }
       return null;
     }

@@ -128,7 +128,11 @@ export function TrackerView() {
     if (after.length !== before) {
       setOffers(after);
       if (app.settings.soundAlerts) playAlertTone();
-      pushToast(`${offer.buyer}: ${offer.item} · ${formatAmount(offer.priceAmount)} ${shortCurrency(offer.priceCurrency)}`, 'success', 'New trade whisper');
+      pushToast(
+        `${offer.buyer}: ${offer.item} · ${formatAmount(offer.priceAmount)} ${shortCurrency(offer.priceCurrency)}`,
+        'success',
+        'New trade whisper',
+      );
     }
   };
 
@@ -170,7 +174,7 @@ export function TrackerView() {
   const toDisplay = (primary: number | null): string => {
     if (primary == null) return '—';
     const disp = activeOverview ? primaryToCurrency(primary, displayCurrency, activeOverview) : null;
-    return `${formatAmount(disp ?? primary)} ${shortCurrency(disp != null ? displayCurrency : activeOverview?.primary ?? displayCurrency)}`;
+    return `${formatAmount(disp ?? primary)} ${shortCurrency(disp != null ? displayCurrency : (activeOverview?.primary ?? displayCurrency))}`;
   };
 
   const offerPrimary = (offer: TradeOffer): number | null => {
@@ -202,7 +206,8 @@ export function TrackerView() {
     if (action === 'trade') setOfferStatus(offer.id, 'trading');
     refresh();
     if (res === 'sent') pushToast(`Sent “${text}” to game chat.`, 'success');
-    else if (res === 'copied') pushToast(`Copied “${text}”. The desktop app types it into chat for you.`, 'info', 'Copied command');
+    else if (res === 'copied')
+      pushToast(`Copied “${text}”. The desktop app types it into chat for you.`, 'info', 'Copied command');
     else pushToast('Could not copy the command.', 'error');
   }
 
@@ -348,7 +353,9 @@ export function TrackerView() {
             {toDisplay(stats.profit)}
           </div>
           <div className="stat-card__hint">
-            {stats.count > 0 ? `${stats.margin >= 0 ? '+' : ''}${stats.margin.toFixed(1)}% margin` : 'record a sale to start tracking P/L'}
+            {stats.count > 0
+              ? `${stats.margin >= 0 ? '+' : ''}${stats.margin.toFixed(1)}% margin`
+              : 'record a sale to start tracking P/L'}
           </div>
         </div>
       </div>
@@ -363,7 +370,12 @@ export function TrackerView() {
               <h2>Trade pipeline</h2>
             </div>
             <div className="pipeline-tools">
-              <button type="button" className="btn btn--outline btn--sm" onClick={simulateWhisper} title="Add a realistic test whisper to try the pipeline">
+              <button
+                type="button"
+                className="btn btn--outline btn--sm"
+                onClick={simulateWhisper}
+                title="Add a realistic test whisper to try the pipeline"
+              >
                 <FlaskConical size={14} /> Simulate whisper
               </button>
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowPaste((v) => !v)}>
@@ -375,12 +387,13 @@ export function TrackerView() {
           <div className={cx('log-status', bridge ? 'log-status--live' : 'log-status--web')}>
             {bridge ? (
               <>
-                <span className="status-dot online" /> Listening to Client.txt — trade whispers appear here automatically.
+                <span className="status-dot online" /> Listening to Client.txt — trade whispers appear here
+                automatically.
               </>
             ) : (
               <>
-                <span className="status-dot afk" /> Browser preview: use <strong>Simulate whisper</strong> or paste a whisper. The
-                desktop app tails Client.txt and captures buyers automatically.
+                <span className="status-dot afk" /> Browser preview: use <strong>Simulate whisper</strong> or paste a
+                whisper. The desktop app tails Client.txt and captures buyers automatically.
               </>
             )}
           </div>
@@ -423,7 +436,12 @@ export function TrackerView() {
               </button>
             ))}
             {currentOffers.length > 0 && (
-              <button type="button" className="text-btn pipeline-clear" onClick={clearAll} title="Remove all offers and sales">
+              <button
+                type="button"
+                className="text-btn pipeline-clear"
+                onClick={clearAll}
+                title="Remove all offers and sales"
+              >
                 <Trash2 size={12} /> Clear tracker
               </button>
             )}
@@ -432,7 +450,13 @@ export function TrackerView() {
           {visible.length === 0 ? (
             <EmptyState
               icon={<HandCoins size={26} />}
-              title={tab === 'history' ? 'No completed or declined trades yet' : tab === 'all' ? 'No trade whispers yet' : 'No active buyers'}
+              title={
+                tab === 'history'
+                  ? 'No completed or declined trades yet'
+                  : tab === 'all'
+                    ? 'No trade whispers yet'
+                    : 'No active buyers'
+              }
               description={
                 tab === 'active'
                   ? 'When a buyer whispers you, their offer lands here. Invite, trade and mark sold with one click, and Exile Trader records the sale.'
@@ -447,10 +471,15 @@ export function TrackerView() {
             <div className="offer-cards">
               {visible.map((offer) => {
                 const primary = offerPrimary(offer);
-                const display = primary != null && activeOverview ? primaryToCurrency(primary, displayCurrency, activeOverview) : null;
+                const display =
+                  primary != null && activeOverview
+                    ? primaryToCurrency(primary, displayCurrency, activeOverview)
+                    : null;
                 const isIncoming = offer.direction === 'in';
-                const cost = costFor(offer);
-                const costDisplay = activeOverview && offer.costPrimary ? primaryToCurrency(offer.costPrimary, displayCurrency, activeOverview) : null;
+                const costDisplay =
+                  activeOverview && offer.costPrimary
+                    ? primaryToCurrency(offer.costPrimary, displayCurrency, activeOverview)
+                    : null;
                 return (
                   <article key={offer.id} className={cx('offer-card', `offer-card--${offer.status}`)}>
                     <div className="offer-card__head">
@@ -465,7 +494,9 @@ export function TrackerView() {
                         </span>
                       </div>
                       <div className="offer-card__status">
-                        <span className={cx('status-pill', `status-pill--${offer.status}`)}>{STATUS_LABEL[offer.status]}</span>
+                        <span className={cx('status-pill', `status-pill--${offer.status}`)}>
+                          {STATUS_LABEL[offer.status]}
+                        </span>
                         <button
                           type="button"
                           className="icon-btn icon-btn--sm"
@@ -511,11 +542,22 @@ export function TrackerView() {
                             step="any"
                             value={costDrafts[offer.id] ?? ''}
                             onChange={(e) => setCostDrafts((prev) => ({ ...prev, [offer.id]: e.target.value }))}
-                            placeholder={offer.costPrimary ? formatAmount(activeOverview ? primaryToCurrency(offer.costPrimary, displayCurrency, activeOverview) ?? offer.costPrimary : offer.costPrimary) : '0'}
+                            placeholder={
+                              offer.costPrimary
+                                ? formatAmount(
+                                    activeOverview
+                                      ? (primaryToCurrency(offer.costPrimary, displayCurrency, activeOverview) ??
+                                          offer.costPrimary)
+                                      : offer.costPrimary,
+                                  )
+                                : '0'
+                            }
                           />
                         </label>
                         {offer.costPrimary != null && costDisplay != null && (
-                          <span className="offer-card__cost-saved">saved cost {formatAmount(costDisplay)} {shortCurrency(displayCurrency)}</span>
+                          <span className="offer-card__cost-saved">
+                            saved cost {formatAmount(costDisplay)} {shortCurrency(displayCurrency)}
+                          </span>
                         )}
                       </div>
                     )}
@@ -523,20 +565,36 @@ export function TrackerView() {
                     <div className="offer-card__actions">
                       {offer.status === 'new' && (
                         <>
-                          <button type="button" className="btn btn--gold btn--sm" onClick={() => void sendAction(offer, 'invite')}>
+                          <button
+                            type="button"
+                            className="btn btn--gold btn--sm"
+                            onClick={() => void sendAction(offer, 'invite')}
+                          >
                             <UserPlus size={13} /> Invite
                           </button>
-                          <button type="button" className="btn btn--outline btn--sm" onClick={() => void sendAction(offer, 'hideout')}>
+                          <button
+                            type="button"
+                            className="btn btn--outline btn--sm"
+                            onClick={() => void sendAction(offer, 'hideout')}
+                          >
                             <Home size={13} /> Hideout
                           </button>
                         </>
                       )}
                       {offer.status === 'invited' && (
                         <>
-                          <button type="button" className="btn btn--gold btn--sm" onClick={() => void sendAction(offer, 'trade')}>
+                          <button
+                            type="button"
+                            className="btn btn--gold btn--sm"
+                            onClick={() => void sendAction(offer, 'trade')}
+                          >
                             <HandCoins size={13} /> Trade
                           </button>
-                          <button type="button" className="btn btn--outline btn--sm" onClick={() => void sendAction(offer, 'hideout')}>
+                          <button
+                            type="button"
+                            className="btn btn--outline btn--sm"
+                            onClick={() => void sendAction(offer, 'hideout')}
+                          >
                             <Home size={13} /> Hideout
                           </button>
                         </>
@@ -563,7 +621,11 @@ export function TrackerView() {
                               <CheckCircle2 size={13} /> Sold
                             </button>
                           )}
-                          <button type="button" className="btn btn--ghost btn--sm" onClick={() => void sendAction(offer, 'copy')}>
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--sm"
+                            onClick={() => void sendAction(offer, 'copy')}
+                          >
                             <Copy size={13} /> Copy
                           </button>
                           <button
@@ -583,7 +645,9 @@ export function TrackerView() {
                             : 'Marked as bought'}
                         </span>
                       )}
-                      {offer.status === 'declined' && <span className="offer-card__done offer-card__done--muted">Declined</span>}
+                      {offer.status === 'declined' && (
+                        <span className="offer-card__done offer-card__done--muted">Declined</span>
+                      )}
                     </div>
                   </article>
                 );
@@ -593,8 +657,8 @@ export function TrackerView() {
 
           {hidden > 0 && (
             <p className="panel-footnote">
-              {hidden} offer{hidden === 1 ? '' : 's'} from other leagues or games {hidden === 1 ? 'is' : 'are'} hidden. Switch league or
-              game to view {hidden === 1 ? 'it' : 'them'}.
+              {hidden} offer{hidden === 1 ? '' : 's'} from other leagues or games {hidden === 1 ? 'is' : 'are'} hidden.
+              Switch league or game to view {hidden === 1 ? 'it' : 'them'}.
             </p>
           )}
         </section>
@@ -604,7 +668,9 @@ export function TrackerView() {
             <div className="panel__head panel__head--tight">
               <div>
                 <span className="eyebrow">Sales ledger</span>
-                <h2>{currentSales.length} sale{currentSales.length === 1 ? '' : 's'}</h2>
+                <h2>
+                  {currentSales.length} sale{currentSales.length === 1 ? '' : 's'}
+                </h2>
               </div>
               <button type="button" className="btn btn--gold btn--sm" onClick={() => setShowSale((v) => !v)}>
                 <Plus size={14} /> Log sale
@@ -615,7 +681,11 @@ export function TrackerView() {
               <div className="sale-form">
                 <label className="field">
                   <span>Item sold</span>
-                  <input value={saleItem} onChange={(e) => setSaleItem(e.target.value)} placeholder="e.g. Headhunter, 20 Divine Orbs" />
+                  <input
+                    value={saleItem}
+                    onChange={(e) => setSaleItem(e.target.value)}
+                    placeholder="e.g. Headhunter, 20 Divine Orbs"
+                  />
                 </label>
                 <div className="form-grid form-grid--sale">
                   <label className="field">
@@ -624,7 +694,14 @@ export function TrackerView() {
                   </label>
                   <label className="field">
                     <span>Revenue</span>
-                    <input type="number" min={0} step="any" value={saleRevenue} onChange={(e) => setSaleRevenue(e.target.value)} placeholder="0" />
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={saleRevenue}
+                      onChange={(e) => setSaleRevenue(e.target.value)}
+                      placeholder="0"
+                    />
                   </label>
                   <label className="field">
                     <span>Revenue currency</span>
@@ -638,7 +715,14 @@ export function TrackerView() {
                   </label>
                   <label className="field">
                     <span>Cost</span>
-                    <input type="number" min={0} step="any" value={saleCost} onChange={(e) => setSaleCost(e.target.value)} placeholder="0" />
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={saleCost}
+                      onChange={(e) => setSaleCost(e.target.value)}
+                      placeholder="0"
+                    />
                   </label>
                   <label className="field">
                     <span>Cost currency</span>
@@ -673,7 +757,9 @@ export function TrackerView() {
               <div className="ledger-list">
                 {currentSales.map((sale) => {
                   const profit = sale.revenuePrimary - sale.costPrimary;
-                  const profitDisplay = activeOverview ? primaryToCurrency(profit, displayCurrency, activeOverview) : null;
+                  const profitDisplay = activeOverview
+                    ? primaryToCurrency(profit, displayCurrency, activeOverview)
+                    : null;
                   return (
                     <div className="ledger-row" key={sale.id}>
                       <div className="ledger-row__main">
@@ -690,7 +776,10 @@ export function TrackerView() {
                         <div className="ledger-row__revenue">{toDisplay(sale.revenuePrimary)}</div>
                         <div className="ledger-row__cost">cost {toDisplay(sale.costPrimary)}</div>
                       </div>
-                      <div className={cx('ledger-row__profit', profit >= 0 ? 'is-up' : 'is-down')} title="Revenue minus cost basis">
+                      <div
+                        className={cx('ledger-row__profit', profit >= 0 ? 'is-up' : 'is-down')}
+                        title="Revenue minus cost basis"
+                      >
                         {profit >= 0 ? '+' : ''}
                         {profitDisplay != null
                           ? `${formatAmount(profitDisplay)} ${shortCurrency(displayCurrency)}`
@@ -723,20 +812,20 @@ export function TrackerView() {
             </div>
             <ul className="tip-list">
               <li>
-                <strong>Whispers are read locally.</strong> The desktop app tails <code>Client.txt</code> and never uploads its
-                contents. Only the trade whisper portion is parsed.
+                <strong>Whispers are read locally.</strong> The desktop app tails <code>Client.txt</code> and never
+                uploads its contents. Only the trade whisper portion is parsed.
               </li>
               <li>
-                <strong>Cost basis is optional.</strong> Leave it empty when you only want revenue; add it before marking sold for
-                accurate profit and margin.
+                <strong>Cost basis is optional.</strong> Leave it empty when you only want revenue; add it before
+                marking sold for accurate profit and margin.
               </li>
               <li>
-                <strong>Pipeline actions are one key press each.</strong> Invite, hideout and trade copy/send a single chat command —
-                no automation loops, in line with GGG’s third-party policy.
+                <strong>Pipeline actions are one key press each.</strong> Invite, hideout and trade copy/send a single
+                chat command — no automation loops, in line with GGG’s third-party policy.
               </li>
               <li>
-                <strong>Browser preview:</strong> commands are copied to your clipboard. In the desktop app they are typed into game
-                chat for you.
+                <strong>Browser preview:</strong> commands are copied to your clipboard. In the desktop app they are
+                typed into game chat for you.
               </li>
             </ul>
           </section>

@@ -5,11 +5,7 @@ import { handleApi } from './api';
  * Connect middleware used by both the Vite dev/preview server and the
  * standalone Node server. Only requests under /api/ are handled here.
  */
-export function apiMiddleware(
-  req: IncomingMessage,
-  res: ServerResponse,
-  next: (err?: unknown) => void,
-): void {
+export function apiMiddleware(req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void): void {
   const url = req.url ?? '/';
   if (!url.startsWith('/api/') && url !== '/api') {
     next();

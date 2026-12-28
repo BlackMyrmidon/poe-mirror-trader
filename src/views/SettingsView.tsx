@@ -35,7 +35,9 @@ export function SettingsView() {
   const [hideoutKey, setHideoutKey] = useState(settings.hideoutKey);
   const [logPath, setLogPath] = useState(settings.clientLogPath);
   const [health, setHealth] = useState<Awaited<ReturnType<typeof api.health>> | null>(null);
-  const [desktopInfo, setDesktopInfo] = useState<Awaited<ReturnType<NonNullable<typeof bridge>['getAppInfo']>> | null>(null);
+  const [desktopInfo, setDesktopInfo] = useState<Awaited<ReturnType<NonNullable<typeof bridge>['getAppInfo']>> | null>(
+    null,
+  );
   const [confirmClear, setConfirmClear] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
 
@@ -48,8 +50,14 @@ export function SettingsView() {
   }, [settings.overlayKey, settings.priceCheckKey, settings.lookupKey, settings.hideoutKey, settings.clientLogPath]);
 
   const refreshInfo = () => {
-    api.health().then(setHealth).catch(() => undefined);
-    bridge?.getAppInfo().then(setDesktopInfo).catch(() => undefined);
+    api
+      .health()
+      .then(setHealth)
+      .catch(() => undefined);
+    bridge
+      ?.getAppInfo()
+      .then(setDesktopInfo)
+      .catch(() => undefined);
   };
 
   useEffect(() => {
@@ -68,7 +76,11 @@ export function SettingsView() {
       clientLogPath: logPath.trim(),
     });
     if (!bridge) {
-      pushToast('Saved. Global hotkeys and Client.txt watching are active in the desktop app.', 'info', 'Saved for browser preview');
+      pushToast(
+        'Saved. Global hotkeys and Client.txt watching are active in the desktop app.',
+        'info',
+        'Saved for browser preview',
+      );
       return;
     }
     try {
@@ -118,9 +130,9 @@ export function SettingsView() {
               <div className="settings-row__text">
                 <strong>Display currency</strong>
                 <span>
-                  Estimates and listings are converted into this currency. Prices below 1 unit step down automatically (PoE 2:
-                  divine → chaos → exalted → regal; PoE 1: chaos → exalted → alch). The league’s primary currency stays visible as
-                  a secondary reference.
+                  Estimates and listings are converted into this currency. Prices below 1 unit step down automatically
+                  (PoE 2: divine → chaos → exalted → regal; PoE 1: chaos → exalted → alch). The league’s primary
+                  currency stays visible as a secondary reference.
                 </span>
               </div>
               <div className="settings-row__control settings-row__control--pair">
@@ -198,19 +210,39 @@ export function SettingsView() {
             <div className="form-grid form-grid--settings">
               <label className="field">
                 <span>Overlay toggle</span>
-                <input value={overlayKey} onChange={(e) => setOverlayKey(e.target.value)} placeholder="Shift+Space" spellCheck={false} />
+                <input
+                  value={overlayKey}
+                  onChange={(e) => setOverlayKey(e.target.value)}
+                  placeholder="Shift+Space"
+                  spellCheck={false}
+                />
               </label>
               <label className="field">
                 <span>Price check (copy hovered item)</span>
-                <input value={priceCheckKey} onChange={(e) => setPriceCheckKey(e.target.value)} placeholder="Ctrl+D" spellCheck={false} />
+                <input
+                  value={priceCheckKey}
+                  onChange={(e) => setPriceCheckKey(e.target.value)}
+                  placeholder="Ctrl+D"
+                  spellCheck={false}
+                />
               </label>
               <label className="field">
                 <span>Item lookup (Wiki / PoE2DB)</span>
-                <input value={lookupKey} onChange={(e) => setLookupKey(e.target.value)} placeholder="Ctrl+Q" spellCheck={false} />
+                <input
+                  value={lookupKey}
+                  onChange={(e) => setLookupKey(e.target.value)}
+                  placeholder="Ctrl+Q"
+                  spellCheck={false}
+                />
               </label>
               <label className="field">
                 <span>Hideout teleport (/hideout)</span>
-                <input value={hideoutKey} onChange={(e) => setHideoutKey(e.target.value)} placeholder="F5" spellCheck={false} />
+                <input
+                  value={hideoutKey}
+                  onChange={(e) => setHideoutKey(e.target.value)}
+                  placeholder="F5"
+                  spellCheck={false}
+                />
               </label>
               <label className="field field--span2">
                 <span>Client.txt path (optional)</span>
@@ -219,7 +251,9 @@ export function SettingsView() {
                   onChange={(e) => setLogPath(e.target.value)}
                   placeholder={
                     desktopInfo?.logPath ||
-                    (bridge ? 'Auto-detect failed — paste the full path to Client.txt' : 'Detected automatically by the desktop app')
+                    (bridge
+                      ? 'Auto-detect failed — paste the full path to Client.txt'
+                      : 'Detected automatically by the desktop app')
                   }
                   spellCheck={false}
                 />
@@ -241,7 +275,11 @@ export function SettingsView() {
             <div className="desktop-status">
               <div className={cx('desktop-status__dot', bridge ? 'is-on' : 'is-off')} />
               <div className="desktop-status__text">
-                <strong>{bridge ? `Desktop shell connected · v${desktopInfo?.version ?? health?.version ?? '0.1.0'}` : 'Browser preview mode'}</strong>
+                <strong>
+                  {bridge
+                    ? `Desktop shell connected · v${desktopInfo?.version ?? health?.version ?? '0.1.0'}`
+                    : 'Browser preview mode'}
+                </strong>
                 <span>
                   {bridge
                     ? desktopInfo?.logFound
@@ -274,10 +312,10 @@ export function SettingsView() {
               <LogIn size={18} className="muted" />
             </div>
             <p className="offers-intro">
-              Sign in to pathofexile.com to use the trade site’s <strong>Travel to Hideout</strong> directly on Instant Buyout
-              listings. Exile Trader never sees your password: the official session stays in this app’s own profile, is used only
-              to fetch hideout tokens and send a travel request when you click <strong>Travel</strong>, and is cleared when you
-              sign out.
+              Sign in to pathofexile.com to use the trade site’s <strong>Travel to Hideout</strong> directly on Instant
+              Buyout listings. Exile Trader never sees your password: the official session stays in this app’s own
+              profile, is used only to fetch hideout tokens and send a travel request when you click{' '}
+              <strong>Travel</strong>, and is cleared when you sign out.
             </p>
             <div className="desktop-status">
               <div className={cx('desktop-status__dot', tradeAuth.loggedIn ? 'is-on' : 'is-off')} />
@@ -292,10 +330,10 @@ export function SettingsView() {
                 <span>
                   {tradeAuth.loggedIn
                     ? 'New Instant Buyout searches show a gold Travel button. The Seller link stays available as a fallback. Search again or press Refresh on existing results to fetch travel tokens.'
-                    : tradeAuth.error ??
+                    : (tradeAuth.error ??
                       (bridge
                         ? 'Without sign-in, Instant Buyout listings use the Seller link to open the official trade site, where you can press Travel to Hideout yourself.'
-                        : 'Run the desktop app to connect a pathofexile.com session for direct hideout travel.')}
+                        : 'Run the desktop app to connect a pathofexile.com session for direct hideout travel.'))}
                 </span>
               </div>
               <div className="settings-account-actions">
@@ -391,10 +429,17 @@ export function SettingsView() {
             <div className="settings-danger">
               <div>
                 <strong>Reset local data</strong>
-                <span>Removes settings, saved searches, tracked stash items, trade history, notepad and campaign progress on this PC.</span>
+                <span>
+                  Removes settings, saved searches, tracked stash items, trade history, notepad and campaign progress on
+                  this PC.
+                </span>
               </div>
               {!confirmClear ? (
-                <button type="button" className="btn btn--outline btn--sm btn--danger-text" onClick={() => setConfirmClear(true)}>
+                <button
+                  type="button"
+                  className="btn btn--outline btn--sm btn--danger-text"
+                  onClick={() => setConfirmClear(true)}
+                >
                   <Trash2 size={14} /> Clear data…
                 </button>
               ) : (
@@ -419,25 +464,26 @@ export function SettingsView() {
               <EyeOff size={18} className="muted" />
             </div>
             <p className="offers-intro">
-              A fast, local-first Path of Exile 1 &amp; 2 trade companion. Exile Trader combines clipboard price checks, market live
-              watches, currency exchange, trade tracking, stash valuation, campaign routes and map checks in one overlay — without
-              ads, popups or telemetry.
+              A fast, local-first Path of Exile 1 &amp; 2 trade companion. Exile Trader combines clipboard price checks,
+              market live watches, currency exchange, trade tracking, stash valuation, campaign routes and map checks in
+              one overlay — without ads, popups or telemetry.
             </p>
             <ul className="tip-list">
               <li>
-                <strong>Data sources:</strong> official Path of Exile trade API (search, fetch, bulk exchange, leagues, stats) and the
-                documented poe.ninja economy API (exchange and stash overviews).
+                <strong>Data sources:</strong> official Path of Exile trade API (search, fetch, bulk exchange, leagues,
+                stats) and the documented poe.ninja economy API (exchange and stash overviews).
               </li>
               <li>
-                <strong>Independent project:</strong> Exile Trader is an original implementation and is not affiliated with or
-                endorsed by Grinding Gear Games.
+                <strong>Independent project:</strong> Exile Trader is an original implementation and is not affiliated
+                with or endorsed by Grinding Gear Games.
               </li>
               <li>
-                <strong>Price estimates are guidance, not guarantees.</strong> They are computed from live listings and observed
-                modifier associations. Always compare listings before a trade.
+                <strong>Price estimates are guidance, not guarantees.</strong> They are computed from live listings and
+                observed modifier associations. Always compare listings before a trade.
               </li>
               <li>
-                <strong>Current league:</strong> {GAMES[game].name} · {app.league}. Leagues and rates refresh automatically.
+                <strong>Current league:</strong> {GAMES[game].name} · {app.league}. Leagues and rates refresh
+                automatically.
               </li>
             </ul>
             <div className="about-footer">

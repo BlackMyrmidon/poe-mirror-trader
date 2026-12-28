@@ -8,7 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-if (!fs.existsSync(path.join(root, 'dist', 'index.html')) || !fs.existsSync(path.join(root, 'dist-electron', 'main.cjs'))) {
+if (
+  !fs.existsSync(path.join(root, 'dist', 'index.html')) ||
+  !fs.existsSync(path.join(root, 'dist-electron', 'main.cjs'))
+) {
   console.error('Run "npm run build" before the Electron E2E suite.');
   process.exit(1);
 }
@@ -47,12 +50,17 @@ try {
   assert(auth.loggedIn === false, 'fresh profile starts signed out');
 
   const travel = await dash.evaluate(() => window.exileTrader.travelToHideout('poe2', 'listing-x'));
-  assert(travel.status === 'not-signed-in' && /sign in/i.test(travel.message || ''), 'Travel is rejected with a sign-in message when signed out');
+  assert(
+    travel.status === 'not-signed-in' && /sign in/i.test(travel.message || ''),
+    'Travel is rejected with a sign-in message when signed out',
+  );
 
   await dash.getByRole('button', { name: /Settings/ }).click();
   await dash.waitForTimeout(400);
   const panel = await dash.evaluate(() => {
-    const el = [...document.querySelectorAll('.settings-panel')].find((s) => /Path of Exile account/.test(s.textContent || ''));
+    const el = [...document.querySelectorAll('.settings-panel')].find((s) =>
+      /Path of Exile account/.test(s.textContent || ''),
+    );
     return {
       found: Boolean(el),
       buttons: [...(el?.querySelectorAll('button') ?? [])].map((b) => b.textContent?.trim()),
@@ -83,7 +91,9 @@ try {
   const after = await dash.evaluate(() => window.exileTrader.getTradeAuth());
   assert(after.loggedIn === false, 'closing the login window without signing in keeps the app signed out');
 
-  const relevantWarnings = stderr.filter((line) => /uncaught|tray|error/i.test(line) && !/DevTools|Debugger|Autofill|gpu|net::|ERR_/i.test(line));
+  const relevantWarnings = stderr.filter(
+    (line) => /uncaught|tray|error/i.test(line) && !/DevTools|Debugger|Autofill|gpu|net::|ERR_/i.test(line),
+  );
   assert(relevantWarnings.length === 0, 'no unexpected main-process errors');
 
   console.log(`\nElectron E2E: ${passed} assertions passed.`);

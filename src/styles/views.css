@@ -136,7 +136,9 @@
   font-size: 0.77rem;
   font-weight: 600;
   white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .profile-tab:hover:not(:disabled) {
@@ -371,7 +373,9 @@
   transform: translate(-50%, -50%);
   background: #f8e6bd;
   border: 2px solid #1b150a;
-  box-shadow: 0 0 0 3px rgba(228, 179, 90, 0.25), 0 2px 8px rgba(0, 0, 0, 0.5);
+  box-shadow:
+    0 0 0 3px rgba(228, 179, 90, 0.25),
+    0 2px 8px rgba(0, 0, 0, 0.5);
 }
 
 .impact-block {
@@ -575,7 +579,9 @@
   border-radius: 9px;
   border: 1px solid transparent;
   background: rgba(255, 255, 255, 0.022);
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .filter-row:hover {
@@ -1176,9 +1182,15 @@
   font-size: 0.8rem;
   appearance: none;
   min-width: 0;
-  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-  background-position: calc(100% - 13px) 52%, calc(100% - 9px) 52%;
-  background-size: 4px 4px, 4px 4px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 13px) 52%,
+    calc(100% - 9px) 52%;
+  background-size:
+    4px 4px,
+    4px 4px;
   background-repeat: no-repeat;
   cursor: pointer;
 }
@@ -1216,7 +1228,10 @@
   border: 1px solid var(--border-strong);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-soft);
-  transition: background 0.15s ease, color 0.15s ease, transform 0.2s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    transform 0.2s ease;
 }
 
 .swap-btn:hover {
@@ -1399,7 +1414,10 @@
   font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .cat-pill:hover {
@@ -1782,9 +1800,7 @@
   padding: 14px 15px 13px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.028), transparent 90px),
-    var(--panel);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.028), transparent 90px), var(--panel);
   box-shadow: var(--shadow-soft);
   min-width: 0;
   overflow: hidden;
@@ -1836,9 +1852,7 @@
 
 .stat-card--hero {
   border-color: rgba(228, 179, 90, 0.24);
-  background:
-    radial-gradient(120% 120% at 100% 0%, rgba(228, 179, 90, 0.13), transparent 58%),
-    var(--panel);
+  background: radial-gradient(120% 120% at 100% 0%, rgba(228, 179, 90, 0.13), transparent 58%), var(--panel);
 }
 
 .stat-card--up .stat-card__value {
@@ -2326,7 +2340,9 @@
   border-radius: 10px;
   border: 1px solid transparent;
   background: rgba(255, 255, 255, 0.024);
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
 }
 
 .stash-row:hover {
@@ -2478,9 +2494,7 @@
   flex-wrap: wrap;
   gap: 16px;
   padding: 18px 20px;
-  background:
-    radial-gradient(80% 140% at 100% 0%, rgba(228, 179, 90, 0.12), transparent 55%),
-    var(--panel);
+  background: radial-gradient(80% 140% at 100% 0%, rgba(228, 179, 90, 0.12), transparent 55%), var(--panel);
 }
 
 .campaign-overview__text {
@@ -2572,7 +2586,9 @@
   background: transparent;
   text-align: left;
   color: var(--text-soft);
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .act-item:hover {
@@ -2818,7 +2834,10 @@
   color: var(--muted);
   font-size: 0.73rem;
   font-weight: 700;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .campaign-step__check:hover {
@@ -3458,7 +3477,9 @@
   border: 1px solid transparent;
   background: transparent;
   font-size: 0.78rem;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
 }
 
 .macro-row input:hover {
@@ -3548,7 +3569,9 @@
   background: rgba(255, 255, 255, 0.025);
   text-align: left;
   min-width: 0;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
 }
 
 .preset-btn:hover {
@@ -3727,9 +3750,15 @@
   background-color: rgba(7, 8, 12, 0.55);
   font-size: 0.79rem;
   appearance: none;
-  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-  background-position: calc(100% - 13px) 52%, calc(100% - 9px) 52%;
-  background-size: 4px 4px, 4px 4px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 13px) 52%,
+    calc(100% - 9px) 52%;
+  background-size:
+    4px 4px,
+    4px 4px;
   background-repeat: no-repeat;
   cursor: pointer;
 }

@@ -3,27 +3,10 @@ export type GameId = 'poe1' | 'poe2';
 /** Trade-site seller status options: In Person, Instant Buyout, both, or any. */
 export type ListingType = 'online' | 'securable' | 'available' | 'any';
 
-export type Rarity =
-  | 'normal'
-  | 'magic'
-  | 'rare'
-  | 'unique'
-  | 'currency'
-  | 'gem'
-  | 'divination'
-  | 'quest'
-  | 'other';
+export type Rarity = 'normal' | 'magic' | 'rare' | 'unique' | 'currency' | 'gem' | 'divination' | 'quest' | 'other';
 
 export type ModKind =
-  | 'enchant'
-  | 'implicit'
-  | 'explicit'
-  | 'crafted'
-  | 'fractured'
-  | 'rune'
-  | 'desecrated'
-  | 'scourge'
-  | 'veiled';
+  'enchant' | 'implicit' | 'explicit' | 'crafted' | 'fractured' | 'rune' | 'desecrated' | 'scourge' | 'veiled';
 
 export type ItemCategory =
   | 'weapon'

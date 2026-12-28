@@ -1,16 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import {
-  BellRing,
-  Bookmark,
-  BookmarkPlus,
-  Radio,
-  RefreshCw,
-  Search,
-  Square,
-  Store,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BellRing, Bookmark, BookmarkPlus, Radio, RefreshCw, Search, Square, Store, Trash2, X } from 'lucide-react';
 import { EmptyState, RateLimitBadge, Spinner } from '../components/Feedback';
 import { ListingCard } from '../components/ListingCard';
 import {
@@ -159,7 +148,9 @@ export function MarketView() {
   const stopSession = useCallback(async (id: string, silent = false) => {
     const session = sessionsRef.current.find((s) => s.info.id === id);
     session?.es?.close();
-    setLiveSessions((prev) => prev.map((s) => (s.info.id === id ? { ...s, es: undefined, error: silent ? s.error : 'Stopped' } : s)));
+    setLiveSessions((prev) =>
+      prev.map((s) => (s.info.id === id ? { ...s, es: undefined, error: silent ? s.error : 'Stopped' } : s)),
+    );
     try {
       await api.stopLive(id);
     } catch {
@@ -216,13 +207,12 @@ export function MarketView() {
     if (!result) return [];
     const displayCurrency = app.displayCurrencyFor(result.game);
     return listings.map((listing) => {
-      const primary = overviewForResults && listing.price
-        ? convertToPrimary(listing.price.amount, listing.price.currency, overviewForResults)
-        : null;
-      const display =
-        primary != null && overviewForResults
-          ? primaryToCurrency(primary, displayCurrency, overviewForResults)
+      const primary =
+        overviewForResults && listing.price
+          ? convertToPrimary(listing.price.amount, listing.price.currency, overviewForResults)
           : null;
+      const display =
+        primary != null && overviewForResults ? primaryToCurrency(primary, displayCurrency, overviewForResults) : null;
       return { ...listing, primaryValue: primary, displayValue: display };
     });
   }, [listings, overviewForResults, result, app]);
@@ -230,7 +220,11 @@ export function MarketView() {
   async function runSearch(formArg?: MarketSearchForm) {
     const f = formArg ?? form;
     if (formIsEmpty(f)) {
-      pushToast('Enter a unique/currency name, a base type, or pick a category first.', 'warning', 'Add a search filter');
+      pushToast(
+        'Enter a unique/currency name, a base type, or pick a category first.',
+        'warning',
+        'Add a search filter',
+      );
       return;
     }
     const token = ++searchToken.current;
@@ -355,20 +349,24 @@ export function MarketView() {
           const now = Date.now();
           setLiveSessions((prev) =>
             prev.map((s) =>
-              s.info.id === info.id ? { ...s, hits: s.hits + incoming.length, info: { ...s.info, total: data.total ?? s.info.total } } : s,
+              s.info.id === info.id
+                ? { ...s, hits: s.hits + incoming.length, info: { ...s.info, total: data.total ?? s.info.total } }
+                : s,
             ),
           );
-          setLiveHits((prev) => [
-            ...incoming.map((listing) => ({
-              key: `${info.id}-${listing.id}`,
-              sessionId: info.id,
-              game: runGame,
-              league: runLeague,
-              listing,
-              at: now,
-            })),
-            ...prev,
-          ].slice(0, 30));
+          setLiveHits((prev) =>
+            [
+              ...incoming.map((listing) => ({
+                key: `${info.id}-${listing.id}`,
+                sessionId: info.id,
+                game: runGame,
+                league: runLeague,
+                listing,
+                at: now,
+              })),
+              ...prev,
+            ].slice(0, 30),
+          );
           if (settingsRef.current.soundAlerts) playAlertTone();
           const first = incoming[0];
           const priceText = first.price ? ` at ${formatPrice(first.price.amount, first.price.currency)}` : '';
@@ -390,9 +388,15 @@ export function MarketView() {
       });
       es.addEventListener('stopped', () => {
         es.close();
-        setLiveSessions((prev) => prev.map((s) => (s.info.id === info.id ? { ...s, es: undefined, error: 'Stopped' } : s)));
+        setLiveSessions((prev) =>
+          prev.map((s) => (s.info.id === info.id ? { ...s, es: undefined, error: 'Stopped' } : s)),
+        );
       });
-      pushToast(`Watching ${label} in ${runLeague}. New listings arrive every ~15 seconds.`, 'success', 'Live watch started');
+      pushToast(
+        `Watching ${label} in ${runLeague}. New listings arrive every ~15 seconds.`,
+        'success',
+        'Live watch started',
+      );
     } catch (err) {
       pushToast(err instanceof Error ? err.message : 'Could not start live watch.', 'error', 'Live watch failed');
     }
@@ -410,7 +414,11 @@ export function MarketView() {
       pushToast(`Whispered ${listing.account.ign || listing.account.name}.`, 'success', 'Whisper sent');
     } else if (sent === 'copied') {
       addOffer(offer);
-      pushToast('Whisper copied to clipboard. The desktop app sends it straight to game chat.', 'info', 'Whisper copied');
+      pushToast(
+        'Whisper copied to clipboard. The desktop app sends it straight to game chat.',
+        'info',
+        'Whisper copied',
+      );
     } else {
       pushToast('Could not copy the whisper.', 'error');
     }
@@ -472,7 +480,9 @@ export function MarketView() {
                 <span>Category</span>
                 <select
                   value={form.category}
-                  onChange={(e) => setForm({ ...form, category: e.target.value, rarity: e.target.value ? '' : form.rarity })}
+                  onChange={(e) =>
+                    setForm({ ...form, category: e.target.value, rarity: e.target.value ? '' : form.rarity })
+                  }
                 >
                   <option value="">Any category</option>
                   {CATEGORY_OPTIONS[game].map((c) => (
@@ -486,7 +496,9 @@ export function MarketView() {
                 <span>Rarity</span>
                 <select
                   value={form.rarity}
-                  onChange={(e) => setForm({ ...form, rarity: e.target.value, category: e.target.value ? '' : form.category })}
+                  onChange={(e) =>
+                    setForm({ ...form, rarity: e.target.value, category: e.target.value ? '' : form.category })
+                  }
                   disabled={Boolean(form.category)}
                   title={form.category ? 'Rarity is implied by the selected category' : undefined}
                 >
@@ -586,9 +598,9 @@ export function MarketView() {
               </div>
             </div>
             <p className="form-hint">
-              Use <strong>Name</strong> for uniques and currency, or <strong>Base type</strong> for rare and magic items. For
-              modifier-level pricing, use <strong>Price Check</strong>. Searches are sent to the official trade site and cached for
-              30 seconds when fetching prices.
+              Use <strong>Name</strong> for uniques and currency, or <strong>Base type</strong> for rare and magic
+              items. For modifier-level pricing, use <strong>Price Check</strong>. Searches are sent to the official
+              trade site and cached for 30 seconds when fetching prices.
             </p>
           </form>
 
@@ -619,7 +631,11 @@ export function MarketView() {
                     </button>
                     <a
                       className="btn btn--ghost btn--sm"
-                      href={result.game === 'poe1' ? `https://www.pathofexile.com/trade/search/${encodeURIComponent(result.league)}/${result.queryId}` : `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(result.league)}/${result.queryId}`}
+                      href={
+                        result.game === 'poe1'
+                          ? `https://www.pathofexile.com/trade/search/${encodeURIComponent(result.league)}/${result.queryId}`
+                          : `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(result.league)}/${result.queryId}`
+                      }
                       target="_blank"
                       rel="noreferrer noopener"
                     >
@@ -740,7 +756,8 @@ export function MarketView() {
             )}
             {hiddenSaved > 0 && (
               <p className="panel-note">
-                {hiddenSaved} more saved search{hiddenSaved === 1 ? '' : 'es'} for other leagues or games. Switch league to see them.
+                {hiddenSaved} more saved search{hiddenSaved === 1 ? '' : 'es'} for other leagues or games. Switch league
+                to see them.
               </p>
             )}
           </section>
@@ -762,10 +779,12 @@ export function MarketView() {
               <div className="live-empty">
                 <BellRing size={22} />
                 <p>
-                  Start a live watch from any search. Exile Trader re-checks it every 15 seconds, dedupes results and fetches only
-                  new listings — with a soft chime and an inline alert.
+                  Start a live watch from any search. Exile Trader re-checks it every 15 seconds, dedupes results and
+                  fetches only new listings — with a soft chime and an inline alert.
                 </p>
-                <p className="muted">No WebSocket or browser needed. One live watch stays well inside the search rate limit.</p>
+                <p className="muted">
+                  No WebSocket or browser needed. One live watch stays well inside the search rate limit.
+                </p>
               </div>
             ) : (
               <div className="live-session-list">
@@ -818,14 +837,21 @@ export function MarketView() {
                   <span className="eyebrow">New listings</span>
                   <h2>Live feed</h2>
                 </div>
-                <button type="button" className="icon-btn icon-btn--sm" onClick={() => setLiveHits([])} title="Clear live feed">
+                <button
+                  type="button"
+                  className="icon-btn icon-btn--sm"
+                  onClick={() => setLiveHits([])}
+                  title="Clear live feed"
+                >
                   <X size={14} />
                 </button>
               </div>
               <div className="live-feed__list">
                 {liveHits.map((hit) => {
                   const applicableOverview =
-                    app.overview && app.overview.game === hit.game && app.overview.league === hit.league ? app.overview : null;
+                    app.overview && app.overview.game === hit.game && app.overview.league === hit.league
+                      ? app.overview
+                      : null;
                   const displayCurrency = app.displayCurrencyFor(hit.game);
                   const primaryValue =
                     applicableOverview && hit.listing.price
@@ -842,7 +868,10 @@ export function MarketView() {
                   const isFresh = Date.now() - hit.at < 60_000;
                   return (
                     <div key={hit.key} className="live-feed__item">
-                      <div className="live-feed__time">{isFresh ? 'NEW · ' : ''}{relativeTime(new Date(hit.at).toISOString())}</div>
+                      <div className="live-feed__time">
+                        {isFresh ? 'NEW · ' : ''}
+                        {relativeTime(new Date(hit.at).toISOString())}
+                      </div>
                       <ListingCard
                         listing={profileDisplay}
                         displayCurrency={displayCurrency}
@@ -862,5 +891,3 @@ export function MarketView() {
     </div>
   );
 }
-
-

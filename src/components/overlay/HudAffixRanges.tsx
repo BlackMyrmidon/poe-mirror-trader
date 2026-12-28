@@ -41,7 +41,10 @@ export function HudAffixRanges({
           <SlidersHorizontal size={13} />
           <strong>Affix ranges</strong>
           {hasFilters && (
-            <span className="hud-affixes__count" title={`${enabledCount} of ${filters.length} affixes included in the search`}>
+            <span
+              className="hud-affixes__count"
+              title={`${enabledCount} of ${filters.length} affixes included in the search`}
+            >
               {enabledCount}/{filters.length} on
             </span>
           )}
@@ -79,7 +82,7 @@ export function HudAffixRanges({
               const label = filter.pseudo ? filter.text.split(':')[0] : filter.text;
               const tag = filter.pseudo
                 ? 'PSEUDO'
-                : filter.tier ?? (filter.kind !== 'explicit' ? KIND_LABEL[filter.kind] ?? filter.kind : null);
+                : (filter.tier ?? (filter.kind !== 'explicit' ? (KIND_LABEL[filter.kind] ?? filter.kind) : null));
               const noValue = filter.value == null;
               const rolled =
                 filter.value == null

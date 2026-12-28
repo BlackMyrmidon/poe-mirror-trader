@@ -1,11 +1,6 @@
 import { clamp, priceToPrimary, primaryToCurrency } from './format';
 import { canonicalStatText } from './stats';
-import type {
-  ExchangeItem,
-  ExchangeOverview,
-  StatFilter,
-  TradeListing,
-} from './types';
+import type { ExchangeItem, ExchangeOverview, StatFilter, TradeListing } from './types';
 
 export interface PricedListing extends TradeListing {
   primaryValue: number | null;
@@ -65,8 +60,7 @@ export function priceListings(
 ): PricedListing[] {
   return listings.map((listing) => {
     const primaryValue = priceToPrimary(listing.price, overview);
-    const displayValue =
-      primaryValue != null ? primaryToCurrency(primaryValue, displayCurrency, overview) : null;
+    const displayValue = primaryValue != null ? primaryToCurrency(primaryValue, displayCurrency, overview) : null;
     return { ...listing, primaryValue, displayValue };
   });
 }
@@ -122,9 +116,7 @@ export function estimateFromListings(
     for (const filter of modFilters) {
       // Derived DPS / defence thresholds are not modifiers on a listing.
       if (filter.derived) continue;
-      const targets = filter.pseudoCanonicals?.length
-        ? filter.pseudoCanonicals
-        : [filter.canonical];
+      const targets = filter.pseudoCanonicals?.length ? filter.pseudoCanonicals : [filter.canonical];
       const withPrices: number[] = [];
       const withoutPrices: number[] = [];
       for (const { listing, set } of listingCanonicals) {

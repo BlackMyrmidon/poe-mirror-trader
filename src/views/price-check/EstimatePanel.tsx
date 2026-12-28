@@ -28,9 +28,13 @@ import type { ExchangeOverview, ParsedItem, ProfileId } from '../../core/types';
 import type { usePriceCheck } from '../../state/PriceCheckContext';
 
 function ReliabilityPill({ reliability, confidence }: { reliability: string; confidence: number }) {
-  const label = reliability === 'high' ? 'High confidence' : reliability === 'medium' ? 'Medium confidence' : 'Low confidence';
+  const label =
+    reliability === 'high' ? 'High confidence' : reliability === 'medium' ? 'Medium confidence' : 'Low confidence';
   return (
-    <span className={cx('reliability', `reliability--${reliability}`)} title={`Model-free confidence score: ${confidence}/100`}>
+    <span
+      className={cx('reliability', `reliability--${reliability}`)}
+      title={`Model-free confidence score: ${confidence}/100`}
+    >
       <span className="reliability__dot" />
       {label} · {confidence}%
     </span>
@@ -166,8 +170,8 @@ export function EstimatePanel({
             <strong>Could not finish the price check</strong>
             <p>{error}</p>
             <p className="notice__hint">
-              Trade limits reset automatically — usually within a minute, or a few minutes after a burst of checks. If the trade
-              site shows a bot check, open pathofexile.com/trade in your browser, complete it, then retry.
+              Trade limits reset automatically — usually within a minute, or a few minutes after a burst of checks. If
+              the trade site shows a bot check, open pathofexile.com/trade in your browser, complete it, then retry.
             </p>
           </div>
           <button type="button" className="btn btn--gold btn--sm" onClick={onRetry}>
@@ -187,7 +191,9 @@ export function EstimatePanel({
               <Spinner size={22} />
               <div>
                 <div className="estimate-loading__title">Loading live Currency Exchange rates…</div>
-                <div className="estimate-loading__sub">Currency items are priced from the exchange instead of trade listings.</div>
+                <div className="estimate-loading__sub">
+                  Currency items are priced from the exchange instead of trade listings.
+                </div>
               </div>
             </div>
             <div className="skeleton skeleton--hero" />
@@ -206,7 +212,12 @@ export function EstimatePanel({
               </>
             }
           >
-            <button type="button" className="btn btn--outline btn--sm" onClick={onRefreshOverview} disabled={overviewLoading}>
+            <button
+              type="button"
+              className="btn btn--outline btn--sm"
+              onClick={onRefreshOverview}
+              disabled={overviewLoading}
+            >
               <RefreshCw size={14} /> Refresh rates
             </button>
           </EmptyState>
@@ -217,11 +228,9 @@ export function EstimatePanel({
     const qty = parsed.stackSize?.current ?? 1;
     const cur = estimate.displayCurrency;
     const amount = estimate.amountDisplay ?? 0;
-    const unit = estimate.unitPrimary ?? 0;
     const change = estimate.changePercent ?? 0;
     const primary = overview.primary;
-    const unitInDisplay =
-      qty > 1 ? null : amount;
+    const unitInDisplay = qty > 1 ? null : amount;
     const unitLabel = shortCurrency(exchangeItem.id);
     const ownId = normalizeCurrencyId(exchangeItem.id);
     const conversions: string[] = [];
@@ -246,9 +255,11 @@ export function EstimatePanel({
               <span className="estimate-main__cur">{shortCurrency(cur)}</span>
             </div>
             <div className="estimate-sub">
-              {qty > 1 ? `${qty} × ${currencyTitle(parsed.baseType)} · ` : ''}
-              ≈ {formatAmount(estimate.amountPrimary)} {shortCurrency(primary)}
-              {unitInDisplay != null && cur !== primary ? ` · 1 ${shortCurrency(exchangeItem.id)} = ${formatAmount(unitInDisplay)} ${shortCurrency(cur)}` : ''}
+              {qty > 1 ? `${qty} × ${currencyTitle(parsed.baseType)} · ` : ''}≈ {formatAmount(estimate.amountPrimary)}{' '}
+              {shortCurrency(primary)}
+              {unitInDisplay != null && cur !== primary
+                ? ` · 1 ${shortCurrency(exchangeItem.id)} = ${formatAmount(unitInDisplay)} ${shortCurrency(cur)}`
+                : ''}
             </div>
           </div>
           <div className="estimate-side">
@@ -330,11 +341,16 @@ export function EstimatePanel({
   // Step down to a readable currency for small amounts (div -> chaos -> exalted -> regal).
   const adaptive = adaptivePrice(estimate.amountPrimary, cur, overview);
   const shownCurrency = adaptive?.currency ?? cur;
-  const amount = adaptive?.amount ?? (estimate.amountDisplay ?? 0);
-  const low = (overview ? priceInCurrency(estimate.lowPrimary, shownCurrency, overview)?.amount : null) ?? estimate.lowDisplay ?? 0;
-  const high = (overview ? priceInCurrency(estimate.highPrimary, shownCurrency, overview)?.amount : null) ?? estimate.highDisplay ?? 0;
-  const markerPos =
-    high > low ? Math.min(100, Math.max(0, ((amount - low) / (high - low)) * 100)) : 50;
+  const amount = adaptive?.amount ?? estimate.amountDisplay ?? 0;
+  const low =
+    (overview ? priceInCurrency(estimate.lowPrimary, shownCurrency, overview)?.amount : null) ??
+    estimate.lowDisplay ??
+    0;
+  const high =
+    (overview ? priceInCurrency(estimate.highPrimary, shownCurrency, overview)?.amount : null) ??
+    estimate.highDisplay ??
+    0;
+  const markerPos = high > low ? Math.min(100, Math.max(0, ((amount - low) / (high - low)) * 100)) : 50;
   const showConverted = normalizeCurrencyId(shownCurrency) !== normalizeCurrencyId(primary);
   const impacts = estimate.modImpacts ?? [];
 

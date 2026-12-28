@@ -39,8 +39,7 @@ export function addTrackedStashItem(item: Omit<TrackedStashItem, 'id' | 'addedAt
       it.name === item.name &&
       it.rarity === item.rarity &&
       it.source === item.source &&
-      Math.abs(it.unitValuePrimary - item.unitValuePrimary) <=
-        Math.max(0.0001, it.unitValuePrimary * 0.002),
+      Math.abs(it.unitValuePrimary - item.unitValuePrimary) <= Math.max(0.0001, it.unitValuePrimary * 0.002),
   );
   if (existing) {
     const updated: TrackedStashItem = {

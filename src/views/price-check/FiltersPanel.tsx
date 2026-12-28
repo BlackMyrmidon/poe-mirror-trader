@@ -10,7 +10,6 @@ export function FiltersPanel({
   filters,
   unmatched,
   profile,
-  stage,
   isDirty,
   busy,
   onUpdate,
@@ -20,7 +19,6 @@ export function FiltersPanel({
   filters: StatFilter[];
   unmatched: ReturnType<typeof usePriceCheck>['unmatched'];
   profile: ProfileId;
-  stage: string;
   isDirty: boolean;
   busy: boolean;
   onUpdate: (key: string, patch: Partial<StatFilter>) => void;
@@ -95,10 +93,11 @@ export function FiltersPanel({
       )}
 
       <div className="filters-footnote">
-        <Info size={12} /> Pseudo filters sum similar modifiers (for example, all elemental resistances). Untick one to search
-        for a specific modifier instead. Physical DPS / Elemental DPS and Armour / Evasion Rating / Energy Shield / Chance to
-        Block options at the bottom are off by default — ticking one searches immediately with that calculated threshold and
-        updates the trade-site link. Values start at ~85% of the roll; edit min/max freely then press Apply.
+        <Info size={12} /> Pseudo filters sum similar modifiers (for example, all elemental resistances). Untick one to
+        search for a specific modifier instead. Physical DPS / Elemental DPS and Armour / Evasion Rating / Energy Shield
+        / Chance to Block options at the bottom are off by default — ticking one searches immediately with that
+        calculated threshold and updates the trade-site link. Values start at ~85% of the roll; edit min/max freely then
+        press Apply.
       </div>
     </aside>
   );
@@ -148,7 +147,11 @@ function FilterRow({
         <div className="filter-row__textwrap">
           <div
             className="filter-row__text"
-            title={filter.derived ? `${filter.text} — ${filter.contributors?.join(' ') ?? 'calculated from item'}` : filter.text}
+            title={
+              filter.derived
+                ? `${filter.text} — ${filter.contributors?.join(' ') ?? 'calculated from item'}`
+                : filter.text
+            }
           >
             {filter.pseudo && <span className="tag tag--pseudo">PSEUDO</span>}
             {filter.tier && <span className="tag tag--tier">{filter.tier}</span>}
@@ -207,7 +210,10 @@ function FilterRow({
             />
           </label>
           {!filter.derived && (
-            <span className="filter-row__weight" title={`Priority weight: ${Math.round(filter.weight)} (used to pick the default filters)`}>
+            <span
+              className="filter-row__weight"
+              title={`Priority weight: ${Math.round(filter.weight)} (used to pick the default filters)`}
+            >
               w{Math.round(filter.weight)}
             </span>
           )}

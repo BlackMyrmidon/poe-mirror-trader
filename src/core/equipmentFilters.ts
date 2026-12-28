@@ -68,9 +68,7 @@ function derivedFilter(
   const isDps = id === 'pdps' || id === 'edps';
   // DPS keeps up to 2 decimals (e.g. 279.6) because the official trade filter
   // accepts decimals; thresholds like Armour / Block stay whole numbers.
-  const value = isDps
-    ? Number(rawValue.toFixed(2))
-    : Math.floor(Number(rawValue.toFixed(2)) + 1e-9);
+  const value = isDps ? Number(rawValue.toFixed(2)) : Math.floor(Number(rawValue.toFixed(2)) + 1e-9);
   if (!Number.isFinite(value) || value <= 0) return null;
   const factor = profile === 'quick' ? 0.85 : profile === 'broad' ? 0.65 : 1;
   // Exact (100%) keeps the full calculated precision (e.g. 345.95 PDPS);
@@ -82,12 +80,9 @@ function derivedFilter(
         ? Math.max(1, Math.floor(value * factor * 10 + 1e-9) / 10)
         : Math.max(1, Math.floor(value * factor));
   const contributorLines =
-    isDps && contributors.length
-      ? [`${contributors[0]} = ${formatDerivedValue(value)} DPS`]
-      : contributors;
+    isDps && contributors.length ? [`${contributors[0]} = ${formatDerivedValue(value)} DPS`] : contributors;
   const weaponFilter = id === 'pdps' || id === 'edps';
-  const tradeGroup =
-    item.game === 'poe2' ? 'equipment_filters' : weaponFilter ? 'weapon_filters' : 'armour_filters';
+  const tradeGroup = item.game === 'poe2' ? 'equipment_filters' : weaponFilter ? 'weapon_filters' : 'armour_filters';
   return {
     key: `equipment:${id}`,
     statId: `equipment:${id}`,
@@ -120,16 +115,9 @@ export function deriveEquipmentFilters(item: ParsedItem, profile: ProfileId): St
     const physical = parseDamageRanges(propertyValue(item, 'physical damage'));
     const physicalAvg = averageDamage(physical);
     if (physicalAvg > 0) {
-      const filter = derivedFilter(
-        item,
-        profile,
-        'pdps',
-        'Physical DPS',
-        physicalAvg * aps,
-        [
-          `${physical.map(formatRange).join(', ')} phys (quality & mods incl.) × ${formatAps(aps)} APS`,
-        ],
-      );
+      const filter = derivedFilter(item, profile, 'pdps', 'Physical DPS', physicalAvg * aps, [
+        `${physical.map(formatRange).join(', ')} phys (quality & mods incl.) × ${formatAps(aps)} APS`,
+      ]);
       if (filter) out.push(filter);
     }
 
@@ -143,14 +131,9 @@ export function deriveEquipmentFilters(item: ParsedItem, profile: ProfileId): St
     }
     const elementalAvg = averageDamage(elemental);
     if (elementalAvg > 0) {
-      const filter = derivedFilter(
-        item,
-        profile,
-        'edps',
-        'Elemental DPS',
-        elementalAvg * aps,
-        [`${elemental.map(formatRange).join(', ')} elemental (mods incl.) × ${formatAps(aps)} APS`],
-      );
+      const filter = derivedFilter(item, profile, 'edps', 'Elemental DPS', elementalAvg * aps, [
+        `${elemental.map(formatRange).join(', ')} elemental (mods incl.) × ${formatAps(aps)} APS`,
+      ]);
       if (filter) out.push(filter);
     }
   }
@@ -168,7 +151,9 @@ export function deriveEquipmentFilters(item: ParsedItem, profile: ProfileId): St
   // Shields (and similar off-hands) list their intrinsic block chance.
   const block = firstNumber(propertyValue(item, 'Chance to Block') ?? propertyValue(item, 'Block Chance'));
   if (block != null && block > 0) {
-    const filter = derivedFilter(item, profile, 'block', 'Chance to Block', block, ['Intrinsic chance to block on the item']);
+    const filter = derivedFilter(item, profile, 'block', 'Chance to Block', block, [
+      'Intrinsic chance to block on the item',
+    ]);
     if (filter) out.push(filter);
   }
 

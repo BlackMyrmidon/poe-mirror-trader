@@ -29,10 +29,10 @@ const CURRENCY_NAME_TO_ID: Record<string, string> = {
   'orb of binding': 'binding',
   'orb of horizons': 'horizon',
   'orb of unmaking': 'unmaking',
-  'divine': 'divine',
-  'exalted': 'exalted',
-  'chaos': 'chaos',
-  'mirror': 'mirror',
+  divine: 'divine',
+  exalted: 'exalted',
+  chaos: 'chaos',
+  mirror: 'mirror',
 };
 
 export function currencyNameToId(name: string): string {

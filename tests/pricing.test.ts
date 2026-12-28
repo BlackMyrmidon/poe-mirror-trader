@@ -26,9 +26,30 @@ const OVERVIEW: ExchangeOverview = {
   fetchedAt: Date.now(),
   items: [
     { id: 'divine', name: 'Divine Orb', primaryValue: 1, volumePrimaryValue: 100, sparkline: [0, 1], changePercent: 1 },
-    { id: 'exalted', name: 'Exalted Orb', primaryValue: 1 / 350, volumePrimaryValue: 200, sparkline: [0, -2], changePercent: -2 },
-    { id: 'chaos', name: 'Chaos Orb', primaryValue: 1 / 20, volumePrimaryValue: 300, sparkline: [0, 3], changePercent: 3 },
-    { id: 'mirror', name: 'Mirror of Kalandra', primaryValue: 2500, volumePrimaryValue: 50, sparkline: [0, 4], changePercent: 4 },
+    {
+      id: 'exalted',
+      name: 'Exalted Orb',
+      primaryValue: 1 / 350,
+      volumePrimaryValue: 200,
+      sparkline: [0, -2],
+      changePercent: -2,
+    },
+    {
+      id: 'chaos',
+      name: 'Chaos Orb',
+      primaryValue: 1 / 20,
+      volumePrimaryValue: 300,
+      sparkline: [0, 3],
+      changePercent: 3,
+    },
+    {
+      id: 'mirror',
+      name: 'Mirror of Kalandra',
+      primaryValue: 2500,
+      volumePrimaryValue: 50,
+      sparkline: [0, 4],
+      changePercent: 4,
+    },
   ],
 };
 

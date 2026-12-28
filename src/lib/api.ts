@@ -1,7 +1,6 @@
 import type {
   AppInfo,
   BulkOffer,
-  ExchangeOverview,
   GameId,
   LeagueInfo,
   LiveSessionInfo,
@@ -58,7 +57,8 @@ async function request<T>(path: string, init?: Omit<RequestInit, 'body'> & { bod
 }
 
 export const api = {
-  health: () => request<AppInfo & { ok: boolean; rateLimits?: Record<string, RateLimitInfo | undefined> }>('/api/health'),
+  health: () =>
+    request<AppInfo & { ok: boolean; rateLimits?: Record<string, RateLimitInfo | undefined> }>('/api/health'),
 
   async leagues(game: GameId): Promise<LeagueInfo[]> {
     const data = await request<{ leagues: LeagueInfo[]; source: string; warning?: string }>(
@@ -67,12 +67,7 @@ export const api = {
     return data.leagues;
   },
 
-  economy: (
-    game: GameId,
-    league: string,
-    category: string,
-    opts?: { force?: boolean; signal?: AbortSignal },
-  ) =>
+  economy: (game: GameId, league: string, category: string, opts?: { force?: boolean; signal?: AbortSignal }) =>
     request<EconomyOverview>(
       `/api/ninja/economy?game=${game}&league=${encodeURIComponent(league)}&category=${encodeURIComponent(category)}${opts?.force ? '&force=1' : ''}`,
       { signal: opts?.signal },
@@ -108,12 +103,8 @@ export const api = {
 
   stopLive: (id: string) => request<{ ok: boolean }>(`/api/live/${id}`, { method: 'DELETE' }),
 
-  stashPoe1: (body: {
-    accountName: string;
-    league: string;
-    tabIndex: number;
-    poesessid: string;
-  }) => request<StashImportResult>('/api/stash/poe1', { method: 'POST', body }),
+  stashPoe1: (body: { accountName: string; league: string; tabIndex: number; poesessid: string }) =>
+    request<StashImportResult>('/api/stash/poe1', { method: 'POST', body }),
 };
 
 export function liveEventsUrl(id: string): string {

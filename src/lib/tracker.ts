@@ -64,11 +64,7 @@ export function clearOffers(): void {
   saveOffers([]);
 }
 
-export function offerFromListing(
-  listing: PricedListing,
-  game: GameId,
-  league: string,
-): Omit<TradeOffer, 'id'> {
+export function offerFromListing(listing: PricedListing, game: GameId, league: string): Omit<TradeOffer, 'id'> {
   const item = listing.item;
   const name = item.name || item.typeLine;
   const itemLabel = item.name && item.typeLine && item.name !== item.typeLine ? `${item.name} ${item.typeLine}` : name;

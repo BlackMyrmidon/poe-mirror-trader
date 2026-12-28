@@ -109,7 +109,9 @@ function inferClassPage(game: GameId, itemClass: string | undefined, baseType: s
   if (/\b(gloves|gauntlets|mitts|grips|handwraps)$/i.test(b)) {
     return { page: 'Gloves', label: 'Gloves', mods: false };
   }
-  if (/\b(helmet|helm|hood|mask|cap|crown|circlet|hat|burgonet|sallet|bascinet|greathelm|diadem|tiara|mitre)$/i.test(b)) {
+  if (
+    /\b(helmet|helm|hood|mask|cap|crown|circlet|hat|burgonet|sallet|bascinet|greathelm|diadem|tiara|mitre)$/i.test(b)
+  ) {
     return { page: 'Helmets', label: 'Helmets', mods: false };
   }
   if (/\bjewel$/i.test(b)) return { page: 'Jewels', label: 'Jewels', mods: false };
@@ -124,11 +126,7 @@ function inferClassPage(game: GameId, itemClass: string | undefined, baseType: s
  *   3. PoE2DB / PoEDB class page — with `#ModifiersCalc` when that class page
  *      has a modifier calculator (e.g. https://poe2db.tw/us/Daggers#ModifiersCalc).
  */
-export function buildLookupLinks(item: {
-  game: GameId;
-  baseType: string;
-  itemClass?: string;
-}): LookupLink[] {
+export function buildLookupLinks(item: { game: GameId; baseType: string; itemClass?: string }): LookupLink[] {
   const typeName = normalizeItemTypeName(item.baseType) || item.baseType;
   const slug = wikiSlug(typeName);
   const game = item.game;

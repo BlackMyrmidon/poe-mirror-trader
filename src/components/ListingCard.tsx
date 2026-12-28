@@ -47,8 +47,7 @@ export function ListingCard({
   const mods = [...item.explicitMods, ...item.implicitMods].slice(0, compact ? 1 : 2);
   // Adaptive denomination: e.g. PoE 2 prices below 1 div show in chaos,
   // below 1 chaos in exalted, below 1 exalted in regal.
-  const adaptive =
-    listing.primaryValue != null ? adaptivePrice(listing.primaryValue, displayCurrency, overview) : null;
+  const adaptive = listing.primaryValue != null ? adaptivePrice(listing.primaryValue, displayCurrency, overview) : null;
   const shown =
     adaptive ??
     (listing.displayValue != null
@@ -61,17 +60,15 @@ export function ListingCard({
   const shownCurrency = shown?.currency ?? displayCurrency;
   const primaryCurrency = overview?.primary;
   const showConverted =
-    listing.primaryValue != null && primaryCurrency && normalizeCurrencyId(shownCurrency) !== normalizeCurrencyId(primaryCurrency);
+    listing.primaryValue != null &&
+    primaryCurrency &&
+    normalizeCurrencyId(shownCurrency) !== normalizeCurrencyId(primaryCurrency);
   const rawCurrency = listing.price?.currency;
   const rawDiffersFromDisplay = Boolean(
     rawCurrency && normalizeCurrencyId(rawCurrency) !== normalizeCurrencyId(shownCurrency),
   );
   const statusClass =
-    listing.account.status === 'online'
-      ? 'online'
-      : listing.account.status === 'afk'
-        ? 'afk'
-        : 'offline';
+    listing.account.status === 'online' ? 'online' : listing.account.status === 'afk' ? 'afk' : 'offline';
   // Instant Buyout listings are bought at the seller's hideout merchant rather
   // than whispered; link to the seller's trade page where "Travel to Hideout" lives.
   const sellerUrl =
@@ -171,9 +168,7 @@ export function ListingCard({
               )}
               {item.corrupted && <span className="mini-badge mini-badge--danger">corrupted</span>}
               {item.ilvl != null && <span className="mini-badge">ilvl {item.ilvl}</span>}
-              {item.stackSize != null && item.stackSize > 1 && (
-                <span className="mini-badge">×{item.stackSize}</span>
-              )}
+              {item.stackSize != null && item.stackSize > 1 && <span className="mini-badge">×{item.stackSize}</span>}
               {item.identified === false && <span className="mini-badge">unidentified</span>}
             </div>
             {!compact && mods.length > 0 && (
@@ -187,7 +182,10 @@ export function ListingCard({
         </div>
 
         <div className="listing-card__side">
-          <div className="listing-card__seller" title={listing.instant ? `${listing.account.name} · instant buyout` : listing.account.name}>
+          <div
+            className="listing-card__seller"
+            title={listing.instant ? `${listing.account.name} · instant buyout` : listing.account.name}
+          >
             {listing.instant ? (
               <span className="status-dot instant" title={instantTitle} />
             ) : (

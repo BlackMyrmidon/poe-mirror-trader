@@ -285,7 +285,11 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       try {
         item = parseItem(text, { game: app.game });
       } catch (err) {
-        setQuick({ ...emptyQuick(), rawText: text, error: err instanceof Error ? err.message : 'Could not read the item.' });
+        setQuick({
+          ...emptyQuick(),
+          rawText: text,
+          error: err instanceof Error ? err.message : 'Could not read the item.',
+        });
         return;
       }
       if (item.game !== app.game) app.setGame(item.game);
@@ -393,7 +397,13 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         if (state.loggedIn) {
           const snapshot = quickRef.current;
           const item = snapshot.parsed;
-          if (item && snapshot.rawText && item.rarity !== 'currency' && item.category !== 'currency' && snapshot.filters.length) {
+          if (
+            item &&
+            snapshot.rawText &&
+            item.rarity !== 'currency' &&
+            item.category !== 'currency' &&
+            snapshot.filters.length
+          ) {
             const token = ++runToken.current;
             void searchItemInternal(item, snapshot.filters, token, snapshot.profile, snapshot.tolerance);
           }
@@ -450,14 +460,19 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   const displayCurrency = parsed ? app.displayCurrencyFor(parsed.game) : app.displayCurrency;
   const checkingCurrency = Boolean(parsed && (parsed.rarity === 'currency' || parsed.category === 'currency'));
   const exchangeMatch = useMemo(
-    () => (checkingCurrency && parsed && overviewFor ? findExchangeMatch(overviewFor, parsed.baseType) ?? null : null),
+    () =>
+      checkingCurrency && parsed && overviewFor ? (findExchangeMatch(overviewFor, parsed.baseType) ?? null) : null,
     [checkingCurrency, parsed, overviewFor],
   );
-  const priced = useMemo(() => priceListings(quick.listings, overviewFor, displayCurrency), [quick.listings, overviewFor, displayCurrency]);
+  const priced = useMemo(
+    () => priceListings(quick.listings, overviewFor, displayCurrency),
+    [quick.listings, overviewFor, displayCurrency],
+  );
   const estimate = useMemo<PriceEstimate | null>(() => {
     if (!parsed) return null;
     if (checkingCurrency) {
-      if (exchangeMatch && overviewFor) return estimateFromExchange(exchangeMatch, overviewFor, displayCurrency, parsed.stackSize?.current ?? 1);
+      if (exchangeMatch && overviewFor)
+        return estimateFromExchange(exchangeMatch, overviewFor, displayCurrency, parsed.stackSize?.current ?? 1);
       return null;
     }
     if (!overviewFor || !priced.length) return null;
@@ -467,7 +482,10 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
 
   const busy = quick.stage === 'parsing' || quick.stage === 'searching' || quick.stage === 'fetching';
   const activeOffers = offers.filter(
-    (o) => o.game === app.game && o.league === app.league && (o.status === 'new' || o.status === 'invited' || o.status === 'trading'),
+    (o) =>
+      o.game === app.game &&
+      o.league === app.league &&
+      (o.status === 'new' || o.status === 'invited' || o.status === 'trading'),
   );
   const activeWatches = watches.filter((w) => !w.error);
   // Adaptive denomination for listed-item estimates (div -> chaos -> exalted -> ...).
@@ -505,12 +523,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       const merged: StatFilter = { ...filter, ...patch };
       // When a previously disabled affix is switched on, fill a sensible
       // minimum from the currently selected tolerance (or 85% by default).
-      if (
-        patch.enabled === true &&
-        merged.value != null &&
-        merged.min == null &&
-        merged.max == null
-      ) {
+      if (patch.enabled === true && merged.value != null && merged.min == null && merged.max == null) {
         merged.min = toleranceMinimum(merged, prev.tolerance ?? 85);
       }
       return merged;
@@ -671,9 +684,22 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
           const incoming = data.listings ?? [];
           if (!incoming.length) return;
           const now = Date.now();
-          setWatches((prev) => prev.map((w) => (w.id === info.id ? { ...w, hits: w.hits + incoming.length, total: data.total ?? w.total } : w)));
+          setWatches((prev) =>
+            prev.map((w) =>
+              w.id === info.id ? { ...w, hits: w.hits + incoming.length, total: data.total ?? w.total } : w,
+            ),
+          );
           setHits((prev) =>
-            [...incoming.map((listing) => ({ key: `${info.id}-${listing.id}`, game: runGame, league: runLeague, listing, at: now })), ...prev].slice(0, 20),
+            [
+              ...incoming.map((listing) => ({
+                key: `${info.id}-${listing.id}`,
+                game: runGame,
+                league: runLeague,
+                listing,
+                at: now,
+              })),
+              ...prev,
+            ].slice(0, 20),
           );
           if (settingsRef.current.soundAlerts) playAlertTone();
         } catch {
@@ -737,7 +763,12 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       pushToast(`Sale recorded: ${offer.item}.`, 'success');
       return;
     }
-    const command = action === 'invite' ? `/invite ${offer.buyer}` : action === 'hideout' ? `/hideout ${offer.buyer}` : `/tradewith ${offer.buyer}`;
+    const command =
+      action === 'invite'
+        ? `/invite ${offer.buyer}`
+        : action === 'hideout'
+          ? `/hideout ${offer.buyer}`
+          : `/tradewith ${offer.buyer}`;
     const res = await sendToGame(command);
     if (action === 'invite') setOfferStatus(offer.id, 'invited');
     if (action === 'trade') setOfferStatus(offer.id, 'trading');
@@ -856,7 +887,8 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                   type="button"
                   className="btn btn--outline btn--sm"
                   onClick={() => {
-                    const sample = SAMPLE_ITEMS[app.game]?.find((s) => s.label === 'Rare Ring') ?? SAMPLE_ITEMS[app.game]?.[0];
+                    const sample =
+                      SAMPLE_ITEMS[app.game]?.find((s) => s.label === 'Rare Ring') ?? SAMPLE_ITEMS[app.game]?.[0];
                     if (sample) void checkItem(sample.text);
                   }}
                 >
@@ -921,8 +953,8 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                   <div>
                     <strong>Hover an item and press your price-check hotkey.</strong>
                     <span>
-                      In the desktop app, <kbd>Ctrl + D</kbd> copies the hovered item and opens this HUD. You can also copy with{' '}
-                      <kbd>Ctrl + C</kbd> and press <strong>Check clipboard</strong>.
+                      In the desktop app, <kbd>Ctrl + D</kbd> copies the hovered item and opens this HUD. You can also
+                      copy with <kbd>Ctrl + C</kbd> and press <strong>Check clipboard</strong>.
                     </span>
                   </div>
                 </div>
@@ -944,7 +976,9 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                       {exchangeMatch?.icon ? <img src={exchangeMatch.icon} alt="" /> : <Sparkles size={15} />}
                     </div>
                     <div className="hud-item__text">
-                      <div className={cx('hud-item__name', `rarity-text-${parsed.rarity}`)}>{parsed.name || parsed.baseType}</div>
+                      <div className={cx('hud-item__name', `rarity-text-${parsed.rarity}`)}>
+                        {parsed.name || parsed.baseType}
+                      </div>
                       <div className="hud-item__meta">
                         {parsed.name ? `${parsed.baseType} · ` : ''}
                         {parsed.rarity}
@@ -1030,7 +1064,9 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                           {formatAmount(estimate.amountDisplay ?? 0)} <span>{shortCurrency(displayCurrency)}</span>
                         </div>
                         <div className="hud-estimate__sub">
-                          {parsed.stackSize && parsed.stackSize.current > 1 ? `${parsed.stackSize.current} × ${exchangeMatch.name} · ` : ''}
+                          {parsed.stackSize && parsed.stackSize.current > 1
+                            ? `${parsed.stackSize.current} × ${exchangeMatch.name} · `
+                            : ''}
                           ≈ {formatAmount(estimate.amountPrimary)} {shortCurrency(overviewFor.primary)}
                         </div>
                       </div>
@@ -1047,7 +1083,11 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                     <div className="notice notice--warn">
                       <AlertTriangle size={15} />
                       <div>
-                        <p>{app.overviewLoading ? 'Loading Currency Exchange rates…' : 'No exchange rate found for this currency item.'}</p>
+                        <p>
+                          {app.overviewLoading
+                            ? 'Loading Currency Exchange rates…'
+                            : 'No exchange rate found for this currency item.'}
+                        </p>
                       </div>
                     </div>
                   )}
@@ -1078,8 +1118,13 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                             {estimate.reliability}
                           </span>
                           {estimate.modImpacts.slice(0, 2).map((impact) => (
-                            <span key={impact.text} className={cx('hud-impact', impact.factor >= 1 ? 'is-up' : 'is-down')} title={`${impact.text} ×${impact.factor.toFixed(2)}`}>
-                              {impact.text.length > 24 ? `${impact.text.slice(0, 24)}…` : impact.text} ×{impact.factor.toFixed(2)}
+                            <span
+                              key={impact.text}
+                              className={cx('hud-impact', impact.factor >= 1 ? 'is-up' : 'is-down')}
+                              title={`${impact.text} ×${impact.factor.toFixed(2)}`}
+                            >
+                              {impact.text.length > 24 ? `${impact.text.slice(0, 24)}…` : impact.text} ×
+                              {impact.factor.toFixed(2)}
                             </span>
                           ))}
                         </div>
@@ -1098,13 +1143,17 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                         ))}
                       </div>
                       {priced.length === 0 && (
-                        <div className="hud-muted">Listings came back without usable prices. Press Watch or open the full app.</div>
+                        <div className="hud-muted">
+                          Listings came back without usable prices. Press Watch or open the full app.
+                        </div>
                       )}
                     </>
                   )}
 
                   {quick.stage === 'done' && !checkingCurrency && quick.total === 0 && !estimate && (
-                    <div className="hud-muted">No listings matched. Press Sample or open the full app to loosen modifiers.</div>
+                    <div className="hud-muted">
+                      No listings matched. Press Sample or open the full app to loosen modifiers.
+                    </div>
                   )}
 
                   {tradeUrl && (
@@ -1171,10 +1220,21 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
           )}
 
           {tab === 'trades' && (
-            <OverlayTradesPane offers={activeOffers} onOfferAction={(offer, action) => void offerAction(offer, action)} />
+            <OverlayTradesPane
+              offers={activeOffers}
+              onOfferAction={(offer, action) => void offerAction(offer, action)}
+            />
           )}
 
-          {tab === 'tools' && <OverlayTools onOpenApp={() => { if (mode === 'preview') onClose?.(); if (bridge) bridge.showDashboard(); app.setView('toolbox'); }} />}
+          {tab === 'tools' && (
+            <OverlayTools
+              onOpenApp={() => {
+                if (mode === 'preview') onClose?.();
+                if (bridge) bridge.showDashboard();
+                app.setView('toolbox');
+              }}
+            />
+          )}
         </div>
       </div>
 
@@ -1194,4 +1254,3 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     </div>
   );
 }
-

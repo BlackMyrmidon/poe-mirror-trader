@@ -217,7 +217,12 @@ describe('Travel to Hideout session handling', () => {
     expect(interpretTravelResponse('poe2', 'l1', 200, '{"continue":"confirm-token"}').status).toBe('in-demand');
     expect(interpretTravelResponse('poe2', 'l1', 200, '{"success":true}').status).toBe('success');
     expect(
-      interpretTravelResponse('poe2', 'l1', 400, '{"error":{"code":2,"message":"Invalid query; You must be online to use this feature"}}'),
+      interpretTravelResponse(
+        'poe2',
+        'l1',
+        400,
+        '{"error":{"code":2,"message":"Invalid query; You must be online to use this feature"}}',
+      ),
     ).toMatchObject({ status: 'failed', message: 'You must be online to use this feature' });
     expect(
       interpretTravelResponse('poe2', 'l1', 400, '{"error":{"code":8,"message":"Invalid query; Not logged in"}}'),

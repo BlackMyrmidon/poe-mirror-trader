@@ -38,7 +38,9 @@ try {
   await page.waitForTimeout(8000);
   const priceResult = await page.locator('.estimate-panel').innerText();
   const listingCount = await page.locator('.listing-card').count();
-  console.log(`Price Check: ${listingCount} listing card(s) loaded. ${priceResult.split('\n').slice(0, 3).join(' | ').slice(0, 140)}`);
+  console.log(
+    `Price Check: ${listingCount} listing card(s) loaded. ${priceResult.split('\n').slice(0, 3).join(' | ').slice(0, 140)}`,
+  );
 
   const views = ['Market', 'Exchange', 'Stash', 'Trade Tracker', 'Campaign', 'Map Check', 'Toolbox', 'Settings'];
   for (const name of views) {
@@ -63,7 +65,12 @@ try {
 
   await page.getByRole('button', { name: 'Map Check', exact: true }).first().click();
   await page.waitForTimeout(800);
-  console.log(`Map Check: ${(await page.locator('.map-verdict__text h2').innerText().catch(() => 'none'))}`);
+  console.log(
+    `Map Check: ${await page
+      .locator('.map-verdict__text h2')
+      .innerText()
+      .catch(() => 'none')}`,
+  );
 
   await page.getByRole('button', { name: 'Campaign', exact: true }).first().click();
   await page.waitForTimeout(600);

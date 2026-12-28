@@ -1,17 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Boxes,
-  Coins,
-  Info,
-  Layers,
-  LockKeyhole,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-  Upload,
-} from 'lucide-react';
+import { Boxes, Coins, Info, Layers, LockKeyhole, Plus, ShieldCheck, Sparkles, Trash2, Upload } from 'lucide-react';
 import { EmptyState, Spinner } from '../components/Feedback';
 import { slugify } from '../core/constants';
 import {
@@ -36,10 +24,22 @@ import {
 import { useApp } from '../state/AppContext';
 import { useToast } from '../state/ToastContext';
 
-const POE1_EXCHANGE_CATEGORIES = ['Fragment', 'Scarab', 'Essence', 'DivinationCard', 'Oil', 'Fossil', 'Omen', 'DeliriumOrb'];
+const POE1_EXCHANGE_CATEGORIES = [
+  'Fragment',
+  'Scarab',
+  'Essence',
+  'DivinationCard',
+  'Oil',
+  'Fossil',
+  'Omen',
+  'DeliriumOrb',
+];
 const POE1_UNIQUE_CATEGORIES = ['UniqueWeapon', 'UniqueArmour', 'UniqueAccessory', 'UniqueFlask', 'UniqueJewel'];
 
-const SAMPLE_STASH: Record<GameId, Array<{ name: string; baseType?: string; rarity: string; quantity: number; unit: number }>> = {
+const SAMPLE_STASH: Record<
+  GameId,
+  Array<{ name: string; baseType?: string; rarity: string; quantity: number; unit: number }>
+> = {
   poe1: [
     { name: 'Divine Orb', rarity: 'Currency', quantity: 35, unit: 196.5 },
     { name: 'Chaos Orb', rarity: 'Currency', quantity: 2400, unit: 1 },
@@ -74,7 +74,10 @@ function addExchangeLookup(map: Map<string, number>, overview: EconomyOverview) 
   }
 }
 
-async function buildValuation(currencyOverview: EconomyOverview & { kind: 'exchange' }, league: string): Promise<ValuationLookup> {
+async function buildValuation(
+  currencyOverview: EconomyOverview & { kind: 'exchange' },
+  league: string,
+): Promise<ValuationLookup> {
   const exchangeByName = new Map<string, number>();
   const uniqueByKey = new Map<string, number>();
   const uniqueByName = new Map<string, number>();
@@ -111,7 +114,6 @@ export function StashView() {
   const { pushToast } = useToast();
   const [items, setItems] = useState<TrackedStashItem[]>(() => loadTrackedItems());
   const [showManual, setShowManual] = useState(false);
-  const [samplesLoaded, setSamplesLoaded] = useState(false);
 
   // Manual add form
   const [manualName, setManualName] = useState('');
@@ -153,7 +155,10 @@ export function StashView() {
   }, []);
 
   const currentItems = useMemo(
-    () => items.filter((i) => i.game === game && i.league === league).sort((a, b) => b.quantity * b.unitValuePrimary - a.quantity * a.unitValuePrimary),
+    () =>
+      items
+        .filter((i) => i.game === game && i.league === league)
+        .sort((a, b) => b.quantity * b.unitValuePrimary - a.quantity * a.unitValuePrimary),
     [items, game, league],
   );
   const totalPrimary = currentItems.reduce((sum, i) => sum + i.quantity * i.unitValuePrimary, 0);
@@ -231,7 +236,6 @@ export function StashView() {
       });
     }
     refresh();
-    setSamplesLoaded(true);
     pushToast(`Loaded a sample ${game === 'poe1' ? 'PoE 1' : 'PoE 2'} stash for ${league}.`, 'success');
   }
 
@@ -427,7 +431,9 @@ export function StashView() {
                         {item.baseType && item.baseType !== item.name && <span>{item.baseType}</span>}
                       </div>
                       <div className="stash-row__meta">
-                        <span className={cx('mini-badge', `mini-badge--${item.source === 'poe1-api' ? 'info' : 'plain'}`)}>
+                        <span
+                          className={cx('mini-badge', `mini-badge--${item.source === 'poe1-api' ? 'info' : 'plain'}`)}
+                        >
                           {item.source === 'poe1-api'
                             ? `Tab: ${item.tab ?? 'stash'}`
                             : item.source === 'price-check'
@@ -436,7 +442,9 @@ export function StashView() {
                                 ? 'Sample'
                                 : 'Manual'}
                         </span>
-                        <span>{formatAmount(item.unitValuePrimary)} {shortCurrency(activeOverview?.primary ?? '')} each</span>
+                        <span>
+                          {formatAmount(item.unitValuePrimary)} {shortCurrency(activeOverview?.primary ?? '')} each
+                        </span>
                       </div>
                     </div>
                     <div className="stash-row__qty">×{formatAmount(item.quantity)}</div>
@@ -465,13 +473,13 @@ export function StashView() {
 
           {hiddenCount > 0 && (
             <p className="panel-footnote">
-              {hiddenCount} tracked item{hiddenCount === 1 ? '' : 's'} belong to other leagues or games. Switch league or game to
-              view them.
+              {hiddenCount} tracked item{hiddenCount === 1 ? '' : 's'} belong to other leagues or games. Switch league
+              or game to view them.
             </p>
           )}
           <div className="panel-footnote">
-            <Info size={12} /> Stash value is an estimate. Rare items imported from the official API are skipped because the API
-            does not expose their modifiers; price-check a rare to value it individually.
+            <Info size={12} /> Stash value is an estimate. Rare items imported from the official API are skipped because
+            the API does not expose their modifiers; price-check a rare to value it individually.
           </div>
         </section>
 
@@ -486,8 +494,8 @@ export function StashView() {
                 <LockKeyhole size={17} className="muted" />
               </div>
               <p className="offers-intro">
-                Uses the official character-window API. Your <code>POESESSID</code> is sent only to pathofexile.com through the local
-                backend, never stored or logged.
+                Uses the official character-window API. Your <code>POESESSID</code> is sent only to pathofexile.com
+                through the local backend, never stored or logged.
               </p>
               <div className="stash-import-form">
                 <label className="field">
@@ -529,7 +537,12 @@ export function StashView() {
                     />
                   )}
                 </label>
-                <button type="button" className="btn btn--gold btn--block" onClick={() => void importPoe1Tab()} disabled={importing}>
+                <button
+                  type="button"
+                  className="btn btn--gold btn--block"
+                  onClick={() => void importPoe1Tab()}
+                  disabled={importing}
+                >
                   {importing ? <Spinner size={14} /> : <Upload size={14} />}
                   {importing ? 'Importing…' : 'Import & value tab'}
                 </button>
@@ -552,8 +565,8 @@ export function StashView() {
                 </div>
               )}
               <p className="panel-note">
-                Find POESESSID in your browser’s cookies for pathofexile.com after signing in. Importing the same tab again replaces
-                its previous snapshot.
+                Find POESESSID in your browser’s cookies for pathofexile.com after signing in. Importing the same tab
+                again replaces its previous snapshot.
               </p>
             </section>
           )}
@@ -564,20 +577,29 @@ export function StashView() {
                 <span className="eyebrow">Works for both games</span>
                 <h2>Add an item</h2>
               </div>
-              <button type="button" className="icon-btn" onClick={() => setShowManual((v) => !v)} title="Toggle manual add form">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setShowManual((v) => !v)}
+                title="Toggle manual add form"
+              >
                 <Plus size={15} className={cx('chevron', showManual && 'is-open')} />
               </button>
             </div>
             {!showManual ? (
               <p className="offers-intro">
-                Track any item by name, quantity and unit value. Use it for PoE 2 currency, bulk materials, mirror services or items
-                you price-checked earlier.
+                Track any item by name, quantity and unit value. Use it for PoE 2 currency, bulk materials, mirror
+                services or items you price-checked earlier.
               </p>
             ) : (
               <div className="manual-form">
                 <label className="field">
                   <span>Item name</span>
-                  <input value={manualName} onChange={(e) => setManualName(e.target.value)} placeholder="e.g. Divine Orb, Headhunter" />
+                  <input
+                    value={manualName}
+                    onChange={(e) => setManualName(e.target.value)}
+                    placeholder="e.g. Divine Orb, Headhunter"
+                  />
                 </label>
                 <div className="form-grid form-grid--manual">
                   <label className="field">
@@ -586,7 +608,14 @@ export function StashView() {
                   </label>
                   <label className="field">
                     <span>Unit value</span>
-                    <input type="number" min={0} step="any" value={manualValue} onChange={(e) => setManualValue(e.target.value)} placeholder="0" />
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={manualValue}
+                      onChange={(e) => setManualValue(e.target.value)}
+                      placeholder="0"
+                    />
                   </label>
                   <label className="field">
                     <span>Currency</span>
@@ -628,7 +657,8 @@ export function StashView() {
                   <strong>Price Check → Add to stash</strong> saves any currency, unique or rare with its live estimate.
                 </li>
                 <li>
-                  <strong>Manual entries</strong> handle bulk stock, crafting materials and anything else you want to count.
+                  <strong>Manual entries</strong> handle bulk stock, crafting materials and anything else you want to
+                  count.
                 </li>
                 <li>
                   <strong>Currency Exchange prices</strong> refresh automatically through the league’s live rates.

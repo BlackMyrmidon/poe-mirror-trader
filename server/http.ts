@@ -157,7 +157,8 @@ export function parseRateLimit(headers: IncomingHttpHeaders): RateLimitInfo | un
   const limitRaw = getHeader(headers, 'x-rate-limit-ip') ?? getHeader(headers, 'x-rate-limit-account');
   if (!limitRaw) return undefined;
   const policy = getHeader(headers, 'x-rate-limit-policy');
-  const stateRaw = getHeader(headers, 'x-rate-limit-ip-state') ?? getHeader(headers, 'x-rate-limit-account-state') ?? '';
+  const stateRaw =
+    getHeader(headers, 'x-rate-limit-ip-state') ?? getHeader(headers, 'x-rate-limit-account-state') ?? '';
   const rulesPart = limitRaw.split(',')[0]?.trim() ?? '';
   const stateParts = stateRaw.split(',').map((p) => p.trim());
   const rules: RateLimitRule[] = [];

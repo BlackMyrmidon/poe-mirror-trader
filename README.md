@@ -17,8 +17,6 @@ Grab the latest build from **[Releases](https://github.com/BlackMyrmidon/poe-mir
 
 Windows 10/11 is the primary desktop target. Live trade prices and exchange rates need an internet connection. Settings, history, stash and tracker data stay on your PC.
 
-**Upgrading from Exile Trader?** Your existing settings, hotkeys and local data are copied automatically the first time PoE Mirror Trader starts.
-
 ---
 
 ## Quick start

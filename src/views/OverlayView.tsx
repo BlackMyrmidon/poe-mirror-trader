@@ -75,6 +75,7 @@ import { copyText, playAlertTone, readClipboardText, sendToGame } from '../lib/c
 import { copyItemForCraftOfExile, looksLikeAdvancedItemText } from '../lib/craft';
 import { desktop } from '../lib/desktop';
 import { openExternalUrl } from '../lib/external';
+import { recordPriceHistory } from '../lib/history';
 import { loadOffers, addOffer, addSale, setOfferStatus, updateOffer } from '../lib/tracker';
 import { useApp } from '../state/AppContext';
 import { useToast } from '../state/ToastContext';
@@ -232,8 +233,63 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     [],
   );
 
+  const recordOverlayHistory = useCallback(
+    (
+      item: ParsedItem,
+      filterList: StatFilter[],
+      activeProfile: ProfileId,
+      listings: TradeListing[],
+      totalCount: number,
+    ) => {
+      if (item.rarity === 'currency' || item.category === 'currency') return;
+      const currentApp = appRef.current;
+      const ov = currentApp.overview && currentApp.overview.game === item.game ? currentApp.overview : null;
+      const disp = currentApp.displayCurrencyFor(item.game);
+      const pricedForHistory = priceListings(listings, ov, disp);
+      const baseEstimate =
+        ov && pricedForHistory.length ? estimateFromListings(pricedForHistory, disp, filterList) : null;
+      const est = baseEstimate && ov ? withDisplayValues(baseEstimate, ov) : null;
+      recordPriceHistory(
+        {
+          game: item.game,
+          league: currentApp.leagueFor(item.game),
+          rawText: item.rawText,
+          name: item.name || item.baseType,
+          baseType: item.baseType,
+          rarity: item.rarity,
+          icon: ov ? findExchangeMatch(ov, item.baseType)?.icon : undefined,
+          itemLevel: item.itemLevel,
+          stackSize: item.stackSize?.current,
+          profile: activeProfile,
+          listingType: listingTypeRef.current,
+          listingAge: listingAgeRef.current,
+          displayCurrency: disp,
+          primaryCurrency: ov?.primary,
+          estimatePrimary: est?.amountPrimary ?? null,
+          estimateLowPrimary: est?.lowPrimary ?? null,
+          estimateHighPrimary: est?.highPrimary ?? null,
+          estimateDisplay: est?.amountDisplay ?? null,
+          estimateLowDisplay: est?.lowDisplay ?? null,
+          estimateHighDisplay: est?.highDisplay ?? null,
+          reliability: est?.reliability,
+          sampleSize: est?.usedSampleSize,
+          totalListings: totalCount,
+        },
+        { consolidate: true },
+      );
+    },
+    [],
+  );
+
   const searchItemInternal = useCallback(
-    async (item: ParsedItem, filterList: StatFilter[], token: number, profile: ProfileId, tolerance: number | null) => {
+    async (
+      item: ParsedItem,
+      filterList: StatFilter[],
+      token: number,
+      profile: ProfileId,
+      tolerance: number | null,
+      recordHistory = true,
+    ) => {
       setQuick((prev) => ({
         ...prev,
         parsed: item,
@@ -264,7 +320,10 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
           rateLimit: res.rateLimit ?? prev.rateLimit,
           stage: res.result.length ? 'fetching' : 'done',
         }));
-        if (!res.result.length) return;
+        if (!res.result.length) {
+          if (recordHistory) recordOverlayHistory(item, filterList, profile, [], res.total);
+          return;
+        }
         const fetched = await api.fetchListings({
           game: item.game,
           ids: res.result.slice(0, 10),
@@ -277,6 +336,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
           rateLimit: fetched.rateLimit ?? prev.rateLimit,
           stage: 'done',
         }));
+        if (recordHistory) recordOverlayHistory(item, filterList, profile, fetched.listings, res.total);
       } catch (err) {
         if (token !== runToken.current) return;
         setQuick((prev) => ({
@@ -286,11 +346,11 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         }));
       }
     },
-    [app],
+    [app, recordOverlayHistory],
   );
 
   const checkItem = useCallback(
-    async (text: string, profileOverride?: ProfileId) => {
+    async (text: string, profileOverride?: ProfileId, recordHistory = true) => {
       const token = ++runToken.current;
       const preferred = profileOverride ?? (settingsRef.current.defaultProfile as ProfileId) ?? 'quick';
       // The overlay always needs affix filters so the HUD can show roll ranges.
@@ -321,7 +381,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         if (token !== runToken.current) return;
         item = withResolvedBaseType(item, baseTypes);
         const built = buildStatFilters(item, stats, profile);
-        await searchItemInternal(item, built.filters, token, profile, null);
+        await searchItemInternal(item, built.filters, token, profile, null, recordHistory);
       } catch (err) {
         if (token !== runToken.current) return;
         setQuick((prev) => ({
@@ -341,7 +401,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     didInit.current = true;
     if (mode === 'preview') {
       const sample = SAMPLE_ITEMS[app.game]?.[0];
-      if (sample) void checkItem(sample.text);
+      if (sample) void checkItem(sample.text, undefined, false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1016,7 +1076,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                       onClick={() => {
                         if (!nextSample) return;
                         setSampleIndex((index) => (index + 1) % samples.length);
-                        void checkItem(nextSample.text);
+                        void checkItem(nextSample.text, undefined, false);
                       }}
                     >
                       <Sparkles size={14} /> Sample

@@ -9,6 +9,7 @@ import { usePriceCheck } from '../state/PriceCheckContext';
 import { EstimatePanel } from './price-check/EstimatePanel';
 import { FiltersPanel } from './price-check/FiltersPanel';
 import { ItemPanel } from './price-check/ItemPanel';
+import { PriceHistoryPanel } from './price-check/PriceHistoryPanel';
 import { ProfileBar } from './price-check/ProfileBar';
 import { ResultsPanel } from './price-check/ResultsPanel';
 
@@ -140,6 +141,7 @@ export function PriceCheckView() {
             currentGame={app.game}
             onSwitchGame={() => parsed && app.setGame(parsed.game)}
           />
+          <PriceHistoryPanel />
         </section>
 
         <section className="pc-col pc-col--main">

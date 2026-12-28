@@ -28,6 +28,7 @@ import type {
   UnmatchedMod,
 } from '../core/types';
 import { api } from '../lib/api';
+import { recordPriceHistory, type PriceCheckHistoryEntry } from '../lib/history';
 import { useApp } from './AppContext';
 import { useToast } from './ToastContext';
 import { useTradeAuth } from './TradeAuthContext';
@@ -57,7 +58,11 @@ interface PriceCheckContextValue {
   isDirty: boolean;
   hasMore: boolean;
   checkingCurrency: boolean;
-  checkItem: (text: string, opts?: { profile?: ProfileId }) => Promise<void>;
+  checkItem: (
+    text: string,
+    opts?: { profile?: ProfileId; recordHistory?: boolean; forceNewSnapshot?: boolean },
+  ) => Promise<void>;
+  openHistoryEntry: (entry: PriceCheckHistoryEntry, recheck?: boolean) => Promise<void>;
   selectProfile: (profile: ProfileId) => Promise<void>;
   updateFilter: (key: string, patch: Partial<StatFilter>) => void;
   selectListingType: (type: ListingType) => Promise<void>;
@@ -147,6 +152,8 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
   const resultIdsRef = useRef<string[]>([]);
   const runToken = useRef(0);
   const didAutoLoad = useRef(false);
+  const appRef = useRef(app);
+  appRef.current = app;
 
   useEffect(() => {
     filtersRef.current = filters;
@@ -190,6 +197,57 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
     return base ? withDisplayValues(base, activeOverview) : null;
   }, [parsed, checkingCurrency, exchangeItem, activeOverview, displayCurrency, priced, filters]);
 
+  const recordSearchHistory = useCallback(
+    (
+      item: ParsedItem,
+      filterList: StatFilter[],
+      activeProfile: ProfileId,
+      activeListingType: ListingType,
+      activeListingAge: ListingAge,
+      listings: TradeListing[],
+      totalCount: number,
+      consolidate: boolean,
+    ) => {
+      if (item.rarity === 'currency' || item.category === 'currency') return;
+      const currentApp = appRef.current;
+      const ov = currentApp.overview && currentApp.overview.game === item.game ? currentApp.overview : null;
+      const disp = currentApp.displayCurrencyFor(item.game);
+      const pricedForHistory = priceListings(listings, ov, disp);
+      const baseEstimate =
+        ov && pricedForHistory.length ? estimateFromListings(pricedForHistory, disp, filterList) : null;
+      const est = baseEstimate && ov ? withDisplayValues(baseEstimate, ov) : null;
+      recordPriceHistory(
+        {
+          game: item.game,
+          league: currentApp.leagueFor(item.game),
+          rawText: item.rawText,
+          name: item.name || item.baseType,
+          baseType: item.baseType,
+          rarity: item.rarity,
+          icon: ov ? findExchangeMatch(ov, item.baseType)?.icon : undefined,
+          itemLevel: item.itemLevel,
+          stackSize: item.stackSize?.current,
+          profile: activeProfile,
+          listingType: activeListingType,
+          listingAge: activeListingAge,
+          displayCurrency: disp,
+          primaryCurrency: ov?.primary,
+          estimatePrimary: est?.amountPrimary ?? null,
+          estimateLowPrimary: est?.lowPrimary ?? null,
+          estimateHighPrimary: est?.highPrimary ?? null,
+          estimateDisplay: est?.amountDisplay ?? null,
+          estimateLowDisplay: est?.lowDisplay ?? null,
+          estimateHighDisplay: est?.highDisplay ?? null,
+          reliability: est?.reliability,
+          sampleSize: est?.usedSampleSize,
+          totalListings: totalCount,
+        },
+        { consolidate },
+      );
+    },
+    [],
+  );
+
   const runSearchInternal = useCallback(
     async (
       item: ParsedItem,
@@ -198,6 +256,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       activeListingType: ListingType,
       activeListingAge: ListingAge,
       token: number,
+      history: { record: boolean; consolidate: boolean } = { record: true, consolidate: true },
     ) => {
       if (item.rarity === 'currency' || item.category === 'currency') {
         setIsDirty(false);
@@ -225,6 +284,18 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
         if (res.rateLimit) setRateLimit(res.rateLimit);
         resultIdsRef.current = res.result;
         if (!res.result.length) {
+          if (history.record) {
+            recordSearchHistory(
+              item,
+              filterList,
+              activeProfile,
+              activeListingType,
+              activeListingAge,
+              [],
+              res.total,
+              history.consolidate,
+            );
+          }
           setStage('done');
           return;
         }
@@ -240,6 +311,18 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
         setFetchedCount(slice.length);
         if (fetched.rateLimit) setRateLimit(fetched.rateLimit);
         setStage('done');
+        if (history.record) {
+          recordSearchHistory(
+            item,
+            filterList,
+            activeProfile,
+            activeListingType,
+            activeListingAge,
+            fetched.listings,
+            res.total,
+            history.consolidate,
+          );
+        }
         if (fetched.partial) {
           pushToast('Some listings could not be fetched because of a rate limit.', 'warning', 'Partial results');
         }
@@ -249,11 +332,11 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
         setStage('error');
       }
     },
-    [leagueFor, pushToast],
+    [leagueFor, pushToast, recordSearchHistory],
   );
 
   const checkItem = useCallback(
-    async (text: string, opts?: { profile?: ProfileId }) => {
+    async (text: string, opts?: { profile?: ProfileId; recordHistory?: boolean; forceNewSnapshot?: boolean }) => {
       const token = ++runToken.current;
       setRawText(text);
       setParseError(null);
@@ -298,7 +381,18 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
         setFilters(built.filters);
         filtersRef.current = built.filters;
         setUnmatched(built.unmatched);
-        await runSearchInternal(item, built.filters, nextProfile, listingTypeRef.current, listingAgeRef.current, token);
+        await runSearchInternal(
+          item,
+          built.filters,
+          nextProfile,
+          listingTypeRef.current,
+          listingAgeRef.current,
+          token,
+          {
+            record: opts?.recordHistory !== false,
+            consolidate: opts?.forceNewSnapshot !== true,
+          },
+        );
       } catch (err) {
         if (token !== runToken.current) return;
         setError(errorMessage(err));
@@ -306,6 +400,21 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       }
     },
     [game, runSearchInternal, setGame],
+  );
+
+  const openHistoryEntry = useCallback(
+    async (entry: PriceCheckHistoryEntry, recheck = false) => {
+      listingTypeRef.current = entry.listingType;
+      setListingType(entry.listingType);
+      listingAgeRef.current = entry.listingAge;
+      setListingAge(entry.listingAge);
+      await checkItem(entry.rawText, {
+        profile: entry.profile,
+        recordHistory: recheck,
+        forceNewSnapshot: recheck,
+      });
+    },
+    [checkItem],
   );
 
   const selectProfile = useCallback(
@@ -450,7 +559,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
     if (!shellViewActive || didAutoLoad.current) return;
     didAutoLoad.current = true;
     const sample = SAMPLE_ITEMS[game]?.[0];
-    if (sample) void checkItem(sample.text);
+    if (sample) void checkItem(sample.text, { recordHistory: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shellViewActive]);
 
@@ -496,6 +605,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       hasMore,
       checkingCurrency,
       checkItem,
+      openHistoryEntry,
       selectProfile,
       updateFilter,
       selectListingType,
@@ -528,6 +638,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       hasMore,
       checkingCurrency,
       checkItem,
+      openHistoryEntry,
       selectProfile,
       updateFilter,
       selectListingType,

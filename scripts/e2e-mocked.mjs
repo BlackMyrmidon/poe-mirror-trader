@@ -373,6 +373,50 @@ try {
     'Craft of Exile copies advanced item text with modifier metadata',
   );
 
+  console.log('Price Check history');
+  await page.locator('.history-panel').scrollIntoViewIfNeeded();
+  assert((await page.locator('.history-item').count()) === 1, 'manual price check is recorded once in local history');
+  assert(
+    (await page.locator('.history-item__name').first().innerText()).includes('Soul Skewer'),
+    'history shows the checked item name',
+  );
+  const historyPrice = (await page.locator('.history-item__price').first().innerText()).trim();
+  assert(
+    /div|chaos|exalted/i.test(historyPrice) && !/No estimate/i.test(historyPrice),
+    'history row shows the saved estimate',
+  );
+  await page.getByRole('button', { name: 'Star Soul Skewer' }).click();
+  await page.waitForTimeout(150);
+  assert((await page.locator('.history-item.is-starred').count()) === 1, 'starring pins the history entry');
+  await page.getByRole('button', { name: 'Re-check Soul Skewer' }).click();
+  await page.waitForTimeout(800);
+  assert((await page.locator('.history-item').count()) === 2, 'Re-check saves a new history snapshot');
+  assert(
+    (await page.locator('.history-item.is-starred').count()) === 2 &&
+      (await page.locator('.history-item__meta').first().innerText()).includes('2 checks') &&
+      (await page.locator('.history-item__top svg[role="img"]').count()) >= 1,
+    'star carries over to the new snapshot and the history shows a trend sparkline',
+  );
+  await page.getByLabel('Filter price history').fill('no-such-item');
+  await page.waitForTimeout(120);
+  assert(
+    (await page.locator('.history-item').count()) === 0 &&
+      (await page.locator('.history-empty').innerText()).includes('No history entries match'),
+    'history filter hides non-matching entries',
+  );
+  await page.getByLabel('Filter price history').fill('');
+  await page.waitForTimeout(120);
+  await page.locator('.history-item__main').first().click();
+  await page.waitForTimeout(800);
+  assert((await page.locator('.history-item').count()) === 2, 'opening a history entry does not create a duplicate');
+  await page.getByRole('button', { name: 'Clear price history' }).click();
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  await page.waitForTimeout(150);
+  assert(
+    (await page.locator('.history-item').count()) === 0 && (await page.locator('.history-empty').count()) === 1,
+    'Clear all empties the price history',
+  );
+
   console.log('Overlay preview: derived DPS auto-search');
   await page.goto(`${server.url}/?view=campaign`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(800);
@@ -383,6 +427,13 @@ try {
   await page.locator('.hud-paste button', { hasText: 'Check item' }).click();
   await page.waitForSelector('.hud-affix.is-derived');
   await page.waitForTimeout(300);
+  const overlayHistory = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('exileTrader.v1.priceCheck.history') || '[]'),
+  );
+  assert(
+    overlayHistory.length === 1 && overlayHistory[0].name === 'Soul Skewer',
+    'overlay price checks are saved to local history',
+  );
   const hudBefore = await page.locator('.hud-tradelink a').getAttribute('href');
   const overlaySearchCount = searches.length;
   await page.locator('.hud-affix.is-derived').first().locator('input[type=checkbox]').check();
@@ -495,6 +546,10 @@ try {
     sampleNames.join(',') === 'Doom Loop,Headhunter,Divine Orb,Doom Loop',
     'overlay Sample cycles through Rare Ring, Unique Belt, Currency and back',
   );
+  const historyAfterSamples = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('exileTrader.v1.priceCheck.history') || '[]').length,
+  );
+  assert(historyAfterSamples === 1, 'overlay Sample buttons do not add history entries');
 
   console.log('Settings: hotkeys reference and recorder');
   await page.goto(`${server.url}/?view=settings`, { waitUntil: 'domcontentloaded' });

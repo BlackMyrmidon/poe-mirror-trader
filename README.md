@@ -15,6 +15,7 @@ PoE Mirror Trader is a local-first desktop companion for Path of Exile 1 and Pat
 | Area | What you get |
 | --- | --- |
 | **Price Check** | Paste any PoE 1 or PoE 2 item (or press `Ctrl + D` in the overlay). Automatic game detection, item parser with advanced-description support, Magic base-type resolution (including PoE 2 `Coin` items such as `Prospero's Coin`), pseudo filters, roll ranges, grayed-out opt-in **Physical DPS / Elemental DPS** and **Armour / Evasion Rating / Energy Shield / Chance to Block** thresholds derived from the item, four pricing profiles and live listing estimates. Search **In Person**, **Instant Buyout**, **Both**, or **Any** sellers; in-person listings use **Whisper**, instant-buyout listings use **Travel** (with optional pathofexile.com sign-in) or a **Seller** button that opens that seller on the official trade site. The **Listed** age filter defaults to recent posts (**12h**) and offers `1h`, `3h`, `12h`, `1d`, `3d`, `7d` or **Any**. |
+| **Price history** | Every completed Price Check (dashboard or overlay) is saved locally with its estimate and search context. Reopen an entry, star an item to pin it, **Re-check** to save a new snapshot (with a small trend sparkline once there are 2+ checks), filter by item or league, or clear all history. Capped at 300 entries in local storage; sample buttons and restores do not add entries. |
 | **Instant estimate** | Median of live listings with outlier trimming, a typical low–high range, confidence rating, and a **“what moves the price”** breakdown observed across the fetched listings. |
 | **Profiles** | `Quick Price`, `Exact Match`, `Broad`, and `Crafting Base` (PoE 1 non-unique bases; PoE 2 keeps current rarity). |
 | **Market** | Name, base type, category, rarity, item level, quality and price filters. Saved searches per league and **Live Watch** that re-checks every 15 seconds and alerts on new listings. |
@@ -69,7 +70,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (124 tests)
+# Unit tests (128 tests)
 npm test
 
 # Optional formatting check (Prettier)
@@ -372,7 +373,7 @@ If the trade site shows a bot-check page, open <https://www.pathofexile.com/trad
 ## Testing
 
 ```bash
-npm test          # 124 unit tests, no network required
+npm test          # 128 unit tests, no network required
 npm run typecheck
 npm run format:check
 ```
@@ -387,10 +388,10 @@ The regression suite runs without network or trade-API rate limits:
 
 ```bash
 npm run build            # required first: the suites run the built app
-npm run test:e2e         # browser UI: price check, derived DPS preview/auto-search/link, seller modes, listed-age filter, Craft of Exile, overlay, keyboard listing selection, collapse/expand, sample cycling, Settings hotkeys/opacity/scale/tabs, Toolbox crafting cost (53 assertions)
+npm run test:e2e         # browser UI: price check, price history (record/star/re-check/snapshots/filter/clear), derived DPS, seller modes, listed-age filter, Craft of Exile, overlay, keyboard navigation, collapse/expand, sample cycling, Settings tabs, Toolbox crafting cost (64 assertions)
 npm run test:e2e:electron # desktop shell: signed-out state, Settings account & hotkeys panels, hotkey recording/registration, lock button pinned-open/unlock flow, safe login window title, travel rejection (20 assertions)
 npm run test:e2e:all     # both suites
-npm run ci               # format check + typecheck + 124 unit tests + build + mocked browser E2E
+npm run ci               # format check + typecheck + 128 unit tests + build + mocked browser E2E
 ```
 
 - `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes, so it is deterministic and offline-safe. It uses Edge/Chrome locally or falls back to Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).

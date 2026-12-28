@@ -59,7 +59,6 @@ export function formatDerivedValue(value: number): string {
 
 function derivedFilter(
   item: ParsedItem,
-  profile: ProfileId,
   id: 'pdps' | 'edps' | 'ar' | 'ev' | 'es' | 'block',
   label: string,
   rawValue: number,
@@ -70,15 +69,6 @@ function derivedFilter(
   // accepts decimals; thresholds like Armour / Block stay whole numbers.
   const value = isDps ? Number(rawValue.toFixed(2)) : Math.floor(Number(rawValue.toFixed(2)) + 1e-9);
   if (!Number.isFinite(value) || value <= 0) return null;
-  const factor = profile === 'quick' ? 0.85 : profile === 'broad' ? 0.65 : 1;
-  // Exact (100%) keeps the full calculated precision (e.g. 345.95 PDPS);
-  // Quick/Broad scale DPS to one decimal and defences to whole numbers.
-  const min =
-    factor >= 1
-      ? value
-      : isDps
-        ? Math.max(1, Math.floor(value * factor * 10 + 1e-9) / 10)
-        : Math.max(1, Math.floor(value * factor));
   const contributorLines =
     isDps && contributors.length ? [`${contributors[0]} = ${formatDerivedValue(value)} DPS`] : contributors;
   const weaponFilter = id === 'pdps' || id === 'edps';
@@ -90,7 +80,10 @@ function derivedFilter(
     canonical: label.toLowerCase(),
     kind: 'pseudo',
     value,
-    min,
+    // The grayed-out row previews the exact calculated value in its min box.
+    // Ticking it searches with this value immediately; the overlay's Within
+    // chips can still scale it (e.g. 85% -> 294 for 345.95 PDPS).
+    min: value,
     max: undefined,
     enabled: false,
     pseudo: true,
@@ -107,15 +100,18 @@ function derivedFilter(
  * clipboard properties:
  *  - weapons: Physical DPS, Elemental DPS (damage average × attacks per second)
  *  - armour / shields / foci: Armour, Evasion Rating, Energy Shield
+ *
+ * The profile parameter is kept for call-site compatibility; derived rows
+ * always preview their exact calculated value so the box matches the badge.
  */
-export function deriveEquipmentFilters(item: ParsedItem, profile: ProfileId): StatFilter[] {
+export function deriveEquipmentFilters(item: ParsedItem, _profile: ProfileId): StatFilter[] {
   const out: StatFilter[] = [];
   const aps = firstNumber(propertyValue(item, 'attacks per second'));
   if (aps != null && aps > 0) {
     const physical = parseDamageRanges(propertyValue(item, 'physical damage'));
     const physicalAvg = averageDamage(physical);
     if (physicalAvg > 0) {
-      const filter = derivedFilter(item, profile, 'pdps', 'Physical DPS', physicalAvg * aps, [
+      const filter = derivedFilter(item, 'pdps', 'Physical DPS', physicalAvg * aps, [
         `${physical.map(formatRange).join(', ')} phys (quality & mods incl.) × ${formatAps(aps)} APS`,
       ]);
       if (filter) out.push(filter);
@@ -131,7 +127,7 @@ export function deriveEquipmentFilters(item: ParsedItem, profile: ProfileId): St
     }
     const elementalAvg = averageDamage(elemental);
     if (elementalAvg > 0) {
-      const filter = derivedFilter(item, profile, 'edps', 'Elemental DPS', elementalAvg * aps, [
+      const filter = derivedFilter(item, 'edps', 'Elemental DPS', elementalAvg * aps, [
         `${elemental.map(formatRange).join(', ')} elemental (mods incl.) × ${formatAps(aps)} APS`,
       ]);
       if (filter) out.push(filter);
@@ -141,7 +137,7 @@ export function deriveEquipmentFilters(item: ParsedItem, profile: ProfileId): St
   const defence = (id: 'ar' | 'ev' | 'es', label: string, propertyLabel: string) => {
     const value = firstNumber(propertyValue(item, propertyLabel));
     if (value == null || value <= 0) return;
-    const filter = derivedFilter(item, profile, id, label, value, [`Item ${label.toLowerCase()}`]);
+    const filter = derivedFilter(item, id, label, value, [`Item ${label.toLowerCase()}`]);
     if (filter) out.push(filter);
   };
   defence('ar', 'Armour', 'Armour');
@@ -151,9 +147,7 @@ export function deriveEquipmentFilters(item: ParsedItem, profile: ProfileId): St
   // Shields (and similar off-hands) list their intrinsic block chance.
   const block = firstNumber(propertyValue(item, 'Chance to Block') ?? propertyValue(item, 'Block Chance'));
   if (block != null && block > 0) {
-    const filter = derivedFilter(item, profile, 'block', 'Chance to Block', block, [
-      'Intrinsic chance to block on the item',
-    ]);
+    const filter = derivedFilter(item, 'block', 'Chance to Block', block, ['Intrinsic chance to block on the item']);
     if (filter) out.push(filter);
   }
 

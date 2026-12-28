@@ -143,6 +143,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   const [lookup, setLookup] = useState<LookupState>(EMPTY_LOOKUP);
   const [listingType, setListingType] = useState<ListingType>('available');
   const [listingAge, setListingAge] = useState<ListingAge>(DEFAULT_LISTING_AGE);
+  const [sampleIndex, setSampleIndex] = useState(0);
   const runToken = useRef(0);
   const watchesRef = useRef<WatchUi[]>([]);
   const listingTypeRef = useRef<ListingType>('available');
@@ -488,6 +489,8 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   }, [parsed, checkingCurrency, exchangeMatch, overviewFor, displayCurrency, priced, quick.filters]);
 
   const busy = quick.stage === 'parsing' || quick.stage === 'searching' || quick.stage === 'fetching';
+  const samples = SAMPLE_ITEMS[app.game] ?? [];
+  const nextSample = samples.length ? samples[sampleIndex % samples.length] : null;
   const activeOffers = offers.filter(
     (o) =>
       o.game === app.game &&
@@ -904,10 +907,16 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                 <button
                   type="button"
                   className="btn btn--outline btn--sm"
+                  disabled={busy || !samples.length}
+                  title={
+                    nextSample
+                      ? `Load sample: ${nextSample.label} — ${nextSample.hint}. Click again to cycle through samples.`
+                      : 'No sample item for this game.'
+                  }
                   onClick={() => {
-                    const sample =
-                      SAMPLE_ITEMS[app.game]?.find((s) => s.label === 'Rare Ring') ?? SAMPLE_ITEMS[app.game]?.[0];
-                    if (sample) void checkItem(sample.text);
+                    if (!nextSample) return;
+                    setSampleIndex((index) => (index + 1) % samples.length);
+                    void checkItem(nextSample.text);
                   }}
                 >
                   <Sparkles size={14} /> Sample

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseItem } from '../src/core/itemParser';
 import { SAMPLE_ITEMS } from '../src/core/sampleItems';
 import {
+  applyFilterUpdate,
   applyTolerance,
   buildStatFilters,
   buildStatsIndex,
@@ -9,7 +10,7 @@ import {
   resolveStat,
   toleranceMinimum,
 } from '../src/core/stats';
-import type { TradeStat } from '../src/core/types';
+import type { StatFilter, TradeStat } from '../src/core/types';
 
 const STATS: TradeStat[] = [
   { id: 'explicit.stat_life', text: '+# to maximum Life', type: 'explicit' },
@@ -203,5 +204,72 @@ describe('tolerance ranges for similar-item searches', () => {
     // The original objects are not mutated.
     expect(filters[0].min).toBe(83);
     expect(filters[0].max).toBe(110);
+  });
+});
+
+describe('applyFilterUpdate — enabling filters', () => {
+  const derived: StatFilter = {
+    key: 'equipment:pdps',
+    statId: 'equipment:pdps',
+    text: 'Physical DPS',
+    canonical: 'physical dps',
+    kind: 'pseudo',
+    value: 345.95,
+    min: 294,
+    enabled: false,
+    pseudo: true,
+    derived: true,
+    weight: 50,
+  };
+
+  it('fills the calculated value in the min box when a derived pseudo threshold is enabled', () => {
+    const enabled = applyFilterUpdate(derived, { enabled: true });
+    expect(enabled.enabled).toBe(true);
+    expect(enabled.min).toBe(345.95);
+    expect(enabled.value).toBe(345.95);
+    // Original object is not mutated.
+    expect(derived.min).toBe(294);
+    expect(derived.enabled).toBe(false);
+  });
+
+  it('leaves manual min edits alone once a derived threshold is enabled', () => {
+    const edited = applyFilterUpdate(applyFilterUpdate(derived, { enabled: true }), { min: 310 });
+    expect(edited.min).toBe(310);
+    expect(edited.enabled).toBe(true);
+  });
+
+  it('fills a cleared pseudo sum with its rolled value when re-enabled', () => {
+    const pseudo: StatFilter = {
+      key: 'pseudo:res',
+      statId: 'pseudo.pseudo_total_elemental_resistance',
+      text: 'Total Elemental Resistance',
+      canonical: '#% total elemental resistance',
+      kind: 'pseudo',
+      value: 79,
+      min: undefined,
+      enabled: false,
+      pseudo: true,
+      weight: 90,
+    };
+    expect(applyFilterUpdate(pseudo, { enabled: true }).min).toBe(79);
+    // An existing pseudo minimum is kept instead of being overwritten.
+    expect(applyFilterUpdate({ ...pseudo, min: 71, enabled: false }, { enabled: true }).min).toBe(71);
+  });
+
+  it('does not overwrite explicit modifier minimums when enabling them', () => {
+    const explicit: StatFilter = {
+      key: 'stat:life',
+      statId: 'explicit.stat_life',
+      text: '+98 to maximum Life',
+      canonical: '# to maximum life',
+      kind: 'explicit',
+      value: 98,
+      min: 83,
+      enabled: false,
+      weight: 60,
+    };
+    const enabled = applyFilterUpdate(explicit, { enabled: true });
+    expect(enabled.min).toBe(83);
+    expect(enabled.enabled).toBe(true);
   });
 });

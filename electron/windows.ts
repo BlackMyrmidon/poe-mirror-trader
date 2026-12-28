@@ -2,6 +2,9 @@ import { BrowserWindow, Menu, nativeImage, screen, shell, Tray } from 'electron'
 import fs from 'node:fs';
 import path from 'node:path';
 
+/** Width of the transparent overlay strip on the right edge of the display. */
+const OVERLAY_WIDTH = 620;
+
 export interface WindowManagerDeps {
   /** Base URL of the local UI (Vite dev server or embedded server). */
   baseUrl: () => string;
@@ -63,7 +66,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     if (!overlayWindow) return;
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     const area = display.workArea;
-    const width = Math.min(580, area.width - 16);
+    const width = Math.min(OVERLAY_WIDTH, area.width - 16);
     const height = area.height;
     overlayWindow.setBounds({
       x: area.x + area.width - width,
@@ -75,7 +78,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
 
   function createOverlayWindow(): void {
     overlayWindow = new BrowserWindow({
-      width: 580,
+      width: OVERLAY_WIDTH,
       height: 800,
       show: false,
       frame: false,

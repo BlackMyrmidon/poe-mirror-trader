@@ -1,4 +1,6 @@
-import { Check, Info, RotateCcw, Search } from 'lucide-react';
+import { useState } from 'react';
+import { Check, ChevronRight, Info, RotateCcw, Search } from 'lucide-react';
+import { AffixMeta } from '../../components/AffixMeta';
 import { EmptyState, Spinner } from '../../components/Feedback';
 import { KIND_LABEL, PROFILES } from '../../core/constants';
 import { formatDerivedValue } from '../../core/equipmentFilters';
@@ -110,6 +112,7 @@ function FilterRow({
   filter: StatFilter;
   onUpdate: (key: string, patch: Partial<StatFilter>) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const hasValue = filter.value != null;
   const setNumber = (field: 'min' | 'max', raw: string) => {
     const trimmed = raw.trim();
@@ -127,6 +130,7 @@ function FilterRow({
         filter.enabled && 'is-on',
         filter.pseudo && 'is-pseudo',
         filter.derived && 'is-derived',
+        expanded && 'is-expanded',
       )}
     >
       <div className="filter-row__top">
@@ -167,6 +171,16 @@ function FilterRow({
                 = {formatDerivedValue(filter.value)}
               </span>
             )}
+            <button
+              type="button"
+              className={cx('filter-row__expand', expanded && 'is-open')}
+              onClick={() => setExpanded((value) => !value)}
+              aria-expanded={expanded}
+              aria-label={`${expanded ? 'Hide' : 'Show'} metadata for ${filter.text}`}
+              title={expanded ? 'Hide affix metadata' : 'Show affix metadata'}
+            >
+              <ChevronRight size={12} />
+            </button>
           </div>
           {filter.pseudo && filter.contributors && (
             <div className="filter-row__contrib" title={filter.contributors.join(' + ')}>
@@ -217,6 +231,11 @@ function FilterRow({
               w{Math.round(filter.weight)}
             </span>
           )}
+        </div>
+      )}
+      {expanded && (
+        <div className="filter-row__meta">
+          <AffixMeta filter={filter} />
         </div>
       )}
     </div>

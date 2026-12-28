@@ -133,7 +133,13 @@ await context.route('https://beta.craftofexile.com/**', (route) =>
   route.fulfill({ status: 200, contentType: 'text/html', body: 'Craft of Exile mock' }),
 );
 await page.route('**/api/trade/stats*', (route) =>
-  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ stats: [] }) }),
+  route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      stats: [{ id: 'explicit.stat_physical_damage', text: '#% increased Physical Damage', type: 'explicit' }],
+    }),
+  }),
 );
 await page.route('**/api/trade/items*', (route) =>
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ baseTypes: [] }) }),
@@ -238,6 +244,30 @@ try {
     (await page.locator('.estimate-main').innerText()).includes('chaos'),
     'adaptive currency shows small estimate in chaos',
   );
+
+  console.log('Affix metadata flyout');
+  const readMetaItems = (locator) =>
+    locator
+      .locator('.affix-meta')
+      .evaluate((el) =>
+        [...el.querySelectorAll('.affix-meta__item')].map(
+          (item) => `${item.querySelector('span')?.textContent}: ${item.querySelector('strong')?.textContent}`,
+        ),
+      );
+  const explicitRow = page.locator('.filter-row').filter({ hasText: 'increased Physical Damage' });
+  const explicitExpand = explicitRow.locator('.filter-row__expand');
+  await explicitExpand.click();
+  await page.waitForTimeout(150);
+  const explicitMeta = await readMetaItems(explicitRow);
+  assert(
+    ['Type: Explicit', 'Tier: T2', 'Affix: Tyrannical', 'Roll: 165 (155–169)'].every((line) =>
+      explicitMeta.includes(line),
+    ),
+    'affix arrow expands parsed type, tier, affix name and roll range',
+  );
+  await explicitExpand.click();
+  await page.waitForTimeout(100);
+  assert((await explicitRow.locator('.affix-meta').count()) === 0, 'affix arrow collapses the metadata flyout');
 
   const beforeToggle = searches.length;
   await page.locator('.filter-row.is-derived').first().locator('input[type=checkbox]').check();
@@ -386,6 +416,36 @@ try {
   assert(
     searches.at(-1)?.body?.query?.query?.filters?.trade_filters?.filters?.indexed === undefined,
     'overlay listed age Any ignores listing age',
+  );
+
+  console.log('Overlay affix metadata flyout');
+  const arrowCounts = await page.evaluate(() => ({
+    rows: document.querySelectorAll('.hud-affix').length,
+    arrows: document.querySelectorAll('.hud-affix__expand').length,
+  }));
+  assert(
+    arrowCounts.rows > 0 && arrowCounts.arrows === arrowCounts.rows,
+    'every overlay affix row has a metadata arrow',
+  );
+  const hudExplicit = page.locator('.hud-affix').filter({ hasText: 'increased Physical Damage' });
+  await hudExplicit.locator('.hud-affix__expand').click();
+  await page.waitForTimeout(150);
+  const hudExplicitMeta = await readMetaItems(hudExplicit);
+  assert(
+    ['Type: Explicit', 'Tier: T2', 'Affix: Tyrannical', 'Roll: 165 (155–169)'].every((line) =>
+      hudExplicitMeta.includes(line),
+    ),
+    'overlay flyout shows the parsed type, tier, affix name and roll range',
+  );
+  const hudDerived = page.locator('.hud-affix.is-derived').first();
+  await hudDerived.locator('.hud-affix__expand').click();
+  await page.waitForTimeout(150);
+  const hudDerivedMetaText = await hudDerived.locator('.affix-meta').innerText();
+  assert(
+    /derived threshold/i.test(hudDerivedMetaText) &&
+      /345\.95/.test(hudDerivedMetaText) &&
+      /formula/i.test(hudDerivedMetaText),
+    'overlay derived row flyout shows the calculated value and formula',
   );
 
   console.log('Overlay sample cycling');

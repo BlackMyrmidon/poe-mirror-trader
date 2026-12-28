@@ -89,6 +89,22 @@ describe('buildStatFilters', () => {
     expect(index.byId.get('pseudo.pseudo_total_attributes')).toBeDefined();
   });
 
+  it('keeps advanced-copy affix metadata for expandable affix details', () => {
+    const { filters } = buildStatFilters(item, STATS, 'quick');
+    expect(filters.find((f) => f.statId === 'explicit.stat_life')).toMatchObject({
+      tier: 'T5',
+      affix: 'Virile',
+      rollRange: [90, 99],
+    });
+    expect(filters.find((f) => f.statId === 'explicit.stat_fire_res')).toMatchObject({
+      tier: 'T4',
+      affix: 'Burning',
+      rollRange: [36, 40],
+    });
+    const pseudo = filters.find((f) => f.pseudo && !f.derived);
+    expect(pseudo?.contributors?.length).toBeGreaterThan(0);
+  });
+
   it('enables every matched stat in exact profile and disables pseudo sums', () => {
     const { filters } = buildStatFilters(item, STATS, 'exact');
     expect(filters.filter((f) => f.enabled).length).toBeGreaterThan(5);

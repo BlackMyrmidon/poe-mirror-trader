@@ -1,9 +1,11 @@
-import { CATEGORY_TO_TRADE_OPTION } from './constants';
-import type { ListingType, ParsedItem, ProfileId, StatFilter, TradeQuery } from './types';
+import { CATEGORY_TO_TRADE_OPTION, DEFAULT_LISTING_AGE } from './constants';
+import type { ListingAge, ListingType, ParsedItem, ProfileId, StatFilter, TradeQuery } from './types';
 
 export interface BuildQueryOptions {
   profile: ProfileId;
   listingType?: ListingType;
+  /** Hide listings older than this age. Defaults to 12 hours; `any` ignores age. */
+  listingAge?: ListingAge;
   currency?: string;
   priceMin?: number;
   priceMax?: number;
@@ -148,6 +150,10 @@ export function buildTradeQuery(item: ParsedItem, filters: StatFilter[], opts: B
     tradeFilters.price = { option: primary };
     if (typeof opts.priceMin === 'number') tradeFilters.price.min = opts.priceMin;
     if (typeof opts.priceMax === 'number') tradeFilters.price.max = opts.priceMax;
+  }
+  const listingAge = opts.listingAge ?? DEFAULT_LISTING_AGE;
+  if (listingAge !== 'any') {
+    tradeFilters.indexed = { option: listingAge };
   }
   if (Object.keys(tradeFilters).length) {
     setFilter(query.filters, ['trade_filters', 'filters'], tradeFilters);

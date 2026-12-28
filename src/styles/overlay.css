@@ -391,6 +391,10 @@ html.overlay-window #root {
   white-space: nowrap;
 }
 
+.hud-seller-filter + .hud-seller-filter {
+  margin-left: 0;
+}
+
 .hud-seller-filter select {
   padding: 5px 22px 5px 8px;
   font-size: 0.71rem;

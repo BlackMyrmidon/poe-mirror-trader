@@ -14,7 +14,7 @@ Exile Trader is a local-first desktop companion for Path of Exile 1 and Path of 
 
 | Area | What you get |
 | --- | --- |
-| **Price Check** | Paste any PoE 1 or PoE 2 item (or press `Ctrl + D` in the overlay). Automatic game detection, item parser with advanced-description support, Magic base-type resolution (including PoE 2 `Coin` items such as `Prospero's Coin`), pseudo filters, roll ranges, grayed-out opt-in **Physical DPS / Elemental DPS** and **Armour / Evasion Rating / Energy Shield / Chance to Block** thresholds derived from the item, four pricing profiles and live listing estimates. Search **In Person**, **Instant Buyout**, **Both**, or **Any** sellers; in-person listings use **Whisper**, instant-buyout listings use **Travel** (with optional pathofexile.com sign-in) or a **Seller** button that opens that seller on the official trade site. |
+| **Price Check** | Paste any PoE 1 or PoE 2 item (or press `Ctrl + D` in the overlay). Automatic game detection, item parser with advanced-description support, Magic base-type resolution (including PoE 2 `Coin` items such as `Prospero's Coin`), pseudo filters, roll ranges, grayed-out opt-in **Physical DPS / Elemental DPS** and **Armour / Evasion Rating / Energy Shield / Chance to Block** thresholds derived from the item, four pricing profiles and live listing estimates. Search **In Person**, **Instant Buyout**, **Both**, or **Any** sellers; in-person listings use **Whisper**, instant-buyout listings use **Travel** (with optional pathofexile.com sign-in) or a **Seller** button that opens that seller on the official trade site. The **Listed** age filter defaults to recent posts (**12h**) and offers `1h`, `3h`, `12h`, `1d`, `3d`, `7d` or **Any**. |
 | **Instant estimate** | Median of live listings with outlier trimming, a typical low–high range, confidence rating, and a **“what moves the price”** breakdown observed across the fetched listings. |
 | **Profiles** | `Quick Price`, `Exact Match`, `Broad`, and `Crafting Base` (PoE 1 non-unique bases; PoE 2 keeps current rarity). |
 | **Market** | Name, base type, category, rarity, item level, quality and price filters. Saved searches per league and **Live Watch** that re-checks every 15 seconds and alerts on new listings. |
@@ -69,7 +69,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (113 tests)
+# Unit tests (115 tests)
 npm test
 
 # Optional formatting check (Prettier)
@@ -143,6 +143,22 @@ Every price check and the overlay HUD can search the seller statuses exposed by 
 - After signing in to pathofexile.com in **Settings → Path of Exile account**, newly fetched Instant Buyout listings get a gold **Travel** button that asks the official trade site to teleport your character to the seller's hideout (same request as the site's own **Travel to Hideout**). A small **Seller** link icon remains beside it as a fallback. If the site reports the item is in demand, the button changes to **Travel anyway** for the confirmation click.
 - Without sign-in (or for listings fetched before signing in), the card shows **Seller**, which opens a seller-filtered search on the official trade site (`?q=` stateless query for that account) where the site's own **Travel to Hideout** action is available.
 - In Price Check the selector is in the bar above the results next to the pricing profiles; in the overlay HUD it is the **Sellers** dropdown next to **Check clipboard / Paste text / Sample**. Changing it re-runs the current search immediately. The default is **Both** so instant buyouts are included out of the box.
+
+### Listing age filter (recent posts)
+
+Price Check and the overlay HUD hide stale posts by default. The **Listed** selector sends the official trade API `trade_filters.filters.indexed.option` filter so old listings are excluded from results, totals and estimates:
+
+| Option | Trade API value | Shows listings posted within |
+| --- | --- | --- |
+| `1h` | `1hour` | the last hour |
+| `3h` | `3hours` | the last 3 hours |
+| `12h` (default) | `12hours` | the last 12 hours |
+| `1d` | `1day` | the last day |
+| `3d` | `3days` | the last 3 days |
+| `7d` | `1week` | the last 7 days |
+| `Any` | omitted | any age, including older posts |
+
+Changing **Listed** re-runs the current search immediately (and updates the **Open on trade site** link). Every price check starts at **12h**; select **Any** to ignore posting time.
 
 ### Pseudo DPS and defence thresholds (opt-in)
 
@@ -353,12 +369,12 @@ If the trade site shows a bot-check page, open <https://www.pathofexile.com/trad
 ## Testing
 
 ```bash
-npm test          # 113 unit tests, no network required
+npm test          # 115 unit tests, no network required
 npm run typecheck
 npm run format:check
 ```
 
-The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), Magic base-type resolution (including `Prospero's Coin` and appended affix names), adaptive price denominations (divine/chaos/exalted/regal ladders), seller status modes and Instant Buyout normalization, seller-page trade URLs, Travel to Hideout response handling (success, in-demand confirmation, stale/expired session), pseudo DPS / defence / block threshold derivation and query routing (including quality-adjusted hit damage, attack speed, element lines and decimal scaling), Craft of Exile copy helpers, hotkey recording / normalization / reserved-key and duplicate validation, stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
+The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), Magic base-type resolution (including `Prospero's Coin` and appended affix names), adaptive price denominations (divine/chaos/exalted/regal ladders), seller status modes and Instant Buyout normalization, listed-age filtering (default 12h, every window and Any), seller-page trade URLs, Travel to Hideout response handling (success, in-demand confirmation, stale/expired session), pseudo DPS / defence / block threshold derivation and query routing (including quality-adjusted hit damage, attack speed, element lines and decimal scaling), Craft of Exile copy helpers, hotkey recording / normalization / reserved-key and duplicate validation, stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
 
 An optional end-to-end browser smoke test is included: `npm run smoke` (Playwright + installed Edge/Chrome). It starts its own Vite server, exercises every view and prints page/console errors; it needs network access for live market steps.
 
@@ -368,10 +384,10 @@ The regression suite runs without network or trade-API rate limits:
 
 ```bash
 npm run build            # required first: the suites run the built app
-npm run test:e2e         # browser UI: price check, derived DPS auto-search/link, seller modes, Craft of Exile, overlay, Settings hotkeys (28 assertions)
+npm run test:e2e         # browser UI: price check, derived DPS auto-search/link, seller modes, listed-age filter, Craft of Exile, overlay, Settings hotkeys (36 assertions)
 npm run test:e2e:electron # desktop shell: signed-out state, Settings account & hotkeys panels, hotkey recording/registration, safe login window title, travel rejection (16 assertions)
 npm run test:e2e:all     # both suites
-npm run ci               # format check + typecheck + 113 unit tests + build + mocked browser E2E
+npm run ci               # format check + typecheck + 115 unit tests + build + mocked browser E2E
 ```
 
 - `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes, so it is deterministic and offline-safe. It uses Edge/Chrome locally or falls back to Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).

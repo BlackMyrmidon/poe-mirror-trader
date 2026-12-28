@@ -3,7 +3,7 @@ import { parseItem } from '../src/core/itemParser';
 import { SAMPLE_ITEMS } from '../src/core/sampleItems';
 import { buildStatFilters } from '../src/core/stats';
 import { buildMarketQuery, buildTradeQuery, emptyTradeQuery } from '../src/core/tradeQuery';
-import type { StatFilter, TradeStat } from '../src/core/types';
+import type { ListingAge, StatFilter, TradeStat } from '../src/core/types';
 
 const STATS: TradeStat[] = [
   { id: 'explicit.stat_life', text: '+# to maximum Life', type: 'explicit' },
@@ -99,6 +99,42 @@ describe('buildTradeQuery — item price checks', () => {
     expect(buildTradeQuery(item, [], { profile: 'quick', listingType: 'securable' }).query.status.option).toBe(
       'securable',
     );
+  });
+
+  it('defaults the listed-age filter to 12 hours and maps every age option', () => {
+    const defaultQuery = buildTradeQuery(item, [], { profile: 'quick', listingType: 'available' });
+    expect((defaultQuery.query.filters as any).trade_filters.filters.indexed).toEqual({ option: '12hours' });
+
+    const ages: Array<[ListingAge, string]> = [
+      ['1hour', '1hour'],
+      ['3hours', '3hours'],
+      ['12hours', '12hours'],
+      ['1day', '1day'],
+      ['3days', '3days'],
+      ['1week', '1week'],
+    ];
+    for (const [age, option] of ages) {
+      const query = buildTradeQuery(item, [], { profile: 'quick', listingType: 'available', listingAge: age });
+      expect((query.query.filters as any).trade_filters.filters.indexed).toEqual({ option });
+    }
+
+    const anyAge = buildTradeQuery(item, [], { profile: 'quick', listingType: 'available', listingAge: 'any' });
+    expect((anyAge.query.filters as any).trade_filters?.filters?.indexed).toBeUndefined();
+  });
+
+  it('keeps the listed-age filter alongside price filters', () => {
+    const query = buildTradeQuery(item, [], {
+      profile: 'quick',
+      listingType: 'securable',
+      listingAge: '3days',
+      currency: 'divine',
+      priceMin: 10,
+      priceMax: 50,
+    });
+    expect((query.query.filters as any).trade_filters.filters).toEqual({
+      price: { option: 'divine', min: 10, max: 50 },
+      indexed: { option: '3days' },
+    });
   });
 });
 

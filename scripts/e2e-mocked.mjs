@@ -329,6 +329,33 @@ try {
     }));
   assert(hudRow.on && hudRow.calc === '= 345.95', 'overlay derived row is on and shows raw calculated value');
 
+  console.log('Settings: hotkeys reference and recorder');
+  await page.goto(`${server.url}/?view=settings`, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(700);
+  const hotkeyPanelText = (await page.locator('.hotkeys-panel').textContent()) || '';
+  assert(
+    /Hotkeys & shortcuts/.test(hotkeyPanelText) &&
+      /Show \/ hide the overlay HUD/.test(hotkeyPanelText) &&
+      /Copy Item \(Advanced Descriptions\)/.test(hotkeyPanelText) &&
+      /Toolbox macro/.test(hotkeyPanelText),
+    'Settings lists global, fixed and macro hotkeys with descriptions',
+  );
+  const overlayHotkeyInput = page.getByLabel('Overlay toggle hotkey');
+  await overlayHotkeyInput.click();
+  await page.keyboard.press('Control+Shift+F8');
+  await page.waitForTimeout(100);
+  assert(
+    (await overlayHotkeyInput.inputValue()) === 'Ctrl+Shift+F8',
+    'hotkey recorder captures a new overlay combination',
+  );
+  await page.getByRole('button', { name: /Apply hotkeys/ }).click();
+  await page.waitForTimeout(200);
+  const savedSettings = await page.evaluate(() => JSON.parse(localStorage.getItem('exileTrader.v1.settings') || '{}'));
+  assert(
+    savedSettings.overlayKey === 'Ctrl+Shift+F8',
+    'Apply hotkeys persists the custom overlay hotkey in browser preview',
+  );
+
   assert(pageErrors.length === 0, 'no uncaught page errors');
   console.log(`\nMocked E2E: ${passed} assertions passed.`);
 } catch (error) {

@@ -69,8 +69,11 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (103 tests)
+# Unit tests (113 tests)
 npm test
+
+# Optional formatting check (Prettier)
+npm run format:check
 
 # Optional end-to-end browser smoke test (needs Edge or Chrome installed)
 npm run smoke
@@ -82,15 +85,26 @@ npm run smoke
 
 | Shortcut | Action |
 | --- | --- |
-| `Shift + Space` | Show / hide the overlay HUD |
-| `Ctrl + D` | Copy the item under the cursor and open it in the overlay |
+| `Shift + Space` | Show / hide the overlay HUD (default; editable) |
+| `Ctrl + D` | Copy the item under the cursor with `Ctrl + Alt + C` and open it in the overlay |
 | `Ctrl + Q` | Look up the hovered item type: PoE Wiki page, PoE2DB/PoEDB page and class modifiers page (e.g. `poe2db.tw/us/Daggers#ModifiersCalc`) |
-| `F5` | Teleport to your hideout (sends `/hideout` in game chat) |
-| `Esc` | Hide the overlay / close the preview |
+| `F5` | Teleport to your hideout (sends `/hideout` in game chat; default, editable) |
+| `Esc` | Close the lookup chooser first, otherwise hide the desktop overlay or close the preview |
+| `Enter` | In the overlay affix editor, apply edited min / max boxes and search |
+| `1` / `2` / `3` | In the `Ctrl + Q` lookup chooser: Wiki page, item page, class modifiers page |
+| `Ctrl + Alt + C` | Path of Exile’s **Copy Item (Advanced Descriptions)** — sent automatically by the price-check and lookup hotkeys and the Craft of Exile button |
+| `Ctrl + C` | Plain item copy for pasting into Price Check or Map Check (lacks tiers / roll ranges for Craft of Exile) |
 | `F9` and other macros | Default chat macros (`/exit`, `/invite @last`, …) — editable in Toolbox |
 | `Ctrl + Shift + 1…` | Example macro hotkeys; assign any in Toolbox |
 
-Hotkeys are registered **only while a Path of Exile window is the foreground window** (real foreground-window detection on Windows), or while the overlay itself is open. You can change the overlay, price-check, lookup and hideout keys in Settings.
+**Settings → Hotkeys & shortcuts** is the single reference for every shortcut: it lists the desktop hotkeys, fixed overlay and lookup keys, in-game copy keys and every Toolbox macro hotkey that is currently assigned, each with a description of what it does.
+
+- **Change the default hotkeys:** click one of the four desktop hotkey fields (Overlay toggle, Price check, Item lookup, Hideout teleport), press the new combination to record it, then press **Apply hotkeys**. `Esc` cancels recording.
+- **Validation:** duplicate bindings, keys reserved for typing/clipboard/window actions (`Ctrl+C`, `Ctrl+V`, `Ctrl+A`, `Enter`, `Esc`, `Delete`, arrows, `Alt+F4`, …) and single non-function keys are rejected before saving.
+- **Reset defaults:** restores `Shift + Space`, `Ctrl + D`, `Ctrl + Q` and `F5`.
+- Macro hotkeys are edited in **Toolbox** (the Settings table has an **Edit macros in Toolbox** shortcut). If a macro reuses a built-in desktop hotkey, the built-in action wins.
+
+Hotkeys are registered **only while a Path of Exile window is the foreground window** (real foreground-window detection on Windows), or while the overlay itself is open, so they never hijack your browser or other apps.
 
 ### Ctrl + Q lookups (Wiki / PoE2DB / PoEDB)
 
@@ -214,6 +228,7 @@ When an item opens in the overlay, the **Affix ranges** panel lists **all** modi
  ┌───────────────────────────────▼───────────────────────────────────────┐
  │                    Local Node service (server/)                        │
  │  trade.ts  search / fetch / bulk exchange / stats   + rate headers     │
+ │  tradeSession.ts  optional session, hideout tokens, Travel to Hideout  │
  │  live.ts   Live Watch: search every 15 s, dedupe, fetch only new       │
  │  ninja.ts  poe.ninja economy overviews (5 min cache, ETag-friendly)    │
  │  stash.ts  official PoE 1 character-window import (POESESSID only fwd) │
@@ -288,26 +303,33 @@ Amounts that are at least 1 of the selected currency stay in that currency (for 
 
 ```
 src/
-  core/          pure logic shared by UI and server: parser, stat matching, pricing, map rules, whispers, campaign data
-  state/         React contexts: app settings/leagues/rates, persistent price-check session
-  components/    layout, listing cards, tooltips, sparkline, toasts, feedback
+  core/          pure logic shared by UI and server: parser, stat matching, pricing, map rules, whispers, hotkey helpers, campaign data
+  state/         React contexts: app settings/leagues/rates, toast, trade auth, persistent price-check session
+  components/    layout, listing cards, tooltips, sparkline, toasts, hotkey recorder, feedback
+  components/overlay/  overlay HUD pieces: affix ranges, tools, alerts pane, trades pane, backdrop
   views/         Price Check, Market, Exchange, Tracker, Stash, Campaign, Map Check, Toolbox, Settings, Overlay
+  views/price-check/   Price Check panels: item, profile bar, estimate, filters, results
   lib/           API client, clipboard, local storage helpers, tracker & stash stores, desktop bridge types
   styles/        hand-written CSS design system (no Tailwind runtime)
 server/
   http.ts        Node https client (browser-like headers, retries, timeouts) + GGG rate-limit header parser
   trade.ts       trade API calls + normalization of fetch/bulk responses
+  tradeSession.ts  optional pathofexile.com session, hideout tokens, login verification, Travel to Hideout
   ninja.ts       poe.ninja economy normalization
   live.ts        Live Watch polling manager + SSE bridge
   stash.ts       PoE 1 stash import
   api.ts         /api/* router
   standalone.ts  static + API HTTP server used by Electron and `npm start`
 electron/
-  main.ts        windows, embedded server, overlay lifecycle, hotkeys, IPC, game-window detection
+  main.ts        app lifecycle, embedded server startup, IPC wiring, config
+  windows.ts     dashboard window, transparent overlay window and system tray
+  hotkeys.ts     input simulation (Ctrl+Alt+C, chat text) and global shortcut registration
+  tradeAuth.ts   isolated pathofexile.com login window and session handling
+  gameWatcher.ts foreground Path of Exile window detection helper
   preload.ts     contextBridge API (no Node access in renderer)
   clientLog.ts   Client.txt tailer with rotation handling
-tests/           Vitest suites for parser, stat matching, pricing, query building, map rules, whispers
-scripts/         esbuild scripts, dev Electron launcher, icon generator
+tests/           Vitest suites for parser, stat matching, pricing, query building, map rules, whispers, hotkey recording/validation
+scripts/         esbuild scripts, dev Electron launcher, icon generator, mocked browser & Electron E2E suites
 ```
 
 For a deeper dive see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -331,11 +353,12 @@ If the trade site shows a bot-check page, open <https://www.pathofexile.com/trad
 ## Testing
 
 ```bash
-npm test          # 103 unit tests, no network required
+npm test          # 113 unit tests, no network required
 npm run typecheck
+npm run format:check
 ```
 
-The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), Magic base-type resolution (including `Prospero's Coin` and appended affix names), adaptive price denominations (divine/chaos/exalted/regal ladders), seller status modes and Instant Buyout normalization, seller-page trade URLs, Travel to Hideout response handling (success, in-demand confirmation, stale/expired session), pseudo DPS / defence / block threshold derivation and query routing (including quality-adjusted hit damage, attack speed, element lines and decimal scaling), Craft of Exile copy helpers, stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
+The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), Magic base-type resolution (including `Prospero's Coin` and appended affix names), adaptive price denominations (divine/chaos/exalted/regal ladders), seller status modes and Instant Buyout normalization, seller-page trade URLs, Travel to Hideout response handling (success, in-demand confirmation, stale/expired session), pseudo DPS / defence / block threshold derivation and query routing (including quality-adjusted hit damage, attack speed, element lines and decimal scaling), Craft of Exile copy helpers, hotkey recording / normalization / reserved-key and duplicate validation, stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
 
 An optional end-to-end browser smoke test is included: `npm run smoke` (Playwright + installed Edge/Chrome). It starts its own Vite server, exercises every view and prints page/console errors; it needs network access for live market steps.
 
@@ -345,14 +368,14 @@ The regression suite runs without network or trade-API rate limits:
 
 ```bash
 npm run build            # required first: the suites run the built app
-npm run test:e2e         # browser UI: price check, derived DPS auto-search/link, seller modes, Craft of Exile, overlay (25 assertions)
-npm run test:e2e:electron # desktop shell: signed-out state, Settings account panel, safe login window title, travel rejection (9 assertions)
+npm run test:e2e         # browser UI: price check, derived DPS auto-search/link, seller modes, Craft of Exile, overlay, Settings hotkeys (28 assertions)
+npm run test:e2e:electron # desktop shell: signed-out state, Settings account & hotkeys panels, hotkey recording/registration, safe login window title, travel rejection (16 assertions)
 npm run test:e2e:all     # both suites
-npm run ci               # typecheck + 103 unit tests + build + mocked browser E2E
+npm run ci               # typecheck + 113 unit tests + build + mocked browser E2E
 ```
 
 - `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes, so it is deterministic and offline-safe. It uses Edge/Chrome locally or falls back to Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).
-- `scripts/e2e-electron.mjs` launches the built Electron app with a temporary profile and checks the desktop-only account/login-window behaviour with no real credentials.
+- `scripts/e2e-electron.mjs` launches the built Electron app with a temporary profile and checks the desktop-only account/login-window and hotkey-recorder behaviour with no real credentials.
 - GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, unit tests, build and the mocked browser E2E on Ubuntu, plus the Electron shell E2E on Windows for every push and pull request.
 
 ---

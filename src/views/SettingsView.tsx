@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Database,
   EyeOff,
@@ -10,15 +11,21 @@ import {
   LogOut,
   MonitorUp,
   RefreshCw,
+  RotateCcw,
   Save,
   ShieldCheck,
   Trash2,
+  Wrench,
 } from 'lucide-react';
-import { GAMES, PROFILES, DEFAULT_RULES } from '../core/constants';
+import { HotkeyInput } from '../components/HotkeyInput';
+import { GAMES, PROFILES, DEFAULT_RULES, DEFAULT_SETTINGS } from '../core/constants';
 import { cx, displayOptionsFor, displayCurrencyLabel, shortCurrency } from '../core/format';
-import type { AppSettings, GameId, ProfileId } from '../core/types';
+import { hotkeyParts, normalizeHotkey, validateHotkeys, type HotkeyBinding } from '../core/hotkeys';
+import type { AppSettings, GameId, MacroItem, ProfileId } from '../core/types';
+import { defaultMacros } from '../core/whisper';
 import { api } from '../lib/api';
 import { desktop } from '../lib/desktop';
+import { readStored } from '../lib/storage';
 import { useApp } from '../state/AppContext';
 import { useToast } from '../state/ToastContext';
 import { useTradeAuth } from '../state/TradeAuthContext';
@@ -40,6 +47,8 @@ export function SettingsView() {
   );
   const [confirmClear, setConfirmClear] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
+  const [hotkeysFlash, setHotkeysFlash] = useState(false);
+  const savedMacros = useMemo(() => readStored<MacroItem[]>('toolbox.macros', defaultMacros()), []);
 
   useEffect(() => {
     setOverlayKey(settings.overlayKey);
@@ -67,28 +76,165 @@ export function SettingsView() {
 
   const patch = (update: Partial<AppSettings>) => updateSettings(update);
 
-  async function applyDesktop() {
-    patch({
-      overlayKey: overlayKey.trim() || 'Shift+Space',
-      priceCheckKey: priceCheckKey.trim() || 'Ctrl+D',
-      lookupKey: lookupKey.trim() || 'Ctrl+Q',
-      hideoutKey: hideoutKey.trim() || 'F5',
-      clientLogPath: logPath.trim(),
+  const hotkeyBindings: HotkeyBinding[] = [
+    { id: 'overlayKey', label: 'Overlay toggle', value: overlayKey },
+    { id: 'priceCheckKey', label: 'Price check', value: priceCheckKey },
+    { id: 'lookupKey', label: 'Item lookup', value: lookupKey },
+    { id: 'hideoutKey', label: 'Hideout teleport', value: hideoutKey },
+  ];
+  const hotkeyError = validateHotkeys(hotkeyBindings);
+
+  const currentOverlayKey = overlayKey.trim() || DEFAULT_SETTINGS.overlayKey;
+  const currentPriceCheckKey = priceCheckKey.trim() || DEFAULT_SETTINGS.priceCheckKey;
+  const currentLookupKey = lookupKey.trim() || DEFAULT_SETTINGS.lookupKey;
+  const currentHideoutKey = hideoutKey.trim() || DEFAULT_SETTINGS.hideoutKey;
+  const builtInHotkeys = [
+    { label: 'Overlay toggle', value: currentOverlayKey },
+    { label: 'Price check', value: currentPriceCheckKey },
+    { label: 'Item lookup', value: currentLookupKey },
+    { label: 'Hideout teleport', value: currentHideoutKey },
+  ];
+
+  const macroHotkeyRows: HotkeyTableRow[] = savedMacros
+    .filter((macro): macro is MacroItem & { hotkey: string } =>
+      Boolean(macro.hotkey && macro.hotkey.trim() && macro.text),
+    )
+    .map((macro) => {
+      const hotkey = macro.hotkey.trim();
+      const normalized = normalizeHotkey(hotkey);
+      const overlap = builtInHotkeys.find((item) => normalizeHotkey(item.value) === normalized)?.label;
+      return {
+        id: `macro-${macro.id}`,
+        combos: [hotkey],
+        action: macro.label || macro.text,
+        detail: `Sends “${macro.text}” to game chat.${
+          overlap ? ` The built-in ${overlap} hotkey takes precedence while both share these keys.` : ''
+        }`,
+        scope: 'Toolbox macro',
+      };
     });
+
+  const allHotkeys: HotkeyTableRow[] = [
+    {
+      id: 'overlay',
+      combos: [currentOverlayKey],
+      action: 'Show / hide the overlay HUD',
+      detail: 'Registered while Path of Exile or the overlay has focus.',
+      scope: 'Desktop',
+    },
+    {
+      id: 'price-check',
+      combos: [currentPriceCheckKey],
+      action: 'Price check the hovered item',
+      detail: 'Copies the item with Ctrl+Alt+C, then opens the overlay with results.',
+      scope: 'Desktop',
+    },
+    {
+      id: 'lookup',
+      combos: [currentLookupKey],
+      action: 'Look up the hovered item',
+      detail: 'Opens the Wiki / PoE2DB chooser without starting a price check.',
+      scope: 'Desktop',
+    },
+    {
+      id: 'hideout',
+      combos: [currentHideoutKey],
+      action: 'Travel to your hideout',
+      detail: 'Sends /hideout in game chat.',
+      scope: 'Desktop',
+    },
+    {
+      id: 'escape',
+      combos: ['Esc'],
+      action: 'Close the overlay or lookup chooser',
+      detail: 'Closes the lookup chooser first; otherwise hides the desktop overlay or closes the preview.',
+      scope: 'Overlay',
+    },
+    {
+      id: 'lookup-options',
+      combos: ['1', '2', '3'],
+      action: 'Open a lookup option',
+      detail: 'Wiki page, PoE2DB / PoEDB item page, or class modifiers page.',
+      scope: 'Lookup chooser',
+    },
+    {
+      id: 'affix-enter',
+      combos: ['Enter'],
+      action: 'Apply edited affix ranges in the overlay',
+      detail: 'Runs the search when a min / max box has unsaved changes.',
+      scope: 'Overlay',
+    },
+    {
+      id: 'preview-close',
+      combos: ['Shift+Space'],
+      action: 'Close the overlay preview',
+      detail: 'Browser preview only; the desktop app toggles the HUD with your overlay hotkey.',
+      scope: 'Browser preview',
+    },
+    {
+      id: 'advanced-copy',
+      combos: ['Ctrl+Alt+C'],
+      action: 'Copy Item (Advanced Descriptions)',
+      detail:
+        'Path of Exile’s shortcut, sent automatically by the price-check and lookup hotkeys and the Craft of Exile button.',
+      scope: 'In game',
+    },
+    {
+      id: 'plain-copy',
+      combos: ['Ctrl+C'],
+      action: 'Copy item text',
+      detail:
+        'Paste into Price Check or Map Check. Plain copies lack the tier and roll metadata Craft of Exile requires.',
+      scope: 'In game',
+    },
+    ...macroHotkeyRows,
+  ];
+
+  function resetHotkeyDefaults() {
+    setOverlayKey(DEFAULT_SETTINGS.overlayKey);
+    setPriceCheckKey(DEFAULT_SETTINGS.priceCheckKey);
+    setLookupKey(DEFAULT_SETTINGS.lookupKey);
+    setHideoutKey(DEFAULT_SETTINGS.hideoutKey);
+  }
+
+  async function applyHotkeys() {
+    if (hotkeyError) {
+      pushToast(hotkeyError, 'error', 'Check your hotkeys');
+      return;
+    }
+    const next = {
+      overlayKey: overlayKey.trim(),
+      priceCheckKey: priceCheckKey.trim(),
+      lookupKey: lookupKey.trim(),
+      hideoutKey: hideoutKey.trim(),
+    };
+    patch(next);
     if (!bridge) {
       pushToast(
-        'Saved. Global hotkeys and Client.txt watching are active in the desktop app.',
+        'Hotkeys saved for the desktop app. Run Exile Trader as a desktop app to use them.',
         'info',
         'Saved for browser preview',
       );
       return;
     }
     try {
+      await bridge.configure(next);
+      setHotkeysFlash(true);
+      window.setTimeout(() => setHotkeysFlash(false), 2200);
+      pushToast('Desktop hotkeys updated.', 'success', 'Hotkeys applied');
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Could not apply hotkeys.', 'error');
+    }
+  }
+
+  async function applyDesktop() {
+    patch({ clientLogPath: logPath.trim() });
+    if (!bridge) {
+      pushToast('Saved. Client.txt watching is active in the desktop app.', 'info', 'Saved for browser preview');
+      return;
+    }
+    try {
       const res = await bridge.configure({
-        overlayKey: overlayKey.trim() || 'Shift+Space',
-        priceCheckKey: priceCheckKey.trim() || 'Ctrl+D',
-        lookupKey: lookupKey.trim() || 'Ctrl+Q',
-        hideoutKey: hideoutKey.trim() || 'F5',
         clientLogPath: logPath.trim(),
         autoDetectLog: settings.autoDetectLog,
         closeOverlayOnBlur: settings.closeOverlayOnBlur,
@@ -99,8 +245,8 @@ export function SettingsView() {
       window.setTimeout(() => setSavedFlash(false), 2200);
       pushToast(
         res.logFound
-          ? `Hotkeys applied. Watching ${res.logPath}.`
-          : 'Hotkeys applied. Client.txt was not found automatically — set the log path manually if you want trade tracking.',
+          ? `Settings applied. Watching ${res.logPath}.`
+          : 'Settings applied. Client.txt was not found automatically — set the log path manually if you want trade tracking.',
         res.logFound ? 'success' : 'warning',
         'Desktop settings applied',
       );
@@ -194,56 +340,134 @@ export function SettingsView() {
             />
           </section>
 
-          <section className="panel settings-panel">
+          <section className="panel settings-panel hotkeys-panel">
             <div className="panel__head panel__head--tight">
               <div>
-                <span className="eyebrow">Overlay &amp; input</span>
-                <h2>Hotkeys and game log</h2>
+                <span className="eyebrow">Controls</span>
+                <h2>Hotkeys &amp; shortcuts</h2>
               </div>
               <Keyboard size={18} className="muted" />
             </div>
             <p className="offers-intro">
               {bridge
-                ? 'These hotkeys are registered system-wide by the desktop app and only fire while Path of Exile (or the overlay) has focus. Use formats like Shift+Space, Ctrl+D, Ctrl+Q or F5.'
-                : 'Global hotkeys, overlay window and Client.txt tailing require the desktop app. They can be configured here and will apply once you run Exile Trader as the desktop app.'}
+                ? 'Click a hotkey field and press the keys you want. The four desktop hotkeys are registered system-wide and only fire while Path of Exile (or the overlay) has focus.'
+                : 'Click a hotkey field and press the keys you want. They are saved now and registered once you run Exile Trader as the desktop app.'}
+            </p>
+            <div className="hotkey-editor">
+              <HotkeyRow
+                label="Overlay toggle"
+                description="Show or hide the in-game overlay HUD."
+                value={overlayKey}
+                placeholder={DEFAULT_SETTINGS.overlayKey}
+                ariaLabel="Overlay toggle hotkey"
+                onChange={setOverlayKey}
+              />
+              <HotkeyRow
+                label="Price check"
+                description="Copies the hovered item with Ctrl+Alt+C and opens it in the overlay."
+                value={priceCheckKey}
+                placeholder={DEFAULT_SETTINGS.priceCheckKey}
+                ariaLabel="Price check hotkey"
+                onChange={setPriceCheckKey}
+              />
+              <HotkeyRow
+                label="Item lookup"
+                description="Copies the hovered item and opens the Wiki / PoE2DB chooser."
+                value={lookupKey}
+                placeholder={DEFAULT_SETTINGS.lookupKey}
+                ariaLabel="Item lookup hotkey"
+                onChange={setLookupKey}
+              />
+              <HotkeyRow
+                label="Hideout teleport"
+                description="Sends /hideout in game chat while Path of Exile is focused."
+                value={hideoutKey}
+                placeholder={DEFAULT_SETTINGS.hideoutKey}
+                ariaLabel="Hideout teleport hotkey"
+                onChange={setHideoutKey}
+              />
+            </div>
+            {hotkeyError && (
+              <div className="hotkey-error" role="alert">
+                <AlertTriangle size={14} /> {hotkeyError}
+              </div>
+            )}
+            <div className="hotkey-editor__actions">
+              <button type="button" className="btn btn--outline btn--sm" onClick={resetHotkeyDefaults}>
+                <RotateCcw size={13} /> Reset defaults
+              </button>
+              <button
+                type="button"
+                className="btn btn--gold btn--sm"
+                onClick={() => void applyHotkeys()}
+                disabled={Boolean(hotkeyError)}
+              >
+                {hotkeysFlash ? <CheckCircle2 size={14} /> : <Save size={14} />}
+                {hotkeysFlash ? 'Applied' : 'Apply hotkeys'}
+              </button>
+            </div>
+            <div className="hotkey-reference">
+              <div className="hotkey-reference__head">
+                <div>
+                  <strong>All hotkeys</strong>
+                  <span>Every shortcut Exile Trader uses, including fixed in-game, overlay and macro keys.</span>
+                </div>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => app.setView('toolbox')}>
+                  <Wrench size={13} /> Edit macros in Toolbox
+                </button>
+              </div>
+              <div className="hotkey-table" role="table" aria-label="All hotkeys">
+                <div className="hotkey-table__row hotkey-table__row--head" role="row">
+                  <span role="columnheader">Shortcut</span>
+                  <span role="columnheader">What it does</span>
+                  <span role="columnheader">Where</span>
+                </div>
+                {allHotkeys.map((row) => (
+                  <div className="hotkey-table__row" role="row" key={row.id}>
+                    <span className="hotkey-table__keys" role="cell">
+                      {row.combos.map((combo, index) => (
+                        <span key={`${combo}-${index}`} className="hotkey-combo">
+                          {index > 0 && <span className="hotkey-combo__or">/</span>}
+                          {hotkeyParts(combo).map((part, partIndex) => (
+                            <span key={`${part}-${partIndex}`} className="hotkey-combo__part">
+                              {partIndex > 0 && <span className="hotkey-combo__plus">+</span>}
+                              <kbd>{part}</kbd>
+                            </span>
+                          ))}
+                        </span>
+                      ))}
+                    </span>
+                    <span className="hotkey-table__action" role="cell">
+                      <strong>{row.action}</strong>
+                      {row.detail && <em>{row.detail}</em>}
+                    </span>
+                    <span className="hotkey-table__scope" role="cell">
+                      {row.scope}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="hotkey-reference__foot">
+                <Info size={12} /> Fixed shortcuts (Esc, Enter, Ctrl+Alt+C and the lookup numbers) cannot be changed.
+                Macro hotkeys are edited in Toolbox; if a macro reuses a built-in desktop hotkey, the built-in action
+                wins.
+              </div>
+            </div>
+          </section>
+
+          <section className="panel settings-panel">
+            <div className="panel__head panel__head--tight">
+              <div>
+                <span className="eyebrow">Overlay &amp; input</span>
+                <h2>Overlay and Client.txt log</h2>
+              </div>
+              <MonitorUp size={18} className="muted" />
+            </div>
+            <p className="offers-intro">
+              Client.txt tailing captures buyer whispers automatically in Trade Tracker. Hotkeys live in the Hotkeys
+              &amp; shortcuts section above; overlay behaviour and the optional manual log path are set here.
             </p>
             <div className="form-grid form-grid--settings">
-              <label className="field">
-                <span>Overlay toggle</span>
-                <input
-                  value={overlayKey}
-                  onChange={(e) => setOverlayKey(e.target.value)}
-                  placeholder="Shift+Space"
-                  spellCheck={false}
-                />
-              </label>
-              <label className="field">
-                <span>Price check (copy hovered item)</span>
-                <input
-                  value={priceCheckKey}
-                  onChange={(e) => setPriceCheckKey(e.target.value)}
-                  placeholder="Ctrl+D"
-                  spellCheck={false}
-                />
-              </label>
-              <label className="field">
-                <span>Item lookup (Wiki / PoE2DB)</span>
-                <input
-                  value={lookupKey}
-                  onChange={(e) => setLookupKey(e.target.value)}
-                  placeholder="Ctrl+Q"
-                  spellCheck={false}
-                />
-              </label>
-              <label className="field">
-                <span>Hideout teleport (/hideout)</span>
-                <input
-                  value={hideoutKey}
-                  onChange={(e) => setHideoutKey(e.target.value)}
-                  placeholder="F5"
-                  spellCheck={false}
-                />
-              </label>
               <label className="field field--span2">
                 <span>Client.txt path (optional)</span>
                 <input
@@ -526,6 +750,40 @@ function ToggleRow({
           aria-label={label}
         />
       </span>
+    </label>
+  );
+}
+
+interface HotkeyTableRow {
+  id: string;
+  combos: string[];
+  action: string;
+  detail?: string;
+  scope: string;
+}
+
+function HotkeyRow({
+  label,
+  description,
+  value,
+  placeholder,
+  ariaLabel,
+  onChange,
+}: {
+  label: string;
+  description: string;
+  value: string;
+  placeholder: string;
+  ariaLabel: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="hotkey-row">
+      <span className="hotkey-row__text">
+        <strong>{label}</strong>
+        <span>{description}</span>
+      </span>
+      <HotkeyInput value={value} onChange={onChange} placeholder={placeholder} ariaLabel={ariaLabel} />
     </label>
   );
 }

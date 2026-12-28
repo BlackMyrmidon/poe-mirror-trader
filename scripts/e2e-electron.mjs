@@ -91,6 +91,60 @@ try {
   const after = await dash.evaluate(() => window.exileTrader.getTradeAuth());
   assert(after.loggedIn === false, 'closing the login window without signing in keeps the app signed out');
 
+  const hotkeysPanel = await dash.evaluate(() => {
+    const el = [...document.querySelectorAll('.settings-panel')].find((s) =>
+      /Hotkeys & shortcuts/.test(s.textContent || ''),
+    );
+    return {
+      found: Boolean(el),
+      rows: [...(el?.querySelectorAll('.hotkey-table__row') ?? [])].map((r) => r.textContent || ''),
+      inputs: [...(el?.querySelectorAll('input[aria-label$="hotkey"]') ?? [])].map((i) => i.value),
+    };
+  });
+  assert(hotkeysPanel.found, 'Settings shows the Hotkeys & shortcuts panel');
+  assert(
+    hotkeysPanel.inputs.join('|') === 'Shift+Space|Ctrl+D|Ctrl+Q|F5',
+    'hotkey recorder shows the four default desktop hotkeys',
+  );
+  const hotkeyRowsText = hotkeysPanel.rows.join('\n');
+  assert(
+    /Price check the hovered item/.test(hotkeyRowsText) &&
+      /Copy Item \(Advanced Descriptions\)/.test(hotkeyRowsText) &&
+      /\/exit/.test(hotkeyRowsText),
+    'all hotkeys are listed with their actions including default macros',
+  );
+
+  const lookupInput = dash.getByLabel('Item lookup hotkey');
+  await lookupInput.click();
+  await dash.keyboard.press('Control+D');
+  await dash.waitForTimeout(150);
+  const duplicateError = (await dash.locator('.hotkey-error').textContent()) || '';
+  assert(/already used by Price check/i.test(duplicateError), 'duplicate hotkeys are rejected before applying');
+  const applyHotkeys = dash.getByRole('button', { name: /Apply hotkeys/ });
+  assert(await applyHotkeys.isDisabled(), 'Apply hotkeys is disabled while a binding is invalid');
+
+  await dash.getByRole('button', { name: /Reset defaults/ }).click();
+  await dash.waitForTimeout(100);
+  const overlayInput = dash.getByLabel('Overlay toggle hotkey');
+  await overlayInput.click();
+  await dash.keyboard.press('Control+Alt+9');
+  await dash.waitForTimeout(100);
+  assert(
+    (await overlayInput.inputValue()) === 'Ctrl+Alt+9',
+    'recording a combination updates the overlay hotkey field',
+  );
+  await applyHotkeys.click();
+  await dash.waitForTimeout(300);
+  // Shortcuts are registered while the game is active or the overlay is open.
+  await dash.evaluate(() => window.exileTrader.openOverlay());
+  await dash.waitForTimeout(300);
+  const registered = await app.evaluate(({ globalShortcut }) => ({
+    custom: globalShortcut.isRegistered('Control+Alt+9'),
+    old: globalShortcut.isRegistered('Shift+Space'),
+  }));
+  assert(registered.custom && !registered.old, 'applying the hotkey updates the registered desktop shortcut');
+  await dash.evaluate(() => window.exileTrader.hideOverlay());
+
   const relevantWarnings = stderr.filter(
     (line) => /uncaught|tray|error/i.test(line) && !/DevTools|Debugger|Autofill|gpu|net::|ERR_/i.test(line),
   );

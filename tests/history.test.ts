@@ -101,6 +101,20 @@ describe('price check history', () => {
     expect(unstarred.some((entry) => entry.starred)).toBe(false);
   });
 
+  it('persists optional buyout price range fields with a history snapshot', () => {
+    recordPriceHistory({
+      ...baseEntry,
+      priceMin: 1,
+      priceMax: 10,
+      priceCurrency: 'divine',
+      at: 5_000,
+    });
+    const entries = loadPriceHistory();
+    expect(entries[0].priceMin).toBe(1);
+    expect(entries[0].priceMax).toBe(10);
+    expect(entries[0].priceCurrency).toBe('divine');
+  });
+
   it('removes entries, clears all history and ignores malformed stored data', () => {
     const first = recordPriceHistory({ ...baseEntry, rawText: 'first item', at: 1_000 });
     recordPriceHistory({ ...baseEntry, rawText: 'second item', at: 2_000 });

@@ -23,6 +23,7 @@ import { BrandMark } from '../components/Brand';
 import { Spinner, ToastHost } from '../components/Feedback';
 import { ListingCard } from '../components/ListingCard';
 import { LookupCard } from '../components/LookupCard';
+import { PriceRangeFilter } from '../components/PriceRangeFilter';
 import { HudAffixRanges } from '../components/overlay/HudAffixRanges';
 import { OverlayAlertsPane } from '../components/overlay/OverlayAlertsPane';
 import { PreviewGameBackdrop } from '../components/overlay/OverlayBackdrop';
@@ -32,7 +33,15 @@ import { offerFromListingForOverlay } from '../components/overlay/overlayUtils';
 import type { OfferAction, WatchHit, WatchUi } from '../components/overlay/types';
 import { Sparkline } from '../components/Sparkline';
 import { EMPTY_TRADE_BASE_TYPE_CATALOG, withResolvedBaseType } from '../core/baseTypes';
-import { DEFAULT_LISTING_AGE, GAMES, LISTING_AGES, LISTING_TYPES, tradeWebUrl } from '../core/constants';
+import {
+  DEFAULT_LISTING_AGE,
+  GAMES,
+  LISTING_AGES,
+  LISTING_TYPES,
+  defaultTradePriceCurrency,
+  normalizeTradePriceCurrency,
+  tradeWebUrl,
+} from '../core/constants';
 import {
   adaptivePrice,
   convertToPrimary,
@@ -55,6 +64,7 @@ import {
 } from '../core/pricing';
 import { SAMPLE_ITEMS } from '../core/sampleItems';
 import { applyFilterUpdate, applyTolerance, buildStatFilters, toleranceMinimum } from '../core/stats';
+import { tradeCategoryOption, tradeRarityOption } from '../core/tradeCategory';
 import { buildTradeQuery } from '../core/tradeQuery';
 import type {
   GameId,
@@ -148,6 +158,9 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   const [lookup, setLookup] = useState<LookupState>(EMPTY_LOOKUP);
   const [listingType, setListingType] = useState<ListingType>('available');
   const [listingAge, setListingAge] = useState<ListingAge>(DEFAULT_LISTING_AGE);
+  const [priceMin, setPriceMin] = useState<number | undefined>(undefined);
+  const [priceMax, setPriceMax] = useState<number | undefined>(undefined);
+  const [priceCurrency, setPriceCurrency] = useState<string>(() => defaultTradePriceCurrency(app.game));
   const [sampleIndex, setSampleIndex] = useState(0);
   const [listingFocus, setListingFocus] = useState(-1);
   const [collapsed, setCollapsed] = useState(() => Boolean(app.settings.overlayStartCollapsed));
@@ -156,6 +169,9 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   const watchesRef = useRef<WatchUi[]>([]);
   const listingTypeRef = useRef<ListingType>('available');
   const listingAgeRef = useRef<ListingAge>(DEFAULT_LISTING_AGE);
+  const priceMinRef = useRef<number | undefined>(undefined);
+  const priceMaxRef = useRef<number | undefined>(undefined);
+  const priceCurrencyRef = useRef<string>(defaultTradePriceCurrency(app.game));
   const settingsRef = useRef(app.settings);
   settingsRef.current = app.settings;
   const quickRef = useRef(quick);
@@ -249,6 +265,9 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       const baseEstimate =
         ov && pricedForHistory.length ? estimateFromListings(pricedForHistory, disp, filterList) : null;
       const est = baseEstimate && ov ? withDisplayValues(baseEstimate, ov) : null;
+      const activePriceMin = priceMinRef.current;
+      const activePriceMax = priceMaxRef.current;
+      const hasPriceFilter = activePriceMin != null || activePriceMax != null;
       recordPriceHistory(
         {
           game: item.game,
@@ -263,6 +282,9 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
           profile: activeProfile,
           listingType: listingTypeRef.current,
           listingAge: listingAgeRef.current,
+          priceMin: activePriceMin,
+          priceMax: activePriceMax,
+          priceCurrency: hasPriceFilter ? priceCurrencyRef.current : undefined,
           displayCurrency: disp,
           primaryCurrency: ov?.primary,
           estimatePrimary: est?.amountPrimary ?? null,
@@ -305,10 +327,16 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         query: null,
       }));
       try {
+        const activePriceMin = priceMinRef.current;
+        const activePriceMax = priceMaxRef.current;
+        const hasPriceFilter = activePriceMin != null || activePriceMax != null;
         const query = buildTradeQuery(item, filterList, {
           profile,
           listingType: listingTypeRef.current,
           listingAge: listingAgeRef.current,
+          ...(hasPriceFilter
+            ? { currency: priceCurrencyRef.current, priceMin: activePriceMin, priceMax: activePriceMax }
+            : {}),
         });
         const res = await api.search({ game: item.game, league: app.leagueFor(item.game), query });
         if (token !== runToken.current) return;
@@ -368,6 +396,11 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         return;
       }
       if (item.game !== app.game) app.setGame(item.game);
+      const nextPriceCurrency = normalizeTradePriceCurrency(item.game, priceCurrencyRef.current);
+      if (nextPriceCurrency !== priceCurrencyRef.current) {
+        priceCurrencyRef.current = nextPriceCurrency;
+        setPriceCurrency(nextPriceCurrency);
+      }
       setQuick({ ...emptyQuick(), parsed: item, rawText: text, stage: 'parsing', profile });
       if (item.rarity === 'currency' || item.category === 'currency') {
         setQuick({ ...emptyQuick(), parsed: item, rawText: text, stage: 'done', profile });
@@ -538,6 +571,8 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   }, [bridge]);
 
   const parsed = quick.parsed;
+  const sellerCategory = parsed ? tradeCategoryOption(parsed) : null;
+  const sellerRarity = parsed ? tradeRarityOption(parsed) : null;
   const overviewFor = parsed && app.overview && app.overview.game === parsed.game ? app.overview : null;
   const displayCurrency = parsed ? app.displayCurrencyFor(parsed.game) : app.displayCurrency;
   const checkingCurrency = Boolean(parsed && (parsed.rarity === 'currency' || parsed.category === 'currency'));
@@ -737,6 +772,21 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     rerunQuickForFilterChange();
   }
 
+  function applyPriceRange(min?: number, max?: number, currency?: string) {
+    const cleanMin = typeof min === 'number' && Number.isFinite(min) && min >= 0 ? min : undefined;
+    const cleanMax = typeof max === 'number' && Number.isFinite(max) && max >= 0 ? max : undefined;
+    if (cleanMin != null && cleanMax != null && cleanMin > cleanMax) return;
+    const targetGame = quickRef.current.parsed?.game ?? app.game;
+    const nextCurrency = normalizeTradePriceCurrency(targetGame, currency ?? priceCurrencyRef.current);
+    priceMinRef.current = cleanMin;
+    priceMaxRef.current = cleanMax;
+    priceCurrencyRef.current = nextCurrency;
+    setPriceMin(cleanMin);
+    setPriceMax(cleanMax);
+    setPriceCurrency(nextCurrency);
+    rerunQuickForFilterChange();
+  }
+
   async function pasteFromClipboard() {
     const text = await readClipboardText();
     if (!text.trim()) {
@@ -808,9 +858,21 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     const label = parsed.name || parsed.baseType;
     const runGame = parsed.game;
     const runLeague = app.leagueFor(runGame);
+    const watchQuery = quick.query;
+    const watchSellerCategory = tradeCategoryOption(parsed);
+    const watchSellerRarity = tradeRarityOption(parsed);
     try {
-      const info = await api.startLive({ game: runGame, league: runLeague, query: quick.query });
-      const ui: WatchUi = { id: info.id, label, game: runGame, league: runLeague, total: info.total, hits: 0 };
+      const info = await api.startLive({ game: runGame, league: runLeague, query: watchQuery });
+      const ui: WatchUi = {
+        id: info.id,
+        label,
+        game: runGame,
+        league: runLeague,
+        sellerCategory: watchSellerCategory,
+        sellerRarity: watchSellerRarity,
+        total: info.total,
+        hits: 0,
+      };
       setWatches((prev) => [ui, ...prev]);
       watchesRef.current = [ui, ...watchesRef.current];
       const es = new EventSource(liveEventsUrl(info.id));
@@ -841,6 +903,8 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                 key: `${info.id}-${listing.id}`,
                 game: runGame,
                 league: runLeague,
+                sellerCategory: watchSellerCategory,
+                sellerRarity: watchSellerRarity,
                 listing,
                 at: now,
               })),
@@ -1123,6 +1187,15 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                         ))}
                       </select>
                     </label>
+                    <PriceRangeFilter
+                      game={parsed?.game ?? app.game}
+                      min={priceMin}
+                      max={priceMax}
+                      currency={priceCurrency}
+                      disabled={busy}
+                      compact
+                      onApply={applyPriceRange}
+                    />
                   </div>
 
                   {showPaste && (
@@ -1342,6 +1415,8 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                                 displayCurrency={estimate.displayCurrency}
                                 overview={overviewFor}
                                 onWhisper={(l) => void whisperListing(l)}
+                                sellerCategory={sellerCategory}
+                                sellerRarity={sellerRarity}
                                 compact
                                 hotkeyActive={listingFocus === index}
                               />

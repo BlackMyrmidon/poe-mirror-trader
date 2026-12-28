@@ -147,14 +147,19 @@ export function PriceCheckView() {
         <section className="pc-col pc-col--main">
           {parsed && !pc.checkingCurrency && (
             <ProfileBar
+              game={parsed.game}
               profile={pc.profile}
               listingType={pc.listingType}
               listingAge={pc.listingAge}
+              priceMin={pc.priceMin}
+              priceMax={pc.priceMax}
+              priceCurrency={pc.priceCurrency}
               busy={busy}
               isDirty={pc.isDirty}
               onProfile={(p) => void pc.selectProfile(p)}
               onListingType={(t) => void pc.selectListingType(t)}
               onListingAge={(age) => void pc.selectListingAge(age)}
+              onPriceRange={(min, max, currency) => void pc.selectPriceRange(min, max, currency)}
               onRefresh={() => void pc.runSearch()}
             />
           )}

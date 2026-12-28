@@ -1,6 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EMPTY_TRADE_BASE_TYPE_CATALOG, withResolvedBaseType, type TradeBaseTypeCatalog } from '../core/baseTypes';
-import { DEFAULT_LISTING_AGE, tradeWebUrl } from '../core/constants';
+import {
+  DEFAULT_LISTING_AGE,
+  defaultTradePriceCurrency,
+  normalizeTradePriceCurrency,
+  tradeWebUrl,
+} from '../core/constants';
 import { findExchangeMatch } from '../core/format';
 import { parseItem } from '../core/itemParser';
 import {
@@ -43,6 +48,9 @@ interface PriceCheckContextValue {
   profile: ProfileId;
   listingType: ListingType;
   listingAge: ListingAge;
+  priceMin?: number;
+  priceMax?: number;
+  priceCurrency: string;
   filters: StatFilter[];
   unmatched: UnmatchedMod[];
   rawListings: TradeListing[];
@@ -67,6 +75,7 @@ interface PriceCheckContextValue {
   updateFilter: (key: string, patch: Partial<StatFilter>) => void;
   selectListingType: (type: ListingType) => Promise<void>;
   selectListingAge: (age: ListingAge) => Promise<void>;
+  selectPriceRange: (min?: number, max?: number, currency?: string) => Promise<void>;
   runSearch: () => Promise<void>;
   loadMore: () => Promise<void>;
   clear: () => void;
@@ -133,6 +142,9 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<ProfileId>(settings.defaultProfile ?? 'quick');
   const [listingType, setListingType] = useState<ListingType>('available');
   const [listingAge, setListingAge] = useState<ListingAge>(DEFAULT_LISTING_AGE);
+  const [priceMin, setPriceMin] = useState<number | undefined>(undefined);
+  const [priceMax, setPriceMax] = useState<number | undefined>(undefined);
+  const [priceCurrency, setPriceCurrency] = useState<string>(() => defaultTradePriceCurrency(game));
   const [filters, setFilters] = useState<StatFilter[]>([]);
   const [unmatched, setUnmatched] = useState<UnmatchedMod[]>([]);
   const [rawListings, setRawListings] = useState<TradeListing[]>([]);
@@ -149,6 +161,9 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
   const profileRef = useRef<ProfileId>(profile);
   const listingTypeRef = useRef<ListingType>(listingType);
   const listingAgeRef = useRef<ListingAge>(listingAge);
+  const priceMinRef = useRef<number | undefined>(priceMin);
+  const priceMaxRef = useRef<number | undefined>(priceMax);
+  const priceCurrencyRef = useRef<string>(priceCurrency);
   const resultIdsRef = useRef<string[]>([]);
   const runToken = useRef(0);
   const didAutoLoad = useRef(false);
@@ -216,6 +231,9 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       const baseEstimate =
         ov && pricedForHistory.length ? estimateFromListings(pricedForHistory, disp, filterList) : null;
       const est = baseEstimate && ov ? withDisplayValues(baseEstimate, ov) : null;
+      const activePriceMin = priceMinRef.current;
+      const activePriceMax = priceMaxRef.current;
+      const hasPriceFilter = activePriceMin != null || activePriceMax != null;
       recordPriceHistory(
         {
           game: item.game,
@@ -230,6 +248,9 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
           profile: activeProfile,
           listingType: activeListingType,
           listingAge: activeListingAge,
+          priceMin: activePriceMin,
+          priceMax: activePriceMax,
+          priceCurrency: hasPriceFilter ? priceCurrencyRef.current : undefined,
           displayCurrency: disp,
           primaryCurrency: ov?.primary,
           estimatePrimary: est?.amountPrimary ?? null,
@@ -272,10 +293,16 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       setFetchedCount(0);
       resultIdsRef.current = [];
       try {
+        const activePriceMin = priceMinRef.current;
+        const activePriceMax = priceMaxRef.current;
+        const hasPriceFilter = activePriceMin != null || activePriceMax != null;
         const query = buildTradeQuery(item, filterList, {
           profile: activeProfile,
           listingType: activeListingType,
           listingAge: activeListingAge,
+          ...(hasPriceFilter
+            ? { currency: priceCurrencyRef.current, priceMin: activePriceMin, priceMax: activePriceMax }
+            : {}),
         });
         const res = await api.search({ game: item.game, league: leagueFor(item.game), query });
         if (token !== runToken.current) return;
@@ -360,6 +387,11 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (item.game !== game) setGame(item.game);
+      const nextPriceCurrency = normalizeTradePriceCurrency(item.game, priceCurrencyRef.current);
+      if (nextPriceCurrency !== priceCurrencyRef.current) {
+        priceCurrencyRef.current = nextPriceCurrency;
+        setPriceCurrency(nextPriceCurrency);
+      }
 
       const nextProfile = opts?.profile ?? profileRef.current;
       profileRef.current = nextProfile;
@@ -408,6 +440,16 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       setListingType(entry.listingType);
       listingAgeRef.current = entry.listingAge;
       setListingAge(entry.listingAge);
+      const nextPriceCurrency = normalizeTradePriceCurrency(
+        entry.game,
+        entry.priceCurrency ?? priceCurrencyRef.current,
+      );
+      priceMinRef.current = entry.priceMin;
+      priceMaxRef.current = entry.priceMax;
+      priceCurrencyRef.current = nextPriceCurrency;
+      setPriceMin(entry.priceMin);
+      setPriceMax(entry.priceMax);
+      setPriceCurrency(nextPriceCurrency);
       await checkItem(entry.rawText, {
         profile: entry.profile,
         recordHistory: recheck,
@@ -497,6 +539,33 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       await runSearch();
     },
     [runSearch],
+  );
+
+  const selectPriceRange = useCallback(
+    async (min?: number, max?: number, currency?: string) => {
+      const cleanMin = typeof min === 'number' && Number.isFinite(min) && min >= 0 ? min : undefined;
+      const cleanMax = typeof max === 'number' && Number.isFinite(max) && max >= 0 ? max : undefined;
+      if (cleanMin != null && cleanMax != null && cleanMin > cleanMax) return;
+      const item = parsedRef.current;
+      const nextCurrency = normalizeTradePriceCurrency(item?.game ?? game, currency ?? priceCurrencyRef.current);
+      priceMinRef.current = cleanMin;
+      priceMaxRef.current = cleanMax;
+      priceCurrencyRef.current = nextCurrency;
+      setPriceMin(cleanMin);
+      setPriceMax(cleanMax);
+      setPriceCurrency(nextCurrency);
+      if (!item || item.rarity === 'currency' || item.category === 'currency') return;
+      const token = ++runToken.current;
+      await runSearchInternal(
+        item,
+        filtersRef.current,
+        profileRef.current,
+        listingTypeRef.current,
+        listingAgeRef.current,
+        token,
+      );
+    },
+    [game, runSearchInternal],
   );
 
   const loadMore = useCallback(async () => {
@@ -589,6 +658,9 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       profile,
       listingType,
       listingAge,
+      priceMin,
+      priceMax,
+      priceCurrency,
       filters,
       unmatched,
       rawListings,
@@ -610,6 +682,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       updateFilter,
       selectListingType,
       selectListingAge,
+      selectPriceRange,
       runSearch,
       loadMore,
       clear,
@@ -622,6 +695,9 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       profile,
       listingType,
       listingAge,
+      priceMin,
+      priceMax,
+      priceCurrency,
       filters,
       unmatched,
       rawListings,
@@ -643,6 +719,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       updateFilter,
       selectListingType,
       selectListingAge,
+      selectPriceRange,
       runSearch,
       loadMore,
       clear,

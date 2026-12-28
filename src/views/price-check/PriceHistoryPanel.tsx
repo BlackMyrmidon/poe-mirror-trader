@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { History as HistoryIcon, RefreshCw, Search, Star, Trash2 } from 'lucide-react';
 import { Sparkline } from '../../components/Sparkline';
-import { GAMES, PROFILES } from '../../core/constants';
+import { GAMES, PROFILES, tradePriceCurrencyLabel } from '../../core/constants';
 import { cx, formatAmount, relativeTime, shortCurrency } from '../../core/format';
 import {
   clearPriceHistory,
@@ -25,6 +25,12 @@ function estimateLabel(entry: PriceCheckHistoryEntry): string {
 
 function profileLabel(entry: PriceCheckHistoryEntry): string {
   return PROFILES.find((profile) => profile.id === entry.profile)?.label ?? entry.profile;
+}
+
+function priceRangeLabel(entry: PriceCheckHistoryEntry): string {
+  if (entry.priceMin == null && entry.priceMax == null) return '';
+  const currency = tradePriceCurrencyLabel(entry.game, entry.priceCurrency, true).toUpperCase();
+  return `${entry.priceMin ?? '0'}-${entry.priceMax ?? 'inf'} ${currency}`;
 }
 
 /**
@@ -155,7 +161,8 @@ export function PriceHistoryPanel() {
                   const snapshotCount = series?.count ?? 1;
                   const values = series?.values.slice(-30) ?? [];
                   const showSparkline = values.length >= 2 && snapshotCount >= 2;
-                  const meta = `${entry.baseType} · ${entry.league} · ${profileLabel(entry)}`;
+                  const priceRange = priceRangeLabel(entry);
+                  const meta = `${entry.baseType} · ${entry.league} · ${profileLabel(entry)}${priceRange ? ` · ${priceRange}` : ''}`;
                   return (
                     <div className={cx('history-item', entry.starred && 'is-starred')} key={entry.id}>
                       <button

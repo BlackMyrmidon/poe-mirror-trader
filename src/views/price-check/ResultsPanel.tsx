@@ -11,6 +11,7 @@ import {
 import { EmptyState, RateLimitBadge } from '../../components/Feedback';
 import { ListingCard } from '../../components/ListingCard';
 import { cx, currencyTitle, formatAmount, formatSignedPercent, shortCurrency } from '../../core/format';
+import { tradeCategoryOption, tradeRarityOption } from '../../core/tradeCategory';
 import type { ExchangeOverview, ParsedItem } from '../../core/types';
 import type { usePriceCheck } from '../../state/PriceCheckContext';
 
@@ -214,6 +215,8 @@ export function ResultsPanel({
                 displayCurrency={displayCurrency}
                 overview={overview}
                 onWhisper={onWhisper}
+                sellerCategory={parsed ? tradeCategoryOption(parsed) : null}
+                sellerRarity={parsed ? tradeRarityOption(parsed) : null}
                 compact={compact}
                 rank={index + 1}
               />

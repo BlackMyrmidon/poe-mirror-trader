@@ -142,7 +142,9 @@ export function buildTradeQuery(item: ParsedItem, filters: StatFilter[], opts: B
   // Trade filters: price currency / range.
   const tradeFilters: Record<string, any> = {};
   if (opts.currency) {
-    tradeFilters.price = { option: opts.currency };
+    // "equivalent" is the official trade-site Orb Equivalent option: omit
+    // `option` so min/max are compared across currencies in equivalent units.
+    tradeFilters.price = opts.currency === 'equivalent' ? {} : { option: opts.currency };
     if (typeof opts.priceMin === 'number') tradeFilters.price.min = opts.priceMin;
     if (typeof opts.priceMax === 'number') tradeFilters.price.max = opts.priceMax;
   } else if (typeof opts.priceMin === 'number' || typeof opts.priceMax === 'number') {
@@ -195,7 +197,8 @@ export function buildMarketQuery(form: MarketSearchForm): TradeQuery {
   if (Object.keys(typeFilters).length) setFilter(query.filters, ['type_filters', 'filters'], typeFilters);
 
   if (form.priceMin != null || form.priceMax != null) {
-    const price: Record<string, any> = { option: form.priceCurrency || 'chaos' };
+    const currency = form.priceCurrency || 'chaos';
+    const price: Record<string, any> = currency === 'equivalent' ? {} : { option: currency };
     if (form.priceMin != null && Number.isFinite(form.priceMin)) price.min = form.priceMin;
     if (form.priceMax != null && Number.isFinite(form.priceMax)) price.max = form.priceMax;
     setFilter(query.filters, ['trade_filters', 'filters', 'price'], price);

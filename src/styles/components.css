@@ -1782,3 +1782,133 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* optional Buyout Price floor/ceiling */
+
+.price-filter {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px 4px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.26);
+}
+
+.price-filter.is-invalid {
+  border-color: rgba(239, 125, 116, 0.55);
+}
+
+.price-filter__label {
+  padding: 0 2px 0 4px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.price-filter__input,
+.price-filter select {
+  height: 27px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: rgba(7, 8, 12, 0.55);
+  color: var(--text);
+  font-size: 0.72rem;
+}
+
+.price-filter__input {
+  width: 64px;
+}
+
+.price-filter__input::placeholder {
+  color: var(--faint);
+}
+
+.price-filter__input:focus,
+.price-filter select:focus-visible {
+  outline: none;
+  border-color: rgba(228, 179, 90, 0.55);
+}
+
+.price-filter__input:disabled,
+.price-filter select:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.price-filter select {
+  max-width: 168px;
+  padding-right: 5px;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.price-filter select option {
+  background: #171a24;
+  color: var(--text);
+}
+
+.price-filter__sep {
+  color: var(--faint);
+  font-size: 0.72rem;
+}
+
+.price-filter__apply.btn {
+  height: 27px;
+  padding: 3px 8px;
+  font-size: 0.69rem;
+}
+
+.price-filter__clear.icon-btn {
+  width: 26px;
+  height: 26px;
+}
+
+.price-filter__error {
+  flex-basis: 100%;
+  padding: 0 4px 1px;
+  font-size: 0.64rem;
+  color: var(--red);
+}
+
+.price-filter--compact {
+  gap: 3px;
+  padding: 2px 3px;
+  border-radius: 9px;
+}
+
+.price-filter--compact .price-filter__label {
+  padding-left: 2px;
+  font-size: 0.62rem;
+}
+
+.price-filter--compact .price-filter__input,
+.price-filter--compact select {
+  height: 24px;
+  font-size: 0.67rem;
+}
+
+.price-filter--compact .price-filter__input {
+  width: 48px;
+  padding: 2px 4px;
+}
+
+.price-filter--compact select {
+  max-width: 104px;
+  padding: 2px 3px;
+}
+
+.price-filter--compact .price-filter__apply.btn {
+  height: 24px;
+  padding: 2px 6px;
+  font-size: 0.65rem;
+}
+
+.price-filter--compact .price-filter__clear.icon-btn {
+  width: 23px;
+  height: 23px;
+}

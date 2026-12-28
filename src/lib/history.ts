@@ -24,6 +24,9 @@ export interface PriceCheckHistoryEntry {
   profile: ProfileId;
   listingType: ListingType;
   listingAge: ListingAge;
+  priceMin?: number;
+  priceMax?: number;
+  priceCurrency?: string;
   displayCurrency: string;
   primaryCurrency?: string;
   estimatePrimary?: number | null;

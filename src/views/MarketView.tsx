@@ -3,14 +3,20 @@ import { BellRing, Bookmark, BookmarkPlus, Radio, RefreshCw, Search, Square, Sto
 import { EmptyState, RateLimitBadge, Spinner } from '../components/Feedback';
 import { ListingCard } from '../components/ListingCard';
 import {
+  TRADE_PRICE_CURRENCIES,
+  defaultTradePriceCurrency,
+  normalizeTradePriceCurrency,
+  tradePriceCurrencyLabel,
+} from '../core/constants';
+import {
   convertToPrimary,
-  displayOptionsFor,
   formatAmount,
   formatPrice,
   primaryToCurrency,
   relativeTime,
   shortCurrency,
 } from '../core/format';
+import { tradeCategoryFromQuery, tradeCategoryOption, tradeRarityFromQuery } from '../core/tradeCategory';
 import type { GameId, LiveEvent, RateLimitInfo, TradeListing, TradeQuery } from '../core/types';
 import { buildMarketQuery, type MarketSearchForm } from '../core/tradeQuery';
 import { api, liveEventsUrl } from '../lib/api';
@@ -34,6 +40,8 @@ interface MarketResult {
   league: string;
   queryId: string;
   query: TradeQuery;
+  sellerCategory: string | null;
+  sellerRarity: string | null;
   rawTotal: number;
 }
 
@@ -47,6 +55,8 @@ interface LiveSessionUi {
     createdAt: number;
   };
   label: string;
+  sellerCategory: string | null;
+  sellerRarity: string | null;
   error?: string;
   hits: number;
   es?: EventSource;
@@ -57,6 +67,8 @@ interface LiveHit {
   sessionId: string;
   game: GameId;
   league: string;
+  sellerCategory: string | null;
+  sellerRarity: string | null;
   listing: TradeListing;
   at: number;
 }
@@ -92,7 +104,7 @@ function emptyForm(game: GameId): MarketSearchForm {
     qualityMin: undefined,
     priceMin: undefined,
     priceMax: undefined,
-    priceCurrency: game === 'poe1' ? 'chaos' : 'divine',
+    priceCurrency: defaultTradePriceCurrency(game),
     onlineOnly: true,
   };
 }
@@ -183,7 +195,7 @@ export function MarketView() {
     setLiveMessage('');
     setForm((prev) => ({
       ...prev,
-      priceCurrency: prev.priceCurrency || (game === 'poe1' ? 'chaos' : 'divine'),
+      priceCurrency: normalizeTradePriceCurrency(game, prev.priceCurrency),
     }));
   }, [contextKey, game, stopAllSessions]);
 
@@ -238,11 +250,23 @@ export function MarketView() {
     setFetchedCount(0);
     try {
       const query = buildMarketQuery(f);
+      const sellerCategory =
+        tradeCategoryFromQuery(query) ??
+        (f.type.trim() ? tradeCategoryOption({ game: runGame, baseType: f.type.trim() }) : null);
+      const sellerRarity = tradeRarityFromQuery(query);
       const res = await api.search({ game: runGame, league: runLeague, query });
       if (token !== searchToken.current) return;
       setRateLimit(res.rateLimit);
       setIds(res.result);
-      setResult({ game: runGame, league: runLeague, queryId: res.id, query, rawTotal: res.total });
+      setResult({
+        game: runGame,
+        league: runLeague,
+        queryId: res.id,
+        query,
+        sellerCategory,
+        sellerRarity,
+        rawTotal: res.total,
+      });
       if (!res.result.length) {
         setStage('done');
         return;
@@ -325,8 +349,12 @@ export function MarketView() {
     const label = describeForm(f, runGame);
     try {
       const query = buildMarketQuery(f);
+      const sellerCategory =
+        tradeCategoryFromQuery(query) ??
+        (f.type.trim() ? tradeCategoryOption({ game: runGame, baseType: f.type.trim() }) : null);
+      const sellerRarity = tradeRarityFromQuery(query);
       const info = await api.startLive({ game: runGame, league: runLeague, query });
-      const ui: LiveSessionUi = { info, label, hits: 0 };
+      const ui: LiveSessionUi = { info, label, sellerCategory, sellerRarity, hits: 0 };
       setLiveSessions((prev) => [ui, ...prev]);
       sessionsRef.current = [ui, ...sessionsRef.current];
       const es = new EventSource(liveEventsUrl(info.id));
@@ -361,6 +389,8 @@ export function MarketView() {
                 sessionId: info.id,
                 game: runGame,
                 league: runLeague,
+                sellerCategory,
+                sellerRarity,
                 listing,
                 at: now,
               })),
@@ -428,7 +458,7 @@ export function MarketView() {
   const hiddenSaved = saved.length - savedForLeague.length;
   const busy = stage === 'searching' || stage === 'fetching';
   const activeLive = liveSessions.filter((s) => !s.error);
-  const currencyOptions = displayOptionsFor(game);
+  const currencyOptions = TRADE_PRICE_CURRENCIES[game];
   const resultDisplayCurrency = result ? app.displayCurrencyFor(result.game) : app.displayCurrency;
 
   return (
@@ -556,12 +586,12 @@ export function MarketView() {
               <label className="field">
                 <span>Price currency</span>
                 <select
-                  value={currencyOptions.includes(form.priceCurrency ?? '') ? form.priceCurrency : currencyOptions[0]}
+                  value={normalizeTradePriceCurrency(game, form.priceCurrency)}
                   onChange={(e) => setForm({ ...form, priceCurrency: e.target.value })}
                 >
                   {currencyOptions.map((c) => (
-                    <option key={c} value={c}>
-                      {shortCurrency(c)}
+                    <option key={c.id} value={c.id}>
+                      {c.label}
                     </option>
                   ))}
                 </select>
@@ -696,6 +726,8 @@ export function MarketView() {
                       displayCurrency={resultDisplayCurrency}
                       overview={overviewForResults}
                       onWhisper={(l) => void whisper(l, result!.game, result!.league)}
+                      sellerCategory={result?.sellerCategory}
+                      sellerRarity={result?.sellerRarity}
                       compact={settings.compactListings}
                       rank={index + 1}
                     />
@@ -738,7 +770,7 @@ export function MarketView() {
                       <span className="saved-item__name">{entry.name}</span>
                       <span className="saved-item__meta">
                         {entry.form.priceMin != null || entry.form.priceMax != null
-                          ? `${entry.form.priceMin ?? '0'}–${entry.form.priceMax ?? '∞'} ${shortCurrency(entry.form.priceCurrency)}`
+                          ? `${entry.form.priceMin ?? '0'}–${entry.form.priceMax ?? '∞'} ${tradePriceCurrencyLabel(entry.game, entry.form.priceCurrency, true)}`
                           : 'no price range'}
                       </span>
                     </button>
@@ -877,6 +909,8 @@ export function MarketView() {
                         displayCurrency={displayCurrency}
                         overview={applicableOverview}
                         onWhisper={(l) => void whisper(l, hit.game, hit.league)}
+                        sellerCategory={hit.sellerCategory}
+                        sellerRarity={hit.sellerRarity}
                         compact
                         isNew={isFresh}
                       />

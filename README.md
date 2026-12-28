@@ -39,7 +39,8 @@ Windows 10/11 is the primary desktop target. Live trade prices and exchange rate
 - Four pricing profiles: **Quick Price**, **Exact Match**, **Broad** and **Crafting Base**.
 - Live median estimate, typical range, confidence and “what moves the price” factors.
 - **Sellers:** In Person (`Whisper`), Instant Buyout (`Travel` when signed in, otherwise `Seller`), **Both** (default) or **Any**.
-- **Listed age:** show only recent posts — `1h`, `3h`, `12h` (default), `1d`, `3d`, `7d` or **Any**. Changing it re-runs the search immediately.
+- **Listed age:** show only recent posts - `1h`, `3h`, `12h` (default), `1d`, `3d`, `7d` or **Any**. Changing it re-runs the search immediately.
+- **Buyout price range:** optional **min** and **max** fields with the official trade-site price currencies (Divine, Exalted, Chaos, Regal, Vaal, Mirror, etc., plus **Orb Equivalent**). Leave either bound blank for no floor/ceiling; press **Enter** or **Set** to apply, or **Clear** to remove the range.
 - **Affix ranges:** tick or untick modifiers, edit min/max values, use **Within 75% / 80% / 85% / 90% / 100%** shortcuts, and click the small arrow on any affix to see its metadata (type, tier, affix name, roll range, pseudo contributors or derived formula).
 - **Optional PSEUDO thresholds:** Physical DPS, Elemental DPS, Armour, Evasion Rating, Energy Shield, Runic Ward (PoE 2), Spirit (PoE 2) and Chance to Block. They start off; ticking one fills its calculated value into the min box and searches immediately.
 - **Craft of Exile:** copies the advanced item text and opens Craft of Exile for import.
@@ -62,7 +63,7 @@ Repeated searches for the same item within 2 minutes update one entry; later che
 
 Compact overlay with **Price / Alerts / Trades / Tools** tabs:
 
-- **Price:** check clipboard, paste text, cycle through built-in **Sample** items, adjust Sellers/Listed age, edit Affix ranges, view listings.
+- **Price:** check clipboard, paste text, cycle through built-in **Sample** items, adjust Sellers/Listed age/buyout price range, edit Affix ranges, view listings.
 - **Alerts:** manage Live Watches and see new listings when they appear.
 - **Trades:** handle incoming buyer whispers from the overlay (Invite, Hideout, Trade, Sold, Decline).
 - **Tools:** quick currency converter, stopwatch and macros.

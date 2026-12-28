@@ -22,6 +22,7 @@ import { defaultMacros } from '../core/whisper';
 import { desktop } from '../lib/desktop';
 import { usePersistentState } from '../lib/storage';
 import { useApp } from '../state/AppContext';
+import { useToast } from '../state/ToastContext';
 
 const SUGGESTED_HOTKEYS = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'Ctrl+Shift+1', 'Ctrl+Shift+2'];
 
@@ -31,7 +32,8 @@ function uid(prefix: string): string {
 
 export function ToolboxView() {
   const app = useApp();
-  const { game, pushToast } = app;
+  const { game } = app;
+  const { pushToast } = useToast();
   const bridge = desktop();
 
   // Macros

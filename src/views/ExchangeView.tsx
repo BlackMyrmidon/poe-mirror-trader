@@ -31,6 +31,7 @@ import { copyText, sendToGame } from '../lib/clipboard';
 import { usePersistentState } from '../lib/storage';
 import { addOffer } from '../lib/tracker';
 import { useApp } from '../state/AppContext';
+import { useToast } from '../state/ToastContext';
 
 interface EconomyRow {
   id: string;
@@ -58,7 +59,8 @@ const ITEM_CATEGORIES: Record<GameId, NinjaCategory[]> = {
 
 export function ExchangeView() {
   const app = useApp();
-  const { game, league, pushToast } = app;
+  const { game, league } = app;
+  const { pushToast } = useToast();
   const [category, setCategory] = useState('Currency');
   const [data, setData] = useState<EconomyOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -438,7 +440,8 @@ function cssId(value: string): string {
 
 function ConverterPanel() {
   const app = useApp();
-  const { overview, game, settings, pushToast } = app;
+  const { overview, game, settings } = app;
+  const { pushToast } = useToast();
   const defaults = game === 'poe1' ? { from: 'divine', to: 'chaos' } : { from: 'divine', to: 'exalted' };
   const [from, setFrom] = usePersistentState<string>(`exchange.converter.${game}.from`, defaults.from);
   const [to, setTo] = usePersistentState<string>(`exchange.converter.${game}.to`, defaults.to);
@@ -731,7 +734,8 @@ function PulseRow({
 
 function OffersPanel({ data }: { data: Extract<EconomyOverview, { kind: 'exchange' }> }) {
   const app = useApp();
-  const { game, league, pushToast } = app;
+  const { game, league } = app;
+  const { pushToast } = useToast();
   const currencyOptions = useMemo(
     () =>
       data.items

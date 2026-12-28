@@ -72,6 +72,7 @@ import { desktop } from '../lib/desktop';
 import { openExternalUrl } from '../lib/external';
 import { loadOffers, addOffer, addSale, setOfferStatus, updateOffer } from '../lib/tracker';
 import { useApp } from '../state/AppContext';
+import { useToast } from '../state/ToastContext';
 import { loadTradeBaseTypes, loadTradeStats } from '../state/PriceCheckContext';
 
 type HudTab = 'price' | 'alerts' | 'trades' | 'tools';
@@ -128,6 +129,7 @@ function emptyQuick(): QuickState {
 
 export function OverlayView({ mode, onClose }: OverlayProps) {
   const app = useApp();
+  const { pushToast } = useToast();
   const bridge = desktop();
   const [tab, setTab] = useState<HudTab>('price');
   const [quick, setQuick] = useState<QuickState>(emptyQuick);
@@ -579,7 +581,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   async function pasteFromClipboard() {
     const text = await readClipboardText();
     if (!text.trim()) {
-      app.pushToast('Clipboard is empty. Hover an item in-game and copy it first.', 'warning');
+      pushToast('Clipboard is empty. Hover an item in-game and copy it first.', 'warning');
       return;
     }
     await checkItem(text);
@@ -590,17 +592,17 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     if (!item) return;
     const { copied, url } = await copyItemForCraftOfExile(item.rawText, item.game);
     if (!copied) {
-      app.pushToast('Could not copy the item text to the clipboard.', 'error', 'Craft of Exile');
+      pushToast('Could not copy the item text to the clipboard.', 'error', 'Craft of Exile');
       return;
     }
     if (looksLikeAdvancedItemText(item.rawText) || item.mods.length === 0) {
-      app.pushToast(
+      pushToast(
         `Copied advanced item text — paste it into Craft of Exile → Import an item at ${url.replace(/^https?:\/\//, '').split('?')[0]}.`,
         'success',
         'Craft of Exile',
       );
     } else {
-      app.pushToast(
+      pushToast(
         'Copied item text, but it looks like a plain Ctrl+C copy. Hover the item in-game and press Ctrl+D (now uses Ctrl+Alt+C) for a Craft of Exile-compatible copy.',
         'warning',
         'Craft of Exile',
@@ -611,7 +613,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   async function whisperListing(listing: PricedListing) {
     if (!parsed) return;
     if (!listing.whisper && !listing.price) {
-      app.pushToast('This listing has no whisper attached.', 'warning');
+      pushToast('This listing has no whisper attached.', 'warning');
       return;
     }
     const league = app.leagueFor(parsed.game);
@@ -619,18 +621,18 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     const res = await sendToGame(offer.message);
     if (res === 'sent') {
       addOffer(offer);
-      app.pushToast(`Whispered ${listing.account.ign || listing.account.name}.`, 'success');
+      pushToast(`Whispered ${listing.account.ign || listing.account.name}.`, 'success');
     } else if (res === 'copied') {
       addOffer(offer);
-      app.pushToast('Whisper copied — the desktop app sends it to game chat.', 'info');
+      pushToast('Whisper copied — the desktop app sends it to game chat.', 'info');
     } else {
-      app.pushToast('Could not copy the whisper.', 'error');
+      pushToast('Could not copy the whisper.', 'error');
     }
   }
 
   async function startWatch() {
     if (!parsed || !quick.query || quick.isDirty) {
-      app.pushToast(
+      pushToast(
         parsed && checkingCurrency
           ? 'Currency items use the Exchange view - live watch is for trade listings.'
           : quick.isDirty
@@ -641,7 +643,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       return;
     }
     if (activeWatches.length >= 2) {
-      app.pushToast('Two overlay watches are already running. Stop one first.', 'warning');
+      pushToast('Two overlay watches are already running. Stop one first.', 'warning');
       return;
     }
     const label = parsed.name || parsed.baseType;
@@ -694,9 +696,9 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         setWatches((prev) => prev.map((w) => (w.id === info.id ? { ...w, es: undefined, error: 'Stopped' } : w)));
       });
       setTab('alerts');
-      app.pushToast(`Watching ${label} in ${runLeague}.`, 'success', 'Live watch started');
+      pushToast(`Watching ${label} in ${runLeague}.`, 'success', 'Live watch started');
     } catch (err) {
-      app.pushToast(err instanceof Error ? err.message : 'Could not start live watch.', 'error');
+      pushToast(err instanceof Error ? err.message : 'Could not start live watch.', 'error');
     }
   }
 
@@ -711,13 +713,13 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         // You whispered a seller: completing this is a purchase, not a sale.
         updateOffer(offer.id, { status: 'completed' });
         setOffers(loadOffers());
-        app.pushToast('Marked as bought.', 'success');
+        pushToast('Marked as bought.', 'success');
         return;
       }
       const ov = app.overview && app.overview.game === offer.game ? app.overview : null;
       const revenue = ov ? convertToPrimary(offer.priceAmount, offer.priceCurrency, ov) : null;
       if (revenue == null) {
-        app.pushToast('Exchange rates are still loading.', 'warning');
+        pushToast('Exchange rates are still loading.', 'warning');
         return;
       }
       updateOffer(offer.id, { status: 'completed' });
@@ -732,7 +734,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         note: `Buyer: ${offer.buyer}`,
       });
       setOffers(loadOffers());
-      app.pushToast(`Sale recorded: ${offer.item}.`, 'success');
+      pushToast(`Sale recorded: ${offer.item}.`, 'success');
       return;
     }
     const command = action === 'invite' ? `/invite ${offer.buyer}` : action === 'hideout' ? `/hideout ${offer.buyer}` : `/tradewith ${offer.buyer}`;
@@ -740,9 +742,9 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     if (action === 'invite') setOfferStatus(offer.id, 'invited');
     if (action === 'trade') setOfferStatus(offer.id, 'trading');
     setOffers(loadOffers());
-    if (res === 'sent') app.pushToast(`Sent “${command}”.`, 'success');
-    else if (res === 'copied') app.pushToast(`Copied “${command}”.`, 'info');
-    else app.pushToast('Could not copy the command.', 'error');
+    if (res === 'sent') pushToast(`Sent “${command}”.`, 'success');
+    else if (res === 'copied') pushToast(`Copied “${command}”.`, 'info');
+    else pushToast('Could not copy the command.', 'error');
   }
 
   const closeOverlay = () => {
@@ -1121,7 +1123,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                         className="btn btn--ghost btn--sm"
                         onClick={() =>
                           void copyText(tradeUrl).then((ok) =>
-                            app.pushToast(
+                            pushToast(
                               ok ? 'Trade site link copied.' : 'Could not copy the trade link.',
                               ok ? 'success' : 'error',
                             ),

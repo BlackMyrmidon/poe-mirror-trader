@@ -40,6 +40,7 @@ import {
   updateOffer,
 } from '../lib/tracker';
 import { useApp } from '../state/AppContext';
+import { useToast } from '../state/ToastContext';
 
 const DEMO_WHISPERS: Record<GameId, string[]> = {
   poe2: [
@@ -66,7 +67,8 @@ type TabId = 'active' | 'history' | 'all';
 
 export function TrackerView() {
   const app = useApp();
-  const { game, league, pushToast, overview } = app;
+  const { game, league, overview } = app;
+  const { pushToast } = useToast();
   const [offers, setOffers] = useState<TradeOffer[]>(() => loadOffers());
   const [sales, setSales] = useState<SaleEntry[]>(() => loadSales());
   const [tab, setTab] = useState<TabId>('active');

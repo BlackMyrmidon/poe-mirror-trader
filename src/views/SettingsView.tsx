@@ -20,10 +20,14 @@ import type { AppSettings, GameId, ProfileId } from '../core/types';
 import { api } from '../lib/api';
 import { desktop } from '../lib/desktop';
 import { useApp } from '../state/AppContext';
+import { useToast } from '../state/ToastContext';
+import { useTradeAuth } from '../state/TradeAuthContext';
 
 export function SettingsView() {
   const app = useApp();
-  const { settings, updateSettings, game, pushToast } = app;
+  const { settings, updateSettings, game } = app;
+  const { pushToast } = useToast();
+  const { tradeAuth, loginTradeSite, logoutTradeSite, refreshTradeAuth } = useTradeAuth();
   const bridge = desktop();
   const [overlayKey, setOverlayKey] = useState(settings.overlayKey);
   const [priceCheckKey, setPriceCheckKey] = useState(settings.priceCheckKey);
@@ -276,36 +280,36 @@ export function SettingsView() {
               sign out.
             </p>
             <div className="desktop-status">
-              <div className={cx('desktop-status__dot', app.tradeAuth.loggedIn ? 'is-on' : 'is-off')} />
+              <div className={cx('desktop-status__dot', tradeAuth.loggedIn ? 'is-on' : 'is-off')} />
               <div className="desktop-status__text">
                 <strong>
-                  {app.tradeAuth.loggedIn
-                    ? `Signed in as ${app.tradeAuth.accountName ?? 'your Path of Exile account'}`
+                  {tradeAuth.loggedIn
+                    ? `Signed in as ${tradeAuth.accountName ?? 'your Path of Exile account'}`
                     : bridge
                       ? 'Not signed in'
                       : 'Sign-in requires the desktop app'}
                 </strong>
                 <span>
-                  {app.tradeAuth.loggedIn
+                  {tradeAuth.loggedIn
                     ? 'New Instant Buyout searches show a gold Travel button. The Seller link stays available as a fallback. Search again or press Refresh on existing results to fetch travel tokens.'
-                    : app.tradeAuth.error ??
+                    : tradeAuth.error ??
                       (bridge
                         ? 'Without sign-in, Instant Buyout listings use the Seller link to open the official trade site, where you can press Travel to Hideout yourself.'
                         : 'Run the desktop app to connect a pathofexile.com session for direct hideout travel.')}
                 </span>
               </div>
               <div className="settings-account-actions">
-                {app.tradeAuth.loggedIn ? (
+                {tradeAuth.loggedIn ? (
                   <>
                     <button
                       type="button"
                       className="btn btn--outline btn--sm"
-                      onClick={() => void app.refreshTradeAuth()}
+                      onClick={() => void refreshTradeAuth()}
                       title="Re-check the signed-in session"
                     >
                       <RefreshCw size={13} /> Refresh
                     </button>
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => void app.logoutTradeSite()}>
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => void logoutTradeSite()}>
                       <LogOut size={13} /> Sign out
                     </button>
                   </>
@@ -313,7 +317,7 @@ export function SettingsView() {
                   <button
                     type="button"
                     className="btn btn--gold btn--sm"
-                    onClick={() => void app.loginTradeSite()}
+                    onClick={() => void loginTradeSite()}
                     disabled={!bridge}
                   >
                     <LogIn size={13} /> Sign in

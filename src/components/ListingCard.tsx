@@ -12,7 +12,8 @@ import {
   shortCurrency,
 } from '../core/format';
 import type { ExchangeOverview } from '../core/types';
-import { useApp } from '../state/AppContext';
+import { useToast } from '../state/ToastContext';
+import { useTradeAuth } from '../state/TradeAuthContext';
 import { ItemTooltip, tooltipFromTrade } from './ItemTooltip';
 
 interface ListingCardProps {
@@ -34,7 +35,8 @@ export function ListingCard({
   isNew = false,
   rank,
 }: ListingCardProps) {
-  const app = useApp();
+  const { pushToast } = useToast();
+  const { tradeAuth, travelToHideout: requestTravel } = useTradeAuth();
   const [expanded, setExpanded] = useState(false);
   const [traveling, setTraveling] = useState(false);
   const [travelNotice, setTravelNotice] = useState<'sent' | 'in-demand' | null>(null);
@@ -78,24 +80,24 @@ export function ListingCard({
     ? `Instant Buyout${listing.fee != null ? ` · gold fee ${listing.fee.toLocaleString('en-US')}` : ''} — buy at the seller's hideout`
     : undefined;
   const canTravel = Boolean(
-    listing.instant && app.tradeAuth.loggedIn && listing.hideoutReady && overview && !travelUnavailable,
+    listing.instant && tradeAuth.loggedIn && listing.hideoutReady && overview && !travelUnavailable,
   );
 
   async function travelToHideout() {
     if (!overview || !canTravel || traveling) return;
     setTraveling(true);
     try {
-      const res = await app.travelToHideout(overview.game, listing.id);
+      const res = await requestTravel(overview.game, listing.id);
       if (res.status === 'success') {
         setTravelNotice('sent');
-        app.pushToast(res.message ?? 'Travelling to the seller hideout — check your game.', 'success', 'Travel to Hideout');
+        pushToast(res.message ?? 'Travelling to the seller hideout — check your game.', 'success', 'Travel to Hideout');
       } else if (res.status === 'in-demand') {
         setTravelNotice('in-demand');
-        app.pushToast(res.message ?? 'Item is in demand. Click Travel anyway to continue.', 'warning', 'In demand');
+        pushToast(res.message ?? 'Item is in demand. Click Travel anyway to continue.', 'warning', 'In demand');
       } else {
         setTravelNotice(null);
         if (res.status === 'no-token' || res.status === 'not-signed-in') setTravelUnavailable(true);
-        app.pushToast(res.message ?? 'Could not travel to the seller hideout.', 'error', 'Travel to Hideout failed');
+        pushToast(res.message ?? 'Could not travel to the seller hideout.', 'error', 'Travel to Hideout failed');
       }
     } finally {
       setTraveling(false);
@@ -238,7 +240,7 @@ export function ListingCard({
                   target="_blank"
                   rel="noreferrer noopener"
                   title={
-                    app.tradeAuth.loggedIn
+                    tradeAuth.loggedIn
                       ? 'Search again while signed in to enable direct Travel to Hideout — this opens the seller on the official trade site'
                       : "Open this seller's listings on the official trade site — use Travel to Hideout there for instant buyout"
                   }

@@ -34,6 +34,7 @@ import {
   replaceStashForTab,
 } from '../lib/stash';
 import { useApp } from '../state/AppContext';
+import { useToast } from '../state/ToastContext';
 
 const POE1_EXCHANGE_CATEGORIES = ['Fragment', 'Scarab', 'Essence', 'DivinationCard', 'Oil', 'Fossil', 'Omen', 'DeliriumOrb'];
 const POE1_UNIQUE_CATEGORIES = ['UniqueWeapon', 'UniqueArmour', 'UniqueAccessory', 'UniqueFlask', 'UniqueJewel'];
@@ -106,7 +107,8 @@ async function buildValuation(currencyOverview: EconomyOverview & { kind: 'excha
 
 export function StashView() {
   const app = useApp();
-  const { game, league, pushToast, overview } = app;
+  const { game, league, overview } = app;
+  const { pushToast } = useToast();
   const [items, setItems] = useState<TrackedStashItem[]>(() => loadTrackedItems());
   const [showManual, setShowManual] = useState(false);
   const [samplesLoaded, setSamplesLoaded] = useState(false);

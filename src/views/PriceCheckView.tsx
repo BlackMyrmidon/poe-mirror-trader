@@ -4,6 +4,7 @@ import { copyItemForCraftOfExile, looksLikeAdvancedItemText } from '../lib/craft
 import { addTrackedStashItem } from '../lib/stash';
 import { offerFromListing, addOffer } from '../lib/tracker';
 import { useApp } from '../state/AppContext';
+import { useToast } from '../state/ToastContext';
 import { usePriceCheck } from '../state/PriceCheckContext';
 import { EstimatePanel } from './price-check/EstimatePanel';
 import { FiltersPanel } from './price-check/FiltersPanel';
@@ -13,6 +14,7 @@ import { ResultsPanel } from './price-check/ResultsPanel';
 
 export function PriceCheckView() {
   const app = useApp();
+  const { pushToast } = useToast();
   const pc = usePriceCheck();
   const [showInput, setShowInput] = useState(false);
   const [draft, setDraft] = useState('');
@@ -36,7 +38,7 @@ export function PriceCheckView() {
   const pasteFromClipboard = async () => {
     const text = await readClipboardText();
     if (!text.trim()) {
-      app.pushToast('Clipboard is empty. Copy an item in-game first (Ctrl + C).', 'warning', 'Nothing to paste');
+      pushToast('Clipboard is empty. Copy an item in-game first (Ctrl + C).', 'warning', 'Nothing to paste');
       return;
     }
     await pc.checkItem(text);
@@ -50,7 +52,7 @@ export function PriceCheckView() {
   const handleWhisper = async (listing: Parameters<typeof offerFromListing>[0]) => {
     if (!parsed) return;
     if (!listing.whisper && !listing.price) {
-      app.pushToast('This listing has no whisper or price attached.', 'warning');
+      pushToast('This listing has no whisper or price attached.', 'warning');
       return;
     }
     const league = app.leagueFor(parsed.game);
@@ -58,16 +60,16 @@ export function PriceCheckView() {
     const result = await sendToGame(offer.message);
     if (result === 'sent') {
       addOffer(offer);
-      app.pushToast(`Whispered ${listing.account.ign || listing.account.name}.`, 'success', 'Whisper sent');
+      pushToast(`Whispered ${listing.account.ign || listing.account.name}.`, 'success', 'Whisper sent');
     } else if (result === 'copied') {
       addOffer(offer);
-      app.pushToast(
+      pushToast(
         'Whisper copied to clipboard. The desktop app pastes and sends it for you.',
         'info',
         'Whisper copied',
       );
     } else {
-      app.pushToast('Could not copy the whisper. Check clipboard permissions.', 'error');
+      pushToast('Could not copy the whisper. Check clipboard permissions.', 'error');
     }
   };
 
@@ -87,7 +89,7 @@ export function PriceCheckView() {
       source: 'price-check',
     });
     setJustAdded(true);
-    app.pushToast(
+    pushToast(
       `Added ${qty > 1 ? `${qty} × ` : ''}${parsed.name || parsed.baseType} to Stash Tracker.`,
       'success',
       'Added to stash',
@@ -98,17 +100,17 @@ export function PriceCheckView() {
     if (!parsed) return;
     const { copied, url } = await copyItemForCraftOfExile(parsed.rawText, parsed.game);
     if (!copied) {
-      app.pushToast('Could not copy the item text to the clipboard.', 'error', 'Craft of Exile');
+      pushToast('Could not copy the item text to the clipboard.', 'error', 'Craft of Exile');
       return;
     }
     if (looksLikeAdvancedItemText(parsed.rawText) || parsed.mods.length === 0) {
-      app.pushToast(
+      pushToast(
         `Copied advanced item text — paste it into Craft of Exile → Import an item at ${url.replace(/^https?:\/\//, '').split('?')[0]}.`,
         'success',
         'Craft of Exile',
       );
     } else {
-      app.pushToast(
+      pushToast(
         'Copied item text, but it looks like a plain Ctrl+C copy. Hover the item in-game and press Ctrl+D (now uses Ctrl+Alt+C) for a Craft of Exile-compatible copy.',
         'warning',
         'Craft of Exile',
@@ -220,7 +222,7 @@ export function PriceCheckView() {
               onRetry={pc.retry}
               onCopyLink={async (url) => {
                 const ok = await copyText(url);
-                app.pushToast(ok ? 'Trade link copied.' : 'Could not copy link.', ok ? 'success' : 'error');
+                pushToast(ok ? 'Trade link copied.' : 'Could not copy link.', ok ? 'success' : 'error');
               }}
             />
           </div>

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { defaultMacros } from './core/whisper';
 import { ToastHost } from './components/Feedback';
@@ -18,6 +18,8 @@ import { desktop } from './lib/desktop';
 import { readStored } from './lib/storage';
 import { AppProvider, useApp, type ViewId } from './state/AppContext';
 import { PriceCheckProvider } from './state/PriceCheckContext';
+import { ToastProvider } from './state/ToastContext';
+import { TradeAuthProvider } from './state/TradeAuthContext';
 
 function ViewErrorFallback({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
@@ -121,23 +123,35 @@ function Shell() {
   );
 }
 
+function AppProviders({ children }: { children: ReactNode }) {
+  return (
+    <ToastProvider>
+      <TradeAuthProvider>{children}</TradeAuthProvider>
+    </ToastProvider>
+  );
+}
+
 export default function App() {
   const overlayParam =
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('overlay') === '1';
 
   if (overlayParam) {
     return (
-      <AppProvider>
-        <OverlayView mode="desktop" />
-      </AppProvider>
+      <AppProviders>
+        <AppProvider>
+          <OverlayView mode="desktop" />
+        </AppProvider>
+      </AppProviders>
     );
   }
 
   return (
-    <AppProvider>
-      <PriceCheckProvider>
-        <Shell />
-      </PriceCheckProvider>
-    </AppProvider>
+    <AppProviders>
+      <AppProvider>
+        <PriceCheckProvider>
+          <Shell />
+        </PriceCheckProvider>
+      </AppProvider>
+    </AppProviders>
   );
 }

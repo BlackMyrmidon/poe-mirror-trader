@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, Gauge, Info, X, XCircle } from 'lucide-react';
 import type { RateLimitInfo } from '../core/types';
 import { cx } from '../core/format';
-import { useApp } from '../state/AppContext';
+import { useToast } from '../state/ToastContext';
 
 export function EmptyState({
   icon,
@@ -28,7 +28,7 @@ export function EmptyState({
 }
 
 export function ToastHost() {
-  const { toasts, dismissToast } = useApp();
+  const { toasts, dismissToast } = useToast();
   if (!toasts.length) return null;
   return (
     <div className="toast-host" role="status" aria-live="polite">

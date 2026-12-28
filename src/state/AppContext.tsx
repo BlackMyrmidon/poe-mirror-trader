@@ -10,9 +10,8 @@ import {
 } from 'react';
 import { DEFAULT_SETTINGS, GAMES } from '../core/constants';
 import { displayOptionsFor } from '../core/format';
-import type { AppSettings, ExchangeOverview, GameId, LeagueInfo, TradeAuthState, TravelResult } from '../core/types';
+import type { AppSettings, ExchangeOverview, GameId, LeagueInfo } from '../core/types';
 import { api } from '../lib/api';
-import { desktop } from '../lib/desktop';
 import { clearAllStored, usePersistentState } from '../lib/storage';
 
 export type ViewId =
@@ -25,13 +24,6 @@ export type ViewId =
   | 'map-check'
   | 'toolbox'
   | 'settings';
-
-export interface ToastItem {
-  id: string;
-  title?: string;
-  message: string;
-  tone: 'info' | 'success' | 'error' | 'warning';
-}
 
 interface AppContextValue {
   view: ViewId;
@@ -58,15 +50,6 @@ interface AppContextValue {
   setOverlayPreview: (open: boolean) => void;
   exchangeFocus: string | null;
   openExchangeFor: (itemId: string | null) => void;
-  toasts: ToastItem[];
-  pushToast: (message: string, tone?: ToastItem['tone'], title?: string) => void;
-  dismissToast: (id: string) => void;
-  /** Optional pathofexile.com login used for direct Travel to Hideout. */
-  tradeAuth: TradeAuthState;
-  loginTradeSite: () => Promise<void>;
-  logoutTradeSite: () => Promise<void>;
-  refreshTradeAuth: () => Promise<TradeAuthState>;
-  travelToHideout: (game: GameId, listingId: string) => Promise<TravelResult>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -253,106 +236,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setView('exchange');
   }, [setView]);
 
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const timers = useRef<number[]>([]);
-  const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
-  const pushToast = useCallback(
-    (message: string, tone: ToastItem['tone'] = 'info', title?: string) => {
-      const id = `t-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev.slice(-3), { id, message, tone, title }]);
-      const timer = window.setTimeout(() => dismissToast(id), tone === 'error' ? 7000 : 4200);
-      timers.current.push(timer);
-    },
-    [dismissToast],
-  );
-  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
-
   const resetAllData = useCallback(() => {
     clearAllStored();
     window.location.reload();
-  }, []);
-
-  // Optional pathofexile.com session for Instant Buyout travel (desktop only).
-  const [tradeAuth, setTradeAuth] = useState<TradeAuthState>({ loggedIn: false });
-  useEffect(() => {
-    const bridge = desktop();
-    if (!bridge) return;
-    let cancelled = false;
-    bridge
-      .getTradeAuth()
-      .then((state) => {
-        if (!cancelled) setTradeAuth(state);
-      })
-      .catch(() => undefined);
-    const off = bridge.onTradeAuth((state) => setTradeAuth(state));
-    return () => {
-      cancelled = true;
-      off();
-    };
-  }, []);
-
-  const loginTradeSite = useCallback(async () => {
-    const bridge = desktop();
-    if (!bridge) {
-      pushToast('Signing in to pathofexile.com is available in the desktop app.', 'info');
-      return;
-    }
-    try {
-      const state = await bridge.loginTradeSite();
-      setTradeAuth(state);
-      if (state.loggedIn) {
-        pushToast(
-          `Signed in as ${state.accountName ?? 'your Path of Exile account'}. Instant Buyout listings can now use Travel to Hideout.`,
-          'success',
-          'Signed in',
-        );
-      } else if (state.error) {
-        pushToast(state.error, 'warning', 'Not signed in');
-      }
-    } catch (error) {
-      pushToast(error instanceof Error ? error.message : 'Could not open the sign-in window.', 'error');
-    }
-  }, [pushToast]);
-
-  const logoutTradeSite = useCallback(async () => {
-    const bridge = desktop();
-    if (!bridge) return;
-    try {
-      const state = await bridge.logoutTradeSite();
-      setTradeAuth(state);
-      pushToast('Signed out of pathofexile.com. Instant Buyout listings use the Seller link again.', 'info');
-    } catch (error) {
-      pushToast(error instanceof Error ? error.message : 'Could not sign out.', 'error');
-    }
-  }, [pushToast]);
-
-  const refreshTradeAuth = useCallback(async (): Promise<TradeAuthState> => {
-    const bridge = desktop();
-    if (!bridge) return tradeAuth;
-    try {
-      const state = await bridge.refreshTradeAuth();
-      setTradeAuth(state);
-      return state;
-    } catch {
-      return tradeAuth;
-    }
-  }, [tradeAuth]);
-
-  const travelToHideout = useCallback(async (targetGame: GameId, listingId: string): Promise<TravelResult> => {
-    const bridge = desktop();
-    if (!bridge) {
-      return { status: 'not-signed-in', message: 'Direct Travel to Hideout is available in the desktop app.' };
-    }
-    try {
-      return await bridge.travelToHideout(targetGame, listingId);
-    } catch (error) {
-      return {
-        status: 'failed',
-        message: error instanceof Error ? error.message : 'Could not reach the local desktop service.',
-      };
-    }
   }, []);
 
   const value = useMemo<AppContextValue>(
@@ -381,14 +267,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setOverlayPreview,
       exchangeFocus,
       openExchangeFor,
-      toasts,
-      pushToast,
-      dismissToast,
-      tradeAuth,
-      loginTradeSite,
-      logoutTradeSite,
-      refreshTradeAuth,
-      travelToHideout,
     }),
     [
       view,
@@ -415,14 +293,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       overlayParam,
       exchangeFocus,
       openExchangeFor,
-      toasts,
-      pushToast,
-      dismissToast,
-      tradeAuth,
-      loginTradeSite,
-      logoutTradeSite,
-      refreshTradeAuth,
-      travelToHideout,
     ],
   );
 

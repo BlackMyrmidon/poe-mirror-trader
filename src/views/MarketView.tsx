@@ -29,6 +29,7 @@ import { playAlertTone, sendToGame } from '../lib/clipboard';
 import { usePersistentState } from '../lib/storage';
 import { addOffer, offerFromListing } from '../lib/tracker';
 import { useApp } from '../state/AppContext';
+import { useToast } from '../state/ToastContext';
 
 interface SavedSearch {
   id: string;
@@ -128,7 +129,8 @@ function numberOrUndefined(value: string): number | undefined {
 
 export function MarketView() {
   const app = useApp();
-  const { game, league, settings, pushToast } = app;
+  const { game, league, settings } = app;
+  const { pushToast } = useToast();
   const [form, setForm] = useState<MarketSearchForm>(() => emptyForm(game));
   const [saved, setSaved] = usePersistentState<SavedSearch[]>('market.saved', []);
   const [savedName, setSavedName] = useState('');

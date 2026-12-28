@@ -5,9 +5,11 @@ import { defaultMacros } from '../../core/whisper';
 import { sendToGame } from '../../lib/clipboard';
 import { readStored } from '../../lib/storage';
 import { useApp } from '../../state/AppContext';
+import { useToast } from '../../state/ToastContext';
 
 export function OverlayTools({ onOpenApp }: { onOpenApp: () => void }) {
   const app = useApp();
+  const { pushToast } = useToast();
   const { overview, game } = app;
   const defaults = game === 'poe1' ? { from: 'chaos', to: 'divine' } : { from: 'divine', to: 'chaos' };
   const [from, setFrom] = useState(defaults.from);
@@ -136,7 +138,7 @@ export function OverlayTools({ onOpenApp }: { onOpenApp: () => void }) {
               type="button"
               className="hud-macro"
               title={macro.hotkey ? `${macro.text} · hotkey ${macro.hotkey}` : macro.text}
-              onClick={() => void sendToGame(macro.text).then((res) => app.pushToast(res === 'sent' ? `Sent ${macro.text}` : res === 'copied' ? `Copied ${macro.text}` : 'Could not copy macro', res === 'failed' ? 'error' : 'success'))}
+              onClick={() => void sendToGame(macro.text).then((res) => pushToast(res === 'sent' ? `Sent ${macro.text}` : res === 'copied' ? `Copied ${macro.text}` : 'Could not copy macro', res === 'failed' ? 'error' : 'success'))}
             >
               <Send size={12} /> {macro.label}
             </button>

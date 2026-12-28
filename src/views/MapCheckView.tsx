@@ -28,6 +28,7 @@ import {
 import { SAMPLE_MAPS } from '../core/sampleItems';
 import { usePersistentState } from '../lib/storage';
 import { useApp } from '../state/AppContext';
+import { useToast } from '../state/ToastContext';
 
 const PROFILES: Array<{ id: MapProfile; label: string; hint: string }> = [
   { id: 'xp', label: 'XP / Leveling', hint: 'Danger mods + density and experience rewards' },
@@ -51,7 +52,8 @@ function severityClass(severity?: number, kind?: string): string {
 
 export function MapCheckView() {
   const app = useApp();
-  const { game, pushToast } = app;
+  const { game } = app;
+  const { pushToast } = useToast();
   const [text, setText] = useState('');
   const [draft, setDraft] = useState('');
   const [profile, setProfile] = usePersistentState<MapProfile>('map.profile', 'xp');

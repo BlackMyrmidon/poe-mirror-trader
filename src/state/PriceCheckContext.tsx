@@ -37,6 +37,8 @@ import type {
 } from '../core/types';
 import { api } from '../lib/api';
 import { useApp } from './AppContext';
+import { useToast } from './ToastContext';
+import { useTradeAuth } from './TradeAuthContext';
 
 export type CheckStage = 'idle' | 'parsing' | 'searching' | 'fetching' | 'done' | 'error';
 export type { ListingType } from '../core/types';
@@ -122,7 +124,9 @@ function errorMessage(error: unknown): string {
 
 export function PriceCheckProvider({ children }: { children: ReactNode }) {
   const app = useApp();
-  const { game, overview, settings, displayCurrencyFor, leagueFor, setGame, pushToast, tradeAuth } = app;
+  const { game, overview, settings, displayCurrencyFor, leagueFor, setGame } = app;
+  const { pushToast } = useToast();
+  const { tradeAuth } = useTradeAuth();
 
   const [rawText, setRawText] = useState('');
   const [parsed, setParsed] = useState<ParsedItem | null>(null);

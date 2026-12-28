@@ -1,8 +1,10 @@
-import { Search, SlidersHorizontal } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronRight, Search, SlidersHorizontal } from 'lucide-react';
 import { KIND_LABEL } from '../../core/constants';
 import { formatDerivedValue } from '../../core/equipmentFilters';
 import { cx } from '../../core/format';
 import type { StatFilter } from '../../core/types';
+import { AffixMeta } from '../AffixMeta';
 import { Spinner } from '../Feedback';
 
 export const TOLERANCE_OPTIONS = [75, 80, 85, 90, 100] as const;
@@ -31,8 +33,17 @@ export function HudAffixRanges({
   onUpdate: (key: string, patch: Partial<StatFilter>) => void;
   onApply: () => void;
 }) {
+  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
   const enabledCount = filters.filter((f) => f.enabled).length;
   const hasFilters = filters.length > 0;
+  const toggleExpanded = (key: string) => {
+    setExpandedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
   return (
     <section className={cx('hud-affixes', !hasFilters && 'hud-affixes--empty')} aria-label="Affix ranges">
@@ -101,6 +112,7 @@ export function HudAffixRanges({
                 const parsed = parseBound(raw);
                 if (parsed !== null) onUpdate(filter.key, { [field]: parsed });
               };
+              const expanded = expandedKeys.has(filter.key);
               return (
                 <div
                   key={filter.key}
@@ -109,6 +121,7 @@ export function HudAffixRanges({
                     filter.enabled && 'is-on',
                     filter.pseudo && 'is-pseudo',
                     filter.derived && 'is-derived',
+                    expanded && 'is-expanded',
                   )}
                 >
                   <input
@@ -131,6 +144,16 @@ export function HudAffixRanges({
                       </span>
                     )}
                     {tag && <span className={cx('hud-affix__tag', filter.pseudo && 'is-pseudo')}>{tag}</span>}
+                    <button
+                      type="button"
+                      className={cx('hud-affix__expand', expanded && 'is-open')}
+                      onClick={() => toggleExpanded(filter.key)}
+                      aria-expanded={expanded}
+                      aria-label={`${expanded ? 'Hide' : 'Show'} metadata for ${label}`}
+                      title={expanded ? 'Hide affix metadata' : 'Show affix metadata'}
+                    >
+                      <ChevronRight size={11} />
+                    </button>
                   </div>
                   <input
                     type="number"
@@ -181,6 +204,11 @@ export function HudAffixRanges({
                     aria-label={`${label} maximum`}
                     title={`Maximum ${label} (blank = no maximum, right-click to clear)`}
                   />
+                  {expanded && (
+                    <div className="hud-affix__meta">
+                      <AffixMeta filter={filter} />
+                    </div>
+                  )}
                 </div>
               );
             })}

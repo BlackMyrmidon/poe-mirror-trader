@@ -115,6 +115,9 @@ export interface StatFilter {
   /** For pseudo filters: canonical forms that count as a match in a listing. */
   pseudoCanonicals?: string[];
   tier?: string;
+  /** Advanced-copy metadata kept for the expandable affix details. */
+  affix?: string;
+  rollRange?: [number, number];
   /**
    * True for derived equipment-threshold options (Physical/Elemental DPS,
    * Armour, Evasion Rating, Energy Shield): shown grayed out and off by default

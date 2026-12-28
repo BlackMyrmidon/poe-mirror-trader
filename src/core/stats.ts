@@ -317,6 +317,8 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
       enabled: false,
       weight,
       tier: mod.tier,
+      ...(mod.affix ? { affix: mod.affix } : {}),
+      ...(mod.rollRange ? { rollRange: mod.rollRange } : {}),
     };
     if (!filter.min && filter.min !== 0) delete filter.min;
     explicitCandidates.push({ filter, canonical, mod, index: order++ });

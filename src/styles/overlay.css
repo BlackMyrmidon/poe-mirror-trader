@@ -251,7 +251,7 @@ html.overlay-window #root {
 /* ───────────────────────────── HUD ───────────────────────────── */
 
 .hud {
-  width: min(530px, 100%);
+  width: min(570px, 100%);
   max-height: calc(100vh - 24px);
   display: flex;
   flex-direction: column;
@@ -700,6 +700,56 @@ html.overlay-window #root {
 .hud-affix__tag.is-pseudo {
   color: #f2d18d;
   background: rgba(228, 179, 90, 0.15);
+}
+
+.hud-affix__expand {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.hud-affix__expand:hover {
+  color: var(--text-soft);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.hud-affix__expand svg {
+  transition: transform 0.15s ease;
+}
+
+.hud-affix__expand.is-open {
+  color: var(--gold-2);
+}
+
+.hud-affix__expand.is-open svg {
+  transform: rotate(90deg);
+}
+
+.hud-affix.is-expanded {
+  padding-bottom: 5px;
+}
+
+.hud-affix.is-derived:not(.is-on).is-expanded {
+  opacity: 1;
+}
+
+.hud-affix__meta {
+  grid-column: 2 / -1;
+  margin-top: 1px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--border);
 }
 
 .hud-affix__num {
@@ -1450,7 +1500,7 @@ html.overlay-window #root {
     font-size: 0.68rem;
   }
   /* Only the browser preview may grow past the viewport. The desktop overlay
-     window is 580 px wide (so it hits this media query) and must keep its
+     window is 620 px wide (so it hits this media query) and must keep its
      max-height so the HUD body scrolls instead of clipping on short monitors. */
   .overlay-root--preview .hud {
     max-height: none;

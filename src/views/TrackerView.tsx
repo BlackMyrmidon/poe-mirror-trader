@@ -107,10 +107,10 @@ export function TrackerView() {
   useEffect(() => {
     refresh();
     const onChange = () => refresh();
-    window.addEventListener('exile-trader:tracker-changed', onChange);
+    window.addEventListener('poe-mirror-trader:tracker-changed', onChange);
     window.addEventListener('storage', onChange);
     return () => {
-      window.removeEventListener('exile-trader:tracker-changed', onChange);
+      window.removeEventListener('poe-mirror-trader:tracker-changed', onChange);
       window.removeEventListener('storage', onChange);
     };
   }, []);
@@ -459,7 +459,7 @@ export function TrackerView() {
               }
               description={
                 tab === 'active'
-                  ? 'When a buyer whispers you, their offer lands here. Invite, trade and mark sold with one click, and Exile Trader records the sale.'
+                  ? 'When a buyer whispers you, their offer lands here. Invite, trade and mark sold with one click, and PoE Mirror Trader records the sale.'
                   : 'Trade activity for this league will show up here.'
               }
             >

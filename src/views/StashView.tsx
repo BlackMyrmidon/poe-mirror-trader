@@ -146,10 +146,10 @@ export function StashView() {
   useEffect(() => {
     refresh();
     const onChange = () => refresh();
-    window.addEventListener('exile-trader:stash-changed', onChange);
+    window.addEventListener('poe-mirror-trader:stash-changed', onChange);
     window.addEventListener('storage', onChange);
     return () => {
-      window.removeEventListener('exile-trader:stash-changed', onChange);
+      window.removeEventListener('poe-mirror-trader:stash-changed', onChange);
       window.removeEventListener('storage', onChange);
     };
   }, []);
@@ -650,7 +650,8 @@ export function StashView() {
                 <Info size={17} className="muted" />
               </div>
               <p className="offers-intro">
-                Path of Exile 2 does not expose a public stash API. Exile Trader values what can be valued reliably:
+                Path of Exile 2 does not expose a public stash API. PoE Mirror Trader values what can be valued
+                reliably:
               </p>
               <ul className="tip-list">
                 <li>

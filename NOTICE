@@ -1,14 +1,14 @@
-Exile Trader — third-party notices
+PoE Mirror Trader — third-party notices
 ==================================
 
-Exile Trader is an independent MIT-licensed project. It is not affiliated with
+PoE Mirror Trader is an independent MIT-licensed project. It is not affiliated with
 or endorsed by Grinding Gear Games or the projects listed below.
 
 API and format references
 -------------------------
 - Grinding Gear Games' public game output and trade API documentation define
   the clipboard item-text format, trade stat names and trade endpoints used by
-  Exile Trader. Exile Trader is an original implementation.
+  PoE Mirror Trader. PoE Mirror Trader is an original implementation.
 
 Bundled open-source packages
 ----------------------------

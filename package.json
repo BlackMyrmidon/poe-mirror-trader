@@ -1,12 +1,12 @@
 {
-  "name": "exile-trader",
+  "name": "poe-mirror-trader",
   "version": "0.6.0-rc.1",
   "private": true,
   "description": "Fast, ad-free Path of Exile 1 & 2 trade companion and overlay.",
   "type": "module",
   "main": "dist-electron/main.cjs",
   "license": "MIT",
-  "author": "Exile Trader contributors",
+  "author": "PoE Mirror Trader contributors",
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "tsc --noEmit && vite build && node scripts/build-electron.mjs --prod && node scripts/build-server.mjs",

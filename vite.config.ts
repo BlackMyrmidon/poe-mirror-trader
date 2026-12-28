@@ -2,9 +2,9 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { apiMiddleware } from './server/middleware';
 
-function exileTraderApi(): Plugin {
+function poeMirrorTraderApi(): Plugin {
   return {
-    name: 'exile-trader-api',
+    name: 'poe-mirror-trader-api',
     configureServer(server) {
       server.middlewares.use(apiMiddleware);
     },
@@ -15,7 +15,7 @@ function exileTraderApi(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), exileTraderApi()],
+  plugins: [react(), poeMirrorTraderApi()],
   server: {
     port: 5173,
     strictPort: true,

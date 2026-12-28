@@ -31,8 +31,8 @@ export function OverlayAlertsPane({
           title="No live watch on the overlay yet"
           description={
             <>
-              Check an item on the <strong>Price</strong> tab and press <strong>Watch</strong>. Exile Trader re-checks
-              the search every 15 seconds and alerts you here when a new listing appears.
+              Check an item on the <strong>Price</strong> tab and press <strong>Watch</strong>. PoE Mirror Trader
+              re-checks the search every 15 seconds and alerts you here when a new listing appears.
             </>
           }
         >

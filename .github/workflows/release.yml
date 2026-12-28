@@ -63,7 +63,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           shopt -s nullglob
-          files=(release/Exile-Trader-*.exe release/Exile-Trader-*.blockmap)
+          files=(release/PoE-Mirror-Trader-*.exe release/PoE-Mirror-Trader-*.blockmap)
           if [ ${#files[@]} -eq 0 ]; then
             echo "No release artifacts found in release/." >&2
             exit 1
@@ -76,7 +76,7 @@ jobs:
             gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
           else
             gh release create "$RELEASE_TAG" "${files[@]}" \
-              --title "Exile Trader $RELEASE_TAG" \
+              --title "PoE Mirror Trader $RELEASE_TAG" \
               --generate-notes \
               "${prerelease[@]}" \
               --verify-tag

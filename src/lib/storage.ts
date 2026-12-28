@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+// Legacy namespace retained so existing profiles keep their settings after the
+// PoE Mirror Trader rename.
 const PREFIX = 'exileTrader.v1.';
 
 export function readStored<T>(key: string, fallback: T): T {

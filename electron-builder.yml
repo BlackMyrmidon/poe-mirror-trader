@@ -1,6 +1,6 @@
-appId: dev.exiletrader.app
-productName: Exile Trader
-copyright: Copyright © 2026 Exile Trader contributors
+appId: dev.poemirrortrader.app
+productName: PoE Mirror Trader
+copyright: Copyright © 2026 PoE Mirror Trader contributors
 directories:
   output: release
   buildResources: build
@@ -22,16 +22,16 @@ win:
     - nsis
     - portable
   icon: build/icon.png
-  artifactName: Exile-Trader-${version}-${arch}.${ext}
+  artifactName: PoE-Mirror-Trader-${version}-${arch}.${ext}
 nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: Exile Trader
+  shortcutName: PoE Mirror Trader
 portable:
-  artifactName: Exile-Trader-${version}-portable.${ext}
+  artifactName: PoE-Mirror-Trader-${version}-portable.${ext}
 linux:
   target:
     - AppImage

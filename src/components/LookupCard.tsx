@@ -32,7 +32,7 @@ export function LookupCard({ item, error, hotkey, onClose, onOpen }: LookupCardP
         <div className="lookup-card__brand">
           <BrandMark size={26} />
           <div>
-            <div className="hud__title">EXILE TRADER</div>
+            <div className="hud__title">POE MIRROR TRADER</div>
             <div className="hud__sub">Look up item type{hotkey ? ` · ${hotkey}` : ''}</div>
           </div>
         </div>

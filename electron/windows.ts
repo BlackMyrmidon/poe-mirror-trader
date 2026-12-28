@@ -198,7 +198,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
       minWidth: 1040,
       minHeight: 680,
       show: false,
-      title: 'Exile Trader',
+      title: 'PoE Mirror Trader',
       icon,
       backgroundColor: '#0b0c11',
       autoHideMenuBar: true,
@@ -251,10 +251,10 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
         return;
       }
       tray = new Tray(icon);
-      tray.setToolTip('Exile Trader — PoE 1 & 2 trade overlay');
+      tray.setToolTip('PoE Mirror Trader — PoE 1 & 2 trade overlay');
       const menu = Menu.buildFromTemplate([
         {
-          label: 'Open Exile Trader',
+          label: 'Open PoE Mirror Trader',
           click: () => showMainWindow(),
         },
         {
@@ -263,7 +263,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
         },
         { type: 'separator' },
         {
-          label: 'Quit Exile Trader',
+          label: 'Quit PoE Mirror Trader',
           click: () => deps.onQuitRequested(),
         },
       ]);

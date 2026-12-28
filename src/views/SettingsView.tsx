@@ -211,7 +211,7 @@ export function SettingsView() {
     patch(next);
     if (!bridge) {
       pushToast(
-        'Hotkeys saved for the desktop app. Run Exile Trader as a desktop app to use them.',
+        'Hotkeys saved for the desktop app. Run PoE Mirror Trader as a desktop app to use them.',
         'info',
         'Saved for browser preview',
       );
@@ -351,7 +351,7 @@ export function SettingsView() {
             <p className="offers-intro">
               {bridge
                 ? 'Click a hotkey field and press the keys you want. The four desktop hotkeys are registered system-wide and only fire while Path of Exile (or the overlay) has focus.'
-                : 'Click a hotkey field and press the keys you want. They are saved now and registered once you run Exile Trader as the desktop app.'}
+                : 'Click a hotkey field and press the keys you want. They are saved now and registered once you run PoE Mirror Trader as the desktop app.'}
             </p>
             <div className="hotkey-editor">
               <HotkeyRow
@@ -410,7 +410,7 @@ export function SettingsView() {
               <div className="hotkey-reference__head">
                 <div>
                   <strong>All hotkeys</strong>
-                  <span>Every shortcut Exile Trader uses, including fixed in-game, overlay and macro keys.</span>
+                  <span>Every shortcut PoE Mirror Trader uses, including fixed in-game, overlay and macro keys.</span>
                 </div>
                 <button type="button" className="btn btn--ghost btn--sm" onClick={() => app.setView('toolbox')}>
                   <Wrench size={13} /> Edit macros in Toolbox
@@ -537,7 +537,7 @@ export function SettingsView() {
             </div>
             <p className="offers-intro">
               Sign in to pathofexile.com to use the trade site’s <strong>Travel to Hideout</strong> directly on Instant
-              Buyout listings. Exile Trader never sees your password: the official session stays in this app’s own
+              Buyout listings. PoE Mirror Trader never sees your password: the official session stays in this app’s own
               profile, is used only to fetch hideout tokens and send a travel request when you click{' '}
               <strong>Travel</strong>, and is cleared when you sign out.
             </p>
@@ -683,14 +683,14 @@ export function SettingsView() {
             <div className="panel__head panel__head--tight">
               <div>
                 <span className="eyebrow">About</span>
-                <h2>Exile Trader</h2>
+                <h2>PoE Mirror Trader</h2>
               </div>
               <EyeOff size={18} className="muted" />
             </div>
             <p className="offers-intro">
-              A fast, local-first Path of Exile 1 &amp; 2 trade companion. Exile Trader combines clipboard price checks,
-              market live watches, currency exchange, trade tracking, stash valuation, campaign routes and map checks in
-              one overlay — without ads, popups or telemetry.
+              A fast, local-first Path of Exile 1 &amp; 2 trade companion. PoE Mirror Trader combines clipboard price
+              checks, market live watches, currency exchange, trade tracking, stash valuation, campaign routes and map
+              checks in one overlay — without ads, popups or telemetry.
             </p>
             <ul className="tip-list">
               <li>
@@ -698,8 +698,8 @@ export function SettingsView() {
                 stats) and the documented poe.ninja economy API (exchange and stash overviews).
               </li>
               <li>
-                <strong>Independent project:</strong> Exile Trader is an original implementation and is not affiliated
-                with or endorsed by Grinding Gear Games.
+                <strong>Independent project:</strong> PoE Mirror Trader is an original implementation and is not
+                affiliated with or endorsed by Grinding Gear Games.
               </li>
               <li>
                 <strong>Price estimates are guidance, not guarantees.</strong> They are computed from live listings and

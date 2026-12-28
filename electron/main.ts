@@ -2,7 +2,7 @@ import { app, clipboard, ipcMain, shell } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import { uIOhook } from 'uiohook-napi';
-import { startExileTraderServer } from '../server/standalone';
+import { startPoeMirrorTraderServer } from '../server/standalone';
 import { ClientLogWatcher, type LogStatus } from './clientLog';
 import { createGameWatcher } from './gameWatcher';
 import {
@@ -50,6 +50,31 @@ const extraInfo: Record<string, unknown> = { logPath: null, logFound: false };
 const VITE_DEV_URL = process.env.VITE_DEV_SERVER_URL || '';
 
 // ───────────────────────────── Config ─────────────────────────────
+
+const LEGACY_USER_DATA_NAME = 'exile-trader';
+
+/**
+ * Preserve settings, hotkeys, Client.txt configuration and renderer storage
+ * from the pre-rename profile the first time PoE Mirror Trader starts.
+ */
+function migrateLegacyUserData(): void {
+  try {
+    const current = app.getPath('userData');
+    const defaultCurrent = path.join(app.getPath('appData'), app.getName());
+    // Only migrate the real profile, never a custom --user-data-dir (tests,
+    // portable test launches or development sandboxes).
+    if (path.resolve(current).toLowerCase() !== path.resolve(defaultCurrent).toLowerCase()) return;
+    const legacy = path.join(app.getPath('appData'), LEGACY_USER_DATA_NAME);
+    if (current === legacy || !fs.existsSync(legacy)) return;
+    const currentEmpty = !fs.existsSync(current) || fs.readdirSync(current).length === 0;
+    if (!currentEmpty) return;
+    fs.mkdirSync(path.dirname(current), { recursive: true });
+    fs.cpSync(legacy, current, { recursive: true });
+    console.log(`[config] Migrated legacy app data from ${legacy} to ${current}`);
+  } catch (error) {
+    console.warn('[config] Could not migrate legacy app data:', error);
+  }
+}
 
 function loadConfig(): void {
   try {
@@ -267,6 +292,7 @@ function setupIpc(): void {
 
 // ───────────────────────────── Startup ─────────────────────────────
 
+migrateLegacyUserData();
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
@@ -276,13 +302,13 @@ if (!gotLock) {
   });
 
   app.whenReady().then(async () => {
-    app.setAppUserModelId('dev.exiletrader.app');
+    app.setAppUserModelId('dev.poemirrortrader.app');
     loadConfig();
     setupIpc();
 
     if (!VITE_DEV_URL) {
       try {
-        const started = await startExileTraderServer({
+        const started = await startPoeMirrorTraderServer({
           staticDir: path.join(__dirname, '..', 'dist'),
           desktop: true,
           platform: process.platform,

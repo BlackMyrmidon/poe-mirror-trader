@@ -59,7 +59,7 @@ export function Sidebar() {
         <BrandMark size={36} />
         <div className="sidebar__brand-text">
           <div className="sidebar__brand-name">
-            EXILE <span>TRADER</span>
+            POE MIRROR <span>TRADER</span>
           </div>
           <div className="sidebar__brand-sub">PoE 1 &amp; 2 companion</div>
         </div>

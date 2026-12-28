@@ -29,7 +29,7 @@ export function loadOffers(): TradeOffer[] {
 
 export function saveOffers(offers: TradeOffer[]): void {
   writeStored(OFFERS_KEY, offers.slice(0, 300));
-  notify('exile-trader:tracker-changed');
+  notify('poe-mirror-trader:tracker-changed');
 }
 
 export function addOffer(offer: Omit<TradeOffer, 'id'> & { id?: string }): TradeOffer {
@@ -95,7 +95,7 @@ export function loadSales(): SaleEntry[] {
 
 export function saveSales(sales: SaleEntry[]): void {
   writeStored(SALES_KEY, sales.slice(0, 500));
-  notify('exile-trader:tracker-changed');
+  notify('poe-mirror-trader:tracker-changed');
 }
 
 export function addSale(sale: Omit<SaleEntry, 'id'>): SaleEntry {

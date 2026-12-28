@@ -1,6 +1,6 @@
-# Contributing to Exile Trader
+# Contributing to PoE Mirror Trader
 
-Thanks for taking a look at Exile Trader. The project is maintained as a local-first desktop app, and contributions should keep it fast, private and dependency-light.
+Thanks for taking a look at PoE Mirror Trader. The project is maintained as a local-first desktop app, and contributions should keep it fast, private and dependency-light.
 
 ## Before you start
 

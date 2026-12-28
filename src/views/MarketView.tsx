@@ -779,8 +779,8 @@ export function MarketView() {
               <div className="live-empty">
                 <BellRing size={22} />
                 <p>
-                  Start a live watch from any search. Exile Trader re-checks it every 15 seconds, dedupes results and
-                  fetches only new listings — with a soft chime and an inline alert.
+                  Start a live watch from any search. PoE Mirror Trader re-checks it every 15 seconds, dedupes results
+                  and fetches only new listings — with a soft chime and an inline alert.
                 </p>
                 <p className="muted">
                   No WebSocket or browser needed. One live watch stays well inside the search rate limit.

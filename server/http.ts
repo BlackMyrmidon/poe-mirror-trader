@@ -6,7 +6,7 @@ import type { RateLimitInfo, RateLimitRule } from '../src/core/types';
 export const BROWSER_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
-export const APP_UA = 'ExileTrader/0.2 (local desktop companion)';
+export const APP_UA = 'PoEMirrorTrader/0.2 (local desktop companion)';
 
 export class UpstreamError extends Error {
   status: number;

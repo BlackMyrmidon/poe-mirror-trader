@@ -20,6 +20,10 @@
     "package:win": "npm run build && electron-builder --win",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "node scripts/e2e-mocked.mjs",
+    "test:e2e:electron": "node scripts/e2e-electron.mjs",
+    "test:e2e:all": "npm run test:e2e && npm run test:e2e:electron",
+    "ci": "npm run typecheck && npm test && npm run build && npm run test:e2e",
     "smoke": "node scripts/smoke.mjs",
     "typecheck": "tsc --noEmit"
   },

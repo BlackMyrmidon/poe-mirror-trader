@@ -339,6 +339,22 @@ The suites cover item parsing (both games, advanced descriptions, corrupt/flags,
 
 An optional end-to-end browser smoke test is included: `npm run smoke` (Playwright + installed Edge/Chrome). It starts its own Vite server, exercises every view and prints page/console errors; it needs network access for live market steps.
 
+### Mocked E2E and CI
+
+The regression suite runs without network or trade-API rate limits:
+
+```bash
+npm run build            # required first: the suites run the built app
+npm run test:e2e         # browser UI: price check, derived DPS auto-search/link, seller modes, Craft of Exile, overlay (25 assertions)
+npm run test:e2e:electron # desktop shell: signed-out state, Settings account panel, safe login window title, travel rejection (9 assertions)
+npm run test:e2e:all     # both suites
+npm run ci               # typecheck + 103 unit tests + build + mocked browser E2E
+```
+
+- `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes, so it is deterministic and offline-safe. It uses Edge/Chrome locally or falls back to Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).
+- `scripts/e2e-electron.mjs` launches the built Electron app with a temporary profile and checks the desktop-only account/login-window behaviour with no real credentials.
+- GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, unit tests, build and the mocked browser E2E on Ubuntu, plus the Electron shell E2E on Windows for every push and pull request.
+
 ---
 
 ## Status & roadmap

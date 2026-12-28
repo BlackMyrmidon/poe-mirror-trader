@@ -174,8 +174,10 @@ Plain data for ten PoE 1 acts and six PoE 2 acts. Steps carry optional boss, rew
 ## Testing strategy
 
 - Unit suites run in Vitest (Node environment) with no network. Fixtures are realistic clipboard texts covering both games, including the 75–100% tolerance math used by the overlay’s affix range editor, lookup URL generation (wiki, item pages, class `#ModifiersCalc` rules, trade-site and seller URLs), Steam `libraryfolders.vdf` parsing, Instant Buyout normalization and Travel to Hideout response interpretation (success, in-demand confirmation, stale/expired session, rate limit).
-- End-to-end browser checks use Playwright against the installed Edge/Chrome. The optional `scripts/smoke.mjs` script loads the app, checks that the sample price check produces listings, navigates all views, runs Market/Tracker/Stash interactions and prints console errors.
-- Electron is exercised with Playwright’s `_electron` launcher against the dev server: verifying the bridge, log status and overlay window.
+- Mocked browser E2E (`scripts/e2e-mocked.mjs`, `npm run test:e2e`) starts the built standalone server on a random port and intercepts every `/api/*` trade/economy route with Playwright. It asserts adaptive currency, derived DPS/defence rows and auto-search query/link updates, seller modes, Instant Buyout badges/buttons, Craft of Exile copy/open, overlay auto-search, and no page errors — deterministic and offline.
+- Electron E2E (`scripts/e2e-electron.mjs`, `npm run test:e2e:electron`) launches the built app under Playwright’s `_electron` launcher with a temporary user profile and verifies signed-out travel rejection, the Settings account panel, the Sign in window title safety and clean auth reset after closing it.
+- The optional live smoke script `scripts/smoke.mjs` still exercises every view against real services when network access is available.
+- GitHub Actions `.github/workflows/ci.yml` runs typecheck, Vitest, build and mocked browser E2E on Ubuntu plus Electron E2E on Windows; `npm run ci` runs the local non-Electron subset.
 
 ## Security notes and trade-offs
 

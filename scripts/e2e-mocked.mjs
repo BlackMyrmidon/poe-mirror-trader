@@ -1,0 +1,273 @@
+// Regression suite with all trade/economy API calls mocked (no network, no
+// rate limits). Requires a production build (`npm run build`).
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+if (!fs.existsSync(path.join(root, 'dist', 'index.html')) || !fs.existsSync(path.join(root, 'dist-server', 'standalone.mjs'))) {
+  console.error('Run "npm run build" before the mocked E2E suite.');
+  process.exit(1);
+}
+
+const SOUL_SKEWER = `Item Class: Daggers
+Rarity: Rare
+Soul Skewer
+Ritual Dagger
+--------
+Quality: +20% (augmented)
+Physical Damage: 121-286 (augmented)
+Lightning Damage: 3-80 (lightning)
+Chaos Damage: 19-29 (chaos)
+Critical Hit Chance: 16.00%
+Attacks per Second: 1.70
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Tyrannical" (Tier: 2) — Damage, Physical, Attack }
+165(155-169)% increased Physical Damage`;
+
+let passed = 0;
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+  passed++;
+  console.log(`  ok  ${message}`);
+}
+
+async function startServer() {
+  const child = spawn(process.execPath, [path.join(root, 'dist-server', 'standalone.mjs')], {
+    cwd: root,
+    env: { ...process.env, PORT: '0', HOST: '127.0.0.1' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const url = await new Promise((resolve, reject) => {
+    let out = '';
+    const timer = setTimeout(() => reject(new Error(`Server did not start. Output: ${out}`)), 15000);
+    const onData = (chunk) => {
+      out += String(chunk);
+      const m = out.match(/running at (http:\/\/[^\s]+)/);
+      if (m) {
+        clearTimeout(timer);
+        resolve(m[1]);
+      }
+    };
+    child.stdout.on('data', onData);
+    child.stderr.on('data', (chunk) => {
+      out += String(chunk);
+    });
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`Server exited early (${code}). Output: ${out}`));
+    });
+  });
+  return { child, url };
+}
+
+async function launchBrowser() {
+  if (process.env.PLAYWRIGHT_CHANNEL) {
+    return chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL, headless: true });
+  }
+  for (const channel of ['msedge', 'chrome']) {
+    try {
+      return await chromium.launch({ channel, headless: true });
+    } catch {
+      // try next installed browser
+    }
+  }
+  return chromium.launch({ headless: true });
+}
+
+function mockListing(instant) {
+  return {
+    id: 'listing-1',
+    price: { amount: 100, currency: 'exalted' },
+    account: instant
+      ? { name: 'InstantSeller#4072', status: 'offline' }
+      : { name: 'PersonSeller#3152', ign: 'PersonSeller', status: 'online', league: 'Conquerors of Wraeclast' },
+    indexed: new Date().toISOString(),
+    whisper: instant ? undefined : '@PersonSeller Hi, I would like to buy your Soul Skewer listed for 100 exalted',
+    instant: instant || undefined,
+    fee: instant ? 4235 : undefined,
+    item: {
+      name: 'Soul Skewer',
+      typeLine: 'Ritual Dagger',
+      baseType: 'Ritual Dagger',
+      rarity: 'Rare',
+      ilvl: 80,
+      explicitMods: ['165% increased Physical Damage'],
+      implicitMods: [],
+      fracturedMods: [],
+      craftedMods: [],
+      desecratedMods: [],
+      enchantMods: [],
+      runeMods: [],
+      pseudoMods: [],
+      properties: [],
+      requirements: [],
+    },
+  };
+}
+
+const server = await startServer();
+const browser = await launchBrowser();
+const context = await browser.newContext({
+  viewport: { width: 1500, height: 1080 },
+  deviceScaleFactor: 1,
+  permissions: ['clipboard-read', 'clipboard-write'],
+});
+const page = await context.newPage();
+const pageErrors = [];
+page.on('pageerror', (e) => pageErrors.push(e.message));
+
+const searches = [];
+let seq = 0;
+let lastStatus = 'available';
+let lastListing = mockListing(true);
+
+await context.route('https://beta.craftofexile.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'Craft of Exile mock' }));
+await page.route('**/api/trade/stats*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ stats: [] }) }));
+await page.route('**/api/trade/items*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ baseTypes: [] }) }));
+await page.route('**/api/leagues*', (route) =>
+  route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      leagues: [
+        { id: 'Conquerors of Wraeclast', text: 'Conquerors of Wraeclast' },
+        { id: 'Standard', text: 'Standard' },
+      ],
+      source: 'mock',
+    }),
+  }),
+);
+await page.route('**/api/ninja/economy*', (route) =>
+  route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      kind: 'exchange',
+      game: 'poe2',
+      league: 'Conquerors of Wraeclast',
+      primary: 'divine',
+      secondary: 'chaos',
+      rates: { chaos: 20, exalted: 350 },
+      items: [
+        { id: 'divine', name: 'Divine Orb', primaryValue: 1, volumePrimaryValue: 0, sparkline: [], changePercent: 0 },
+        { id: 'chaos', name: 'Chaos Orb', primaryValue: 0.05, volumePrimaryValue: 0, sparkline: [], changePercent: 0 },
+        { id: 'exalted', name: 'Exalted Orb', primaryValue: 1 / 350, volumePrimaryValue: 0, sparkline: [], changePercent: 0 },
+      ],
+      fetchedAt: Date.now(),
+    }),
+  }),
+);
+await page.route('**/api/trade/search', async (route) => {
+  const body = JSON.parse(route.request().postData() || '{}');
+  seq++;
+  const id = `mockquery${seq}`;
+  lastStatus = body?.query?.query?.status?.option ?? 'available';
+  lastListing = mockListing(lastStatus === 'securable' || lastStatus === 'available');
+  searches.push({ id, body });
+  await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id, total: 1, result: ['listing-1'] }) });
+});
+await page.route('**/api/trade/fetch', async (route) => {
+  await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ listings: [lastListing] }) });
+});
+
+try {
+  console.log('Price Check: pseudo DPS auto-search and trade link');
+  await page.goto(`${server.url}/?view=price-check`, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(900);
+  await page.getByRole('button', { name: /Edit text/ }).click();
+  await page.locator('.paste-box textarea').fill(SOUL_SKEWER);
+  await page.getByRole('button', { name: /^Check item$/ }).click();
+  await page.waitForSelector('.filter-row.is-derived');
+  await page.waitForTimeout(250);
+  const derived = await page.evaluate(() =>
+    [...document.querySelectorAll('.filter-row.is-derived')].map((row) => ({
+      text: row.querySelector('.filter-row__text')?.textContent?.replace(/\s+/g, ' ').trim(),
+      contrib: row.querySelector('.filter-row__contrib')?.textContent?.trim(),
+      min: row.querySelector('input[type=number]')?.value,
+      checked: row.querySelector('input[type=checkbox]')?.checked,
+      opacity: getComputedStyle(row).opacity,
+    })),
+  );
+  assert(derived.length === 2, 'weapon shows Physical DPS and Elemental DPS rows');
+  assert(derived[0].text?.includes('= 345.95') && derived[0].min === '294', 'Physical DPS shows raw 345.95 with Quick min 294');
+  assert(/quality & mods incl/.test(derived[0].contrib || ''), 'Physical DPS contributor explains quality/modifiers are included');
+  assert(derived[1].text?.includes('= 70.55') && derived[1].min === '59.9', 'Elemental DPS shows raw 70.55 with Quick min 59.9');
+  assert(derived.every((row) => row.checked === false && row.opacity === '0.55'), 'derived rows start off and grayed out');
+  assert((await page.locator('.estimate-main').innerText()).includes('chaos'), 'adaptive currency shows small estimate in chaos');
+
+  const beforeToggle = searches.length;
+  await page.locator('.filter-row.is-derived').first().locator('input[type=checkbox]').check();
+  await page.waitForTimeout(500);
+  const afterToggle = searches.length;
+  const pdpsSearch = searches.at(-1)?.body?.query?.query?.filters?.equipment_filters?.filters?.pdps;
+  assert(afterToggle === beforeToggle + 1, 'ticking Physical DPS immediately runs one search');
+  assert(pdpsSearch?.min === 294, 'search request includes equipment_filters.filters.pdps.min = 294');
+  assert((await page.locator('.apply-btn').count()) === 0, 'no Apply click is needed for the derived toggle');
+  const tradeHref = await page.locator('a.trade-link-btn').getAttribute('href');
+  assert(Boolean(tradeHref && tradeHref.endsWith(`/${searches.at(-1).id}`)), 'Open on trade site link uses the new query id');
+  assert((await page.locator('.listing-card__amount').first().innerText()).includes('chaos'), 'listing card uses adaptive currency (chaos)');
+  assert((await page.locator('.listing-card__actions .btn').first().innerText()).includes('Seller'), 'instant listing shows Seller button');
+
+  console.log('Seller modes: In Person and Instant Buyout');
+  await page.locator('[aria-label="Seller listing type"] button', { hasText: /^Instant$/ }).click();
+  await page.waitForTimeout(500);
+  assert(searches.at(-1)?.body?.query?.query?.status?.option === 'securable', 'Instant mode sends status securable');
+  assert((await page.locator('.listing-card__actions .btn').first().innerText()).includes('Seller'), 'Instant listing card shows Seller');
+  assert((await page.locator('.mini-badge--instant').count()) === 1, 'Instant listing card shows instant fee badge');
+  await page.locator('[aria-label="Seller listing type"] button', { hasText: /^In Person$/ }).click();
+  await page.waitForTimeout(500);
+  assert(searches.at(-1)?.body?.query?.query?.status?.option === 'online', 'In Person mode sends status online');
+  assert((await page.locator('.listing-card__actions .btn').first().innerText()).includes('Whisper'), 'In Person listing card shows Whisper');
+  await page.locator('[aria-label="Seller listing type"] button', { hasText: /^Both$/ }).click();
+  await page.waitForTimeout(500);
+  assert(searches.at(-1)?.body?.query?.query?.status?.option === 'available', 'Both mode sends status available');
+
+  console.log('Craft of Exile copy button');
+  const popupPromise = context.waitForEvent('page', { timeout: 5000 });
+  await page.getByRole('button', { name: /Craft of Exile/ }).click();
+  const popup = await popupPromise;
+  assert(popup.url().startsWith('https://beta.craftofexile.com/?game=poe2'), 'Craft of Exile opens the PoE 2 beta site');
+  await popup.close().catch(() => undefined);
+  const clip = await page.evaluate(() => navigator.clipboard.readText());
+  assert(clip.includes('Rarity: Rare') && /\{[^}\n]*Modifier/.test(clip), 'Craft of Exile copies advanced item text with modifier metadata');
+
+  console.log('Overlay preview: derived DPS auto-search');
+  await page.goto(`${server.url}/?view=campaign`, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: /Preview overlay/ }).click();
+  await page.waitForTimeout(500);
+  await page.locator('.hud-actions button', { hasText: 'Paste text' }).click();
+  await page.locator('.hud-paste textarea').fill(SOUL_SKEWER);
+  await page.locator('.hud-paste button', { hasText: 'Check item' }).click();
+  await page.waitForSelector('.hud-affix.is-derived');
+  await page.waitForTimeout(300);
+  const hudBefore = await page.locator('.hud-tradelink a').getAttribute('href');
+  const overlaySearchCount = searches.length;
+  await page.locator('.hud-affix.is-derived').first().locator('input[type=checkbox]').check();
+  await page.waitForTimeout(500);
+  const hudAfter = await page.locator('.hud-tradelink a').getAttribute('href');
+  assert(searches.length === overlaySearchCount + 1, 'overlay derived toggle runs one immediate search');
+  assert(searches.at(-1)?.body?.query?.query?.filters?.equipment_filters?.filters?.pdps?.min === 294, 'overlay search sends pdps min 294');
+  assert(Boolean(hudBefore && hudAfter && hudBefore !== hudAfter && hudAfter.endsWith(`/${searches.at(-1).id}`)), 'overlay trade link updates to the new query');
+  const hudRow = await page.locator('.hud-affix.is-derived').first().evaluate((row) => ({
+    on: row.classList.contains('is-on'),
+    calc: row.querySelector('.hud-affix__calc')?.textContent?.trim(),
+  }));
+  assert(hudRow.on && hudRow.calc === '= 345.95', 'overlay derived row is on and shows raw calculated value');
+
+  assert(pageErrors.length === 0, 'no uncaught page errors');
+  console.log(`\nMocked E2E: ${passed} assertions passed.`);
+} catch (error) {
+  console.error('\nMocked E2E failed:', error instanceof Error ? error.message : error);
+  if (pageErrors.length) console.error('Page errors:', pageErrors);
+  process.exitCode = 1;
+} finally {
+  await context.close().catch(() => undefined);
+  await browser.close().catch(() => undefined);
+  server.child.kill();
+}

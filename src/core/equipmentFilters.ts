@@ -60,12 +60,17 @@ function derivedFilter(
   rawValue: number,
   contributors: string[],
 ): StatFilter | null {
-  // Floor so an "exact" (100%) threshold still includes the item itself.
-  // Round to 2 decimals first so 89.599999… -> 89.6 -> 89, not 88.
-  const value = Math.floor(Number(rawValue.toFixed(2)) + 1e-9);
+  const isDps = id === 'pdps' || id === 'edps';
+  // DPS keeps up to 2 decimals (e.g. 279.6) because the official trade filter
+  // accepts decimals; thresholds like Armour / Block stay whole numbers.
+  const value = isDps
+    ? Number(rawValue.toFixed(2))
+    : Math.floor(Number(rawValue.toFixed(2)) + 1e-9);
   if (!Number.isFinite(value) || value <= 0) return null;
   const factor = profile === 'quick' ? 0.85 : profile === 'broad' ? 0.65 : 1;
-  const min = Math.max(1, Math.floor(value * factor));
+  const min = isDps
+    ? Math.max(1, Math.floor(value * factor * 10 + 1e-9) / 10)
+    : Math.max(1, Math.floor(value * factor));
   const weaponFilter = id === 'pdps' || id === 'edps';
   const tradeGroup =
     item.game === 'poe2' ? 'equipment_filters' : weaponFilter ? 'weapon_filters' : 'armour_filters';

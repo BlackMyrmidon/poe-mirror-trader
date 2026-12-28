@@ -453,14 +453,21 @@ export function preferredMin(value: number | undefined, canonical: string, profi
  * pseudo sums use a straight percentage. `percent` is clamped to 1..100.
  */
 export function toleranceMinimum(
-  filter: Pick<StatFilter, 'value' | 'canonical' | 'pseudo'>,
+  filter: Pick<StatFilter, 'value' | 'canonical' | 'pseudo' | 'derived' | 'tradeFilterId'>,
   percent: number,
 ): number | undefined {
   if (filter.value == null) return undefined;
   const clamped = Math.min(100, Math.max(1, percent));
   const factor = clamped / 100;
   if (factor >= 1) return filter.value;
-  if (filter.pseudo) return Math.max(1, Math.floor(filter.value * factor));
+  if (filter.pseudo) {
+    // Derived DPS thresholds keep one decimal (e.g. 279.6 * 85% = 237.6);
+    // Armour / Evasion / Energy Shield / Block stay whole numbers.
+    if (filter.derived && (filter.tradeFilterId === 'pdps' || filter.tradeFilterId === 'edps')) {
+      return Math.max(1, Math.floor(filter.value * factor * 10 + 1e-9) / 10);
+    }
+    return Math.max(1, Math.floor(filter.value * factor));
+  }
   return suggestedMin(filter.value, filter.canonical, factor);
 }
 

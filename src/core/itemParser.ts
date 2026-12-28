@@ -149,7 +149,7 @@ function splitSections(text: string): string[][] {
 
 function stripPropertyAnnotations(value: string): string {
   return value
-    .replace(/\s*\((?:augmented|unmet|local|implicit|crafted|fractured|rune)\)\s*$/gi, '')
+    .replace(/\s*\((?:augmented|unmet|local|implicit|crafted|fractured|rune|fire|cold|lightning|chaos|physical|elemental)\)\s*$/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
 }

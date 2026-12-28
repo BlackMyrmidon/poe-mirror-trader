@@ -213,19 +213,39 @@ function releaseModifiers(includeCtrl = true): void {
   }
 }
 
+/**
+ * Send the game's "Copy Item (Advanced Descriptions)" shortcut, Ctrl+Alt+C.
+ * The advanced text carries tiers, affix names and roll ranges, which both
+ * improves matching and is what Craft of Exile's importer requires.
+ */
 async function simulateCopyItem(): Promise<void> {
   try {
     releaseModifiers(false);
     uIOhook.keyToggle(UiohookKey.Ctrl, 'down');
+    uIOhook.keyToggle(UiohookKey.Alt, 'down');
     await sleep(25);
     uIOhook.keyToggle(UiohookKey.C, 'down');
     await sleep(35);
     uIOhook.keyToggle(UiohookKey.C, 'up');
     await sleep(25);
+    uIOhook.keyToggle(UiohookKey.Alt, 'up');
     uIOhook.keyToggle(UiohookKey.Ctrl, 'up');
   } catch (error) {
-    console.warn('[keys] Could not simulate Ctrl+C:', error);
+    console.warn('[keys] Could not simulate Ctrl+Alt+C:', error);
+  } finally {
+    try {
+      uIOhook.keyToggle(UiohookKey.Alt, 'up');
+      uIOhook.keyToggle(UiohookKey.Ctrl, 'up');
+    } catch {
+      // ignore modifier cleanup failures
+    }
   }
+}
+
+async function copyHoveredItemText(): Promise<string> {
+  await simulateCopyItem();
+  await sleep(180);
+  return readClipboardSafe();
 }
 
 async function waitForGameFocus(timeoutMs: number): Promise<boolean> {
@@ -312,12 +332,9 @@ async function readClipboardSafe(): Promise<string> {
 }
 
 async function priceCheckHotkey(): Promise<void> {
-  // Copy the hovered item while the game still has focus, then show the overlay.
-  if (gameActive) {
-    await simulateCopyItem();
-    await sleep(160);
-  }
-  const text = await readClipboardSafe();
+  // Copy the hovered item (advanced Ctrl+Alt+C) while the game still has
+  // focus, then show the overlay.
+  const text = gameActive ? await copyHoveredItemText() : await readClipboardSafe();
   showOverlay();
   await waitForOverlayReady(2500);
   overlayWindow?.webContents.send('overlay:clipboard-item', { text, pinned: true, at: Date.now() });
@@ -330,13 +347,8 @@ async function priceCheckHotkey(): Promise<void> {
  */
 async function lookupHotkey(): Promise<void> {
   const overlayWasVisible = overlayVisible;
-  let fromGame = false;
-  if (gameActive && !overlayWasVisible) {
-    await simulateCopyItem();
-    await sleep(160);
-    fromGame = true;
-  }
-  const text = await readClipboardSafe();
+  const fromGame = gameActive && !overlayWasVisible;
+  const text = fromGame ? await copyHoveredItemText() : await readClipboardSafe();
   if (!overlayWasVisible) showOverlay();
   await waitForOverlayReady(2500);
   overlayWindow?.webContents.send('overlay:lookup-item', {

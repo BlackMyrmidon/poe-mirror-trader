@@ -43,6 +43,13 @@
   border-top: 1px solid var(--border);
 }
 
+.item-panel__footer-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .item-panel__links {
   display: flex;
   align-items: center;

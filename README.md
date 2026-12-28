@@ -69,7 +69,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (99 tests)
+# Unit tests (102 tests)
 npm test
 
 # Optional end-to-end browser smoke test (needs Edge or Chrome installed)
@@ -144,8 +144,18 @@ Price Check and the overlay affix editor append extra **PSEUDO** threshold rows 
 | `Chance to Block` (shields, targes, bucklers, foci, etc.) | **Chance to Block** (intrinsic block) | `block` |
 
 - The rows are **grayed out and ticked off by default** in every profile (including Exact Match) — they are never auto-enabled. Tick one (and press **Apply changes & search** in Price Check, or **Apply & search** in the overlay) to filter by that single number instead of many individual modifiers.
-- The value and suggested minimum are filled in automatically from the item (Quick ~85%, Broad ~65%, Exact 100%); edit min/max freely. The **75/80/85/90/100%** tolerance chips scale these thresholds exactly like other numeric filters (for example 25% block at 80% becomes min 20, and 100% stays 25).
+- **Accuracy / quality / attack speed:** DPS is calculated from the clipboard's already **quality- and modifier-adjusted hit damage** (`Physical Damage`, `Elemental Damage`, or the separate `Fire/Cold/Lightning Damage` lines) multiplied by the displayed `Attacks per Second`. A 20% quality weapon's shown hit damage already includes the quality bonus, so it is counted exactly once, not doubled; local attack-speed modifiers are already in the shown attacks-per-second value. For example, `177-289` physical at `1.20` APS → **279.6 Physical DPS**, and `39-75` cold at `1.20` APS → **68.4 Elemental DPS**.
+- DPS keeps up to 2 decimals (e.g. `279.6`); Quick ~85% / Broad ~65% / Exact 100% scaling keeps 1 decimal (e.g. `237.6` at Quick, `279.6` at Exact). Armour, Evasion, Energy Shield and Chance to Block are whole numbers. Edit min/max freely. The **75/80/85/90/100%** tolerance chips scale these thresholds exactly like other numeric filters (for example 25% block at 80% becomes min 20, and 100% stays 25).
 - Query routing follows the official trade API: PoE 2 sends `equipment_filters.filters.{pdps,edps,ar,ev,es,block}`; PoE 1 sends `weapon_filters.filters.{pdps,edps}` and `armour_filters.filters.{ar,ev,es,block}`. They are not mixed into `stats`.
+
+### Craft of Exile export
+
+The **Craft of Exile** button in the Price Check item panel footer and in the overlay action row:
+
+1. Copies the item's **advanced** text (modifier tiers, affix names and roll ranges) to the clipboard.
+2. Opens **https://beta.craftofexile.com/?game=poe2** for PoE 2 (PoE 1 opens `https://www.craftofexile.com/?game=poe1`). Paste into **Import an item**.
+
+`Ctrl + D` (price check) and `Ctrl + Q` (lookup) now copy the hovered item using the game's **Ctrl + Alt + C** advanced-description shortcut instead of plain Ctrl+C, so the captured item text is directly compatible with Craft of Exile and the parser has tier/roll metadata. If an item was pasted from a plain Ctrl+C copy, the button still copies what it has but shows a warning suggesting Ctrl+D in game for a Craft of Exile-compatible copy.
 
 ### Direct Travel to Hideout (optional sign-in)
 
@@ -294,7 +304,7 @@ For a deeper dive see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - **No ads, no telemetry, no analytics, no remote logging.** There is no Exile Trader server; your data stays on the machine running the app.
 - **GGG third-party policy friendly:** one key press produces at most one clipboard read or one chat line. Exile Trader never reads game memory, injects into the game process, automates gameplay or chains commands into one hotkey.
-- **Clipboard & `Client.txt` only.** `Ctrl + D` and `Ctrl + Q` simulate a single `Ctrl + C` on the hovered item, read the clipboard, then open the overlay. `F5` enters the single chat command `/hideout` (one key press, one chat line) only while the game is focused.
+- **Clipboard & `Client.txt` only.** `Ctrl + D` and `Ctrl + Q` simulate a single `Ctrl + Alt + C` (advanced item copy) on the hovered item, read the clipboard, then open the overlay. `F5` enters the single chat command `/hideout` (one key press, one chat line) only while the game is focused.
 - **Optional pathofexile.com sign-in for Travel to Hideout:** the official login page runs in a dedicated Electron window using an isolated persistent profile (`persist:poe-trade`). Exile Trader never sees your password. The session cookie never enters the renderer, settings, localStorage, logs or cache keys; it is handed to the local trade module only after `/api/profile` confirms the login, attached only to authenticated listing fetches and travel requests, and cleared by **Sign out**. Hideout tokens stay in main-process memory and are scoped to the signed-in session.
 - **`POESESSID` for stash import** (optional, PoE 1 stash import only) is typed by you, held in component state, forwarded only to `www.pathofexile.com` through the local backend for that request, and never written to disk, cache or logs.
 - **Renderer isolation:** Electron runs with `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`; only the explicit bridge in `electron/preload.ts` is exposed.
@@ -307,11 +317,11 @@ If the trade site shows a bot-check page, open <https://www.pathofexile.com/trad
 ## Testing
 
 ```bash
-npm test          # 99 unit tests, no network required
+npm test          # 102 unit tests, no network required
 npm run typecheck
 ```
 
-The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), Magic base-type resolution (including `Prospero's Coin` and appended affix names), adaptive price denominations (divine/chaos/exalted/regal ladders), seller status modes and Instant Buyout normalization, seller-page trade URLs, Travel to Hideout response handling (success, in-demand confirmation, stale/expired session), pseudo DPS / defence / block threshold derivation and query routing, stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
+The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), Magic base-type resolution (including `Prospero's Coin` and appended affix names), adaptive price denominations (divine/chaos/exalted/regal ladders), seller status modes and Instant Buyout normalization, seller-page trade URLs, Travel to Hideout response handling (success, in-demand confirmation, stale/expired session), pseudo DPS / defence / block threshold derivation and query routing (including quality-adjusted hit damage, attack speed, element lines and decimal scaling), Craft of Exile copy helpers, stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
 
 An optional end-to-end browser smoke test is included: `npm run smoke` (Playwright + installed Edge/Chrome). It starts its own Vite server, exercises every view and prints page/console errors; it needs network access for live market steps.
 
@@ -319,14 +329,14 @@ An optional end-to-end browser smoke test is included: `npm run smoke` (Playwrig
 
 ## Status & roadmap
 
-Version **0.5.0** implements the full main workflow, including opt-in pseudo **Physical DPS / Elemental DPS**, **Armour / Evasion Rating / Energy Shield** and **Chance to Block** thresholds, optional pathofexile.com sign-in with direct **Travel to Hideout** on Instant Buyout listings, In Person / Instant Buyout seller modes with seller-page fallback links, editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, Magic item base-type resolution, adaptive currency denominations for estimates and listings, a system tray icon with close-to-tray dashboard behaviour, simultaneous standalone + Steam `Client.txt` detection for both games, `Ctrl + Q` Wiki / PoE2DB lookup links, a built-in `F5` hideout teleport and visible trade-site links. Honest notes on scope:
+Version **0.5.1** implements the full main workflow, including accurate opt-in pseudo **Physical DPS / Elemental DPS**, **Armour / Evasion Rating / Energy Shield** and **Chance to Block** thresholds, one-click **Craft of Exile** copy/open with advanced `Ctrl+Alt+C` item text, optional pathofexile.com sign-in with direct **Travel to Hideout** on Instant Buyout listings, In Person / Instant Buyout seller modes with seller-page fallback links, editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, Magic item base-type resolution, adaptive currency denominations for estimates and listings, a system tray icon with close-to-tray dashboard behaviour, simultaneous standalone + Steam `Client.txt` detection for both games, `Ctrl + Q` Wiki / PoE2DB lookup links, a built-in `F5` hideout teleport and visible trade-site links. Honest notes on scope:
 
 - **Instant estimates are live-listing based**, not a trained sale-history model. There is no public sale-history API for rare items, so Exile Trader shows the evidence (listings, range, modifier factors) instead of hiding it behind a single opaque number.
 - **No OCR / image recognition.** PoE 2 Well of Souls, Expedition Logbooks and Ritual Favours scanning are not included; they need reliable screenshot capture and per-patch image models.
 - **Service Board** is not included; it requires a moderated backend and provider reputation data.
 - **Live Watch uses polling every 15 seconds** rather than the private trade-site WebSocket. It is deliberately rate-limit friendly and works without cookies.
 - **PoE 2 has no public stash API**, so Stash Tracker for PoE 2 relies on Price Check / manual entries rather than automatic tab imports.
-- **Localization** is English-only in 0.5.0.
+- **Localization** is English-only in 0.5.1.
 - Planned: multi-language item parser (the parser is string-based and ready for translations), saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional account login for private leagues, and a signed release pipeline.
 
 ---

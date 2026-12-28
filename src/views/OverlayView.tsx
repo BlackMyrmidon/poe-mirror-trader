@@ -76,6 +76,7 @@ import type {
 import { parseWhisperLine, offerFromWhisper, defaultMacros } from '../core/whisper';
 import { api, liveEventsUrl } from '../lib/api';
 import { copyText, playAlertTone, readClipboardText, sendToGame } from '../lib/clipboard';
+import { copyItemForCraftOfExile, looksLikeAdvancedItemText } from '../lib/craft';
 import { desktop } from '../lib/desktop';
 import { openExternalUrl } from '../lib/external';
 import { readStored } from '../lib/storage';
@@ -599,6 +600,29 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     await checkItem(text);
   }
 
+  async function copyForCraft() {
+    const item = parsed;
+    if (!item) return;
+    const { copied, url } = await copyItemForCraftOfExile(item.rawText, item.game);
+    if (!copied) {
+      app.pushToast('Could not copy the item text to the clipboard.', 'error', 'Craft of Exile');
+      return;
+    }
+    if (looksLikeAdvancedItemText(item.rawText) || item.mods.length === 0) {
+      app.pushToast(
+        `Copied advanced item text — paste it into Craft of Exile → Import an item at ${url.replace(/^https?:\/\//, '').split('?')[0]}.`,
+        'success',
+        'Craft of Exile',
+      );
+    } else {
+      app.pushToast(
+        'Copied item text, but it looks like a plain Ctrl+C copy. Hover the item in-game and press Ctrl+D (now uses Ctrl+Alt+C) for a Craft of Exile-compatible copy.',
+        'warning',
+        'Craft of Exile',
+      );
+    }
+  }
+
   async function whisperListing(listing: PricedListing) {
     if (!parsed) return;
     if (!listing.whisper && !listing.price) {
@@ -850,6 +874,15 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                   }}
                 >
                   <Sparkles size={14} /> Sample
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--outline btn--sm"
+                  onClick={() => void copyForCraft()}
+                  disabled={!parsed}
+                  title="Copy advanced item text (Ctrl+Alt+C) and open Craft of Exile — paste it into Import an item"
+                >
+                  <Copy size={14} /> Craft of Exile
                 </button>
                 <label
                   className="hud-seller-filter"

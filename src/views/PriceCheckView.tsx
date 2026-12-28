@@ -40,6 +40,7 @@ import type { ModImpact } from '../core/pricing';
 import { SAMPLE_ITEMS } from '../core/sampleItems';
 import type { ExchangeOverview, ParsedItem, ProfileId, StatFilter } from '../core/types';
 import { copyText, readClipboardText, sendToGame } from '../lib/clipboard';
+import { copyItemForCraftOfExile, looksLikeAdvancedItemText } from '../lib/craft';
 import { addTrackedStashItem } from '../lib/stash';
 import { offerFromListing, addOffer } from '../lib/tracker';
 import { useApp } from '../state/AppContext';
@@ -128,6 +129,28 @@ export function PriceCheckView() {
     );
   };
 
+  const copyForCraft = async () => {
+    if (!parsed) return;
+    const { copied, url } = await copyItemForCraftOfExile(parsed.rawText, parsed.game);
+    if (!copied) {
+      app.pushToast('Could not copy the item text to the clipboard.', 'error', 'Craft of Exile');
+      return;
+    }
+    if (looksLikeAdvancedItemText(parsed.rawText) || parsed.mods.length === 0) {
+      app.pushToast(
+        `Copied advanced item text — paste it into Craft of Exile → Import an item at ${url.replace(/^https?:\/\//, '').split('?')[0]}.`,
+        'success',
+        'Craft of Exile',
+      );
+    } else {
+      app.pushToast(
+        'Copied item text, but it looks like a plain Ctrl+C copy. Hover the item in-game and press Ctrl+D (now uses Ctrl+Alt+C) for a Craft of Exile-compatible copy.',
+        'warning',
+        'Craft of Exile',
+      );
+    }
+  };
+
   const activeOverviewForCurrency = activeOverview;
 
   return (
@@ -151,6 +174,7 @@ export function PriceCheckView() {
             onSample={(text) => pc.checkItem(text)}
             onClear={pc.clear}
             onAddToStash={addToStash}
+            onCopyForCraft={() => void copyForCraft()}
             currentGame={app.game}
             onSwitchGame={() => parsed && app.setGame(parsed.game)}
           />
@@ -261,6 +285,7 @@ function ItemPanel({
   onSample,
   onClear,
   onAddToStash,
+  onCopyForCraft,
   onSwitchGame,
 }: {
   parsed: ParsedItem | null;
@@ -280,6 +305,7 @@ function ItemPanel({
   onSample: (text: string) => void;
   onClear: () => void;
   onAddToStash: () => void;
+  onCopyForCraft: () => void;
   onSwitchGame: () => void;
 }) {
   const samples = SAMPLE_ITEMS[currentGame];
@@ -407,15 +433,25 @@ function ItemPanel({
 
       {parsed && (
         <div className="item-panel__footer">
-          <button
-            type="button"
-            className="btn btn--outline btn--sm"
-            onClick={onAddToStash}
-            disabled={!canAddToStash}
-            title={canAddToStash ? 'Save this item and its estimated value to your Stash Tracker' : 'Wait for an estimate first'}
-          >
-            <Boxes size={14} /> {justAdded ? 'Added to stash' : 'Add to stash'}
-          </button>
+          <div className="item-panel__footer-actions">
+            <button
+              type="button"
+              className="btn btn--outline btn--sm"
+              onClick={onAddToStash}
+              disabled={!canAddToStash}
+              title={canAddToStash ? 'Save this item and its estimated value to your Stash Tracker' : 'Wait for an estimate first'}
+            >
+              <Boxes size={14} /> {justAdded ? 'Added to stash' : 'Add to stash'}
+            </button>
+            <button
+              type="button"
+              className="btn btn--outline btn--sm"
+              onClick={onCopyForCraft}
+              title="Copy advanced item text (Ctrl+Alt+C) and open Craft of Exile — paste it into Import an item"
+            >
+              <Copy size={14} /> Craft of Exile
+            </button>
+          </div>
           <div className="item-panel__links">
             {buildLookupLinks(parsed).map((link) => (
               <a

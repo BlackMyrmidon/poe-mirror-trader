@@ -62,14 +62,14 @@ describe('equipment threshold filters (pseudo DPS / defences)', () => {
     expect(derived.map((f) => f.text)).toEqual(['Physical DPS', 'Elemental DPS']);
     expect(derived.every((f) => f.derived && f.pseudo && !f.enabled)).toBe(true);
     const phys = derived.find((f) => f.tradeFilterId === 'pdps')!;
-    // (40+120)/2 * 1.60 = 128
+    // (40+120)/2 * 1.60 = 128; DPS keeps a decimal (128 * 0.85 = 108.8)
     expect(phys.value).toBe(128);
-    expect(phys.min).toBe(Math.floor(128 * 0.85));
+    expect(phys.min).toBe(108.8);
     expect(phys.tradeGroup).toBe('equipment_filters');
     const ele = derived.find((f) => f.tradeFilterId === 'edps')!;
     // ((10+20)/2 + (30+50)/2) * 1.60 = 55 * 1.60 = 88
     expect(ele.value).toBe(88);
-    expect(ele.min).toBe(Math.floor(88 * 0.85));
+    expect(ele.min).toBe(74.8);
     expect(ele.contributors?.[0]).toMatch(/10–20, 30–50 elemental damage × 1\.6 attacks per second/);
   });
 
@@ -92,10 +92,11 @@ describe('equipment threshold filters (pseudo DPS / defences)', () => {
     const item = parseItem(POE2_WEAPON);
     const built = buildStatFilters(item, [], 'quick');
     const scaled = applyTolerance(built.filters, 80);
-    expect(scaled.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(Math.floor(128 * 0.8));
-    expect(scaled.find((f) => f.tradeFilterId === 'edps')?.min).toBe(Math.floor(88 * 0.8));
+    expect(scaled.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(102.4);
+    expect(scaled.find((f) => f.tradeFilterId === 'edps')?.min).toBe(70.4);
     const exact = applyTolerance(built.filters, 100);
     expect(exact.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(128);
+    expect(exact.find((f) => f.tradeFilterId === 'edps')?.min).toBe(88);
   });
 
   it('sends enabled DPS options as PoE 2 equipment_filters thresholds, not stats', () => {
@@ -106,8 +107,8 @@ describe('equipment threshold filters (pseudo DPS / defences)', () => {
     );
     const query = buildTradeQuery(item, enabled, { profile: 'quick' });
     const filters = query.query.filters as any;
-    expect(filters.equipment_filters.filters.pdps).toEqual({ min: Math.floor(128 * 0.85) });
-    expect(filters.equipment_filters.filters.edps).toEqual({ min: Math.floor(88 * 0.85) });
+    expect(filters.equipment_filters.filters.pdps).toEqual({ min: 108.8 });
+    expect(filters.equipment_filters.filters.edps).toEqual({ min: 74.8 });
     expect(query.query.stats[0].filters).toEqual([]);
     // Editable max values are passed through too.
     const withMax = enabled.map((f) =>
@@ -121,8 +122,59 @@ describe('equipment threshold filters (pseudo DPS / defences)', () => {
     const item = parseItem(POE2_ELEMENTAL_WEAPON);
     const derived = deriveEquipmentFilters(item, 'quick');
     expect(derived.map((f) => f.text)).toEqual(['Elemental DPS']);
-    // (33+66)/2 * 1.50 = 74.25 -> 74
-    expect(derived[0].value).toBe(74);
+    // (33+66)/2 * 1.50 = 74.25 (two decimals kept)
+    expect(derived[0].value).toBe(74.25);
+    expect(derived[0].min).toBe(63.1);
+  });
+
+  it('uses quality-adjusted hit damage and displayed attack speed (no double quality)', () => {
+    // Real-format PoE 2 clipboard example: Quality +14% is already reflected in
+    // the displayed 177-289 Physical Damage; 233 avg * 1.20 aps = 279.6 PDPS,
+    // 57 avg Cold * 1.20 aps = 68.4 EDPS.
+    const item = parseItem(`Item Class: Bows
+Rarity: Rare
+Brood Fletch
+Expert Composite Bow
+--------
+Quality: +14% (augmented)
+Physical Damage: 177-289 (augmented)
+Cold Damage: 39-75 (augmented)
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.20
+--------
+Item Level: 76`);
+    expect(item.properties.find((p) => p.label === 'Quality')?.value).toBe('+14%');
+    expect(item.properties.find((p) => p.label === 'Physical Damage')?.value).toBe('177-289');
+    expect(item.properties.find((p) => p.label === 'Cold Damage')?.value).toBe('39-75');
+    const derived = deriveEquipmentFilters(item, 'exact');
+    const phys = derived.find((f) => f.tradeFilterId === 'pdps')!;
+    const ele = derived.find((f) => f.tradeFilterId === 'edps')!;
+    expect(phys.value).toBe(279.6);
+    expect(phys.min).toBe(279.6);
+    expect(phys.contributors?.[0]).toBe('177–289 physical damage × 1.2 attacks per second');
+    expect(ele.value).toBe(68.4);
+    expect(ele.contributors?.[0]).toBe('39–75 elemental damage × 1.2 attacks per second');
+    // Quick scaling keeps one decimal: 279.6 * 85% = 237.66 -> 237.6.
+    const quick = deriveEquipmentFilters(item, 'quick');
+    expect(quick.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(237.6);
+    expect(quick.find((f) => f.tradeFilterId === 'edps')?.min).toBe(58.1);
+    // Lightning/Fire damage lines with element annotations are also counted.
+    const lightning = parseItem(`Item Class: Bows
+Rarity: Rare
+Doom Arc
+Composite Bow
+--------
+Physical Damage: 20-40 (augmented)
+Fire Damage: 4-8 (fire)
+Lightning Damage: 6-18 (lightning)
+Attacks per Second: 1.20
+--------
+Item Level: 80`);
+    expect(lightning.properties.find((p) => p.label === 'Lightning Damage')?.value).toBe('6-18');
+    const dual = deriveEquipmentFilters(lightning, 'exact');
+    // Fire avg 6 + Lightning avg 12 = 18 * 1.2 = 21.6 EDPS; phys 30 * 1.2 = 36 PDPS
+    expect(dual.find((f) => f.tradeFilterId === 'pdps')?.value).toBe(36);
+    expect(dual.find((f) => f.tradeFilterId === 'edps')?.value).toBe(21.6);
   });
 
   it('derives Armour, Evasion Rating and Energy Shield and routes PoE 1 filters correctly', () => {

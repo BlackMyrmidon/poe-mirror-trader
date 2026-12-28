@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { withResolvedBaseType } from '../core/baseTypes';
-import { tradeWebUrl } from '../core/constants';
+import { DEFAULT_LISTING_AGE, tradeWebUrl } from '../core/constants';
 import { findExchangeMatch } from '../core/format';
 import { parseItem } from '../core/itemParser';
 import {
@@ -17,6 +17,7 @@ import { buildTradeQuery } from '../core/tradeQuery';
 import type {
   ExchangeItem,
   GameId,
+  ListingAge,
   ListingType,
   ParsedItem,
   ProfileId,
@@ -32,7 +33,7 @@ import { useToast } from './ToastContext';
 import { useTradeAuth } from './TradeAuthContext';
 
 export type CheckStage = 'idle' | 'parsing' | 'searching' | 'fetching' | 'done' | 'error';
-export type { ListingType } from '../core/types';
+export type { ListingAge, ListingType } from '../core/types';
 
 interface PriceCheckContextValue {
   rawText: string;
@@ -40,6 +41,7 @@ interface PriceCheckContextValue {
   parseError: string | null;
   profile: ProfileId;
   listingType: ListingType;
+  listingAge: ListingAge;
   filters: StatFilter[];
   unmatched: UnmatchedMod[];
   rawListings: TradeListing[];
@@ -59,6 +61,7 @@ interface PriceCheckContextValue {
   selectProfile: (profile: ProfileId) => Promise<void>;
   updateFilter: (key: string, patch: Partial<StatFilter>) => void;
   selectListingType: (type: ListingType) => Promise<void>;
+  selectListingAge: (age: ListingAge) => Promise<void>;
   runSearch: () => Promise<void>;
   loadMore: () => Promise<void>;
   clear: () => void;
@@ -124,6 +127,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
   const [parseError, setParseError] = useState<string | null>(null);
   const [profile, setProfile] = useState<ProfileId>(settings.defaultProfile ?? 'quick');
   const [listingType, setListingType] = useState<ListingType>('available');
+  const [listingAge, setListingAge] = useState<ListingAge>(DEFAULT_LISTING_AGE);
   const [filters, setFilters] = useState<StatFilter[]>([]);
   const [unmatched, setUnmatched] = useState<UnmatchedMod[]>([]);
   const [rawListings, setRawListings] = useState<TradeListing[]>([]);
@@ -139,6 +143,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
   const filtersRef = useRef<StatFilter[]>([]);
   const profileRef = useRef<ProfileId>(profile);
   const listingTypeRef = useRef<ListingType>(listingType);
+  const listingAgeRef = useRef<ListingAge>(listingAge);
   const resultIdsRef = useRef<string[]>([]);
   const runToken = useRef(0);
   const didAutoLoad = useRef(false);
@@ -191,6 +196,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       filterList: StatFilter[],
       activeProfile: ProfileId,
       activeListingType: ListingType,
+      activeListingAge: ListingAge,
       token: number,
     ) => {
       if (item.rarity === 'currency' || item.category === 'currency') {
@@ -210,6 +216,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
         const query = buildTradeQuery(item, filterList, {
           profile: activeProfile,
           listingType: activeListingType,
+          listingAge: activeListingAge,
         });
         const res = await api.search({ game: item.game, league: leagueFor(item.game), query });
         if (token !== runToken.current) return;
@@ -291,7 +298,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
         setFilters(built.filters);
         filtersRef.current = built.filters;
         setUnmatched(built.unmatched);
-        await runSearchInternal(item, built.filters, nextProfile, listingTypeRef.current, token);
+        await runSearchInternal(item, built.filters, nextProfile, listingTypeRef.current, listingAgeRef.current, token);
       } catch (err) {
         if (token !== runToken.current) return;
         setError(errorMessage(err));
@@ -317,7 +324,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
         setFilters(built.filters);
         filtersRef.current = built.filters;
         setUnmatched(built.unmatched);
-        await runSearchInternal(item, built.filters, nextProfile, listingTypeRef.current, token);
+        await runSearchInternal(item, built.filters, nextProfile, listingTypeRef.current, listingAgeRef.current, token);
       } catch (err) {
         if (token !== runToken.current) return;
         setError(errorMessage(err));
@@ -342,7 +349,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
         const item = parsedRef.current;
         if (item && item.rarity !== 'currency' && item.category !== 'currency') {
           const token = ++runToken.current;
-          void runSearchInternal(item, next, profileRef.current, listingTypeRef.current, token);
+          void runSearchInternal(item, next, profileRef.current, listingTypeRef.current, listingAgeRef.current, token);
         }
         return;
       }
@@ -355,13 +362,29 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
     const item = parsedRef.current;
     if (!item) return;
     const token = ++runToken.current;
-    await runSearchInternal(item, filtersRef.current, profileRef.current, listingTypeRef.current, token);
+    await runSearchInternal(
+      item,
+      filtersRef.current,
+      profileRef.current,
+      listingTypeRef.current,
+      listingAgeRef.current,
+      token,
+    );
   }, [runSearchInternal]);
 
   const selectListingType = useCallback(
     async (type: ListingType) => {
       listingTypeRef.current = type;
       setListingType(type);
+      await runSearch();
+    },
+    [runSearch],
+  );
+
+  const selectListingAge = useCallback(
+    async (age: ListingAge) => {
+      listingAgeRef.current = age;
+      setListingAge(age);
       await runSearch();
     },
     [runSearch],
@@ -456,6 +479,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       parseError,
       profile,
       listingType,
+      listingAge,
       filters,
       unmatched,
       rawListings,
@@ -475,6 +499,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       selectProfile,
       updateFilter,
       selectListingType,
+      selectListingAge,
       runSearch,
       loadMore,
       clear,
@@ -486,6 +511,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       parseError,
       profile,
       listingType,
+      listingAge,
       filters,
       unmatched,
       rawListings,
@@ -505,6 +531,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       selectProfile,
       updateFilter,
       selectListingType,
+      selectListingAge,
       runSearch,
       loadMore,
       clear,

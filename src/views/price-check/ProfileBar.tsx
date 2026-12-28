@@ -1,24 +1,28 @@
 import { RefreshCw } from 'lucide-react';
-import { LISTING_TYPES, PROFILES } from '../../core/constants';
+import { LISTING_AGES, LISTING_TYPES, PROFILES } from '../../core/constants';
 import { cx } from '../../core/format';
-import type { ProfileId } from '../../core/types';
+import type { ListingAge, ProfileId } from '../../core/types';
 import type { ListingType } from '../../state/PriceCheckContext';
 
 export function ProfileBar({
   profile,
   listingType,
+  listingAge,
   busy,
   isDirty,
   onProfile,
   onListingType,
+  onListingAge,
   onRefresh,
 }: {
   profile: ProfileId;
   listingType: ListingType;
+  listingAge: ListingAge;
   busy: boolean;
   isDirty: boolean;
   onProfile: (profile: ProfileId) => void;
   onListingType: (type: ListingType) => void;
+  onListingAge: (age: ListingAge) => void;
   onRefresh: () => void;
 }) {
   const activeProfile = PROFILES.find((p) => p.id === profile);
@@ -56,6 +60,21 @@ export function ProfileBar({
             </button>
           ))}
         </div>
+        <label className="inline-select profile-bar__age" title="Hide listings older than the selected age">
+          <span>Listed</span>
+          <select
+            value={listingAge}
+            onChange={(e) => onListingAge(e.target.value as ListingAge)}
+            disabled={busy}
+            aria-label="Listing age"
+          >
+            {LISTING_AGES.map((age) => (
+              <option key={age.id} value={age.id} title={age.hint}>
+                {age.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <button
           type="button"
           className="icon-btn"

@@ -3,6 +3,9 @@ export type GameId = 'poe1' | 'poe2';
 /** Trade-site seller status options: In Person, Instant Buyout, both, or any. */
 export type ListingType = 'online' | 'securable' | 'available' | 'any';
 
+/** Trade-site "Listed" age options. `any` ignores the age of the post. */
+export type ListingAge = '1hour' | '3hours' | '12hours' | '1day' | '3days' | '1week' | 'any';
+
 export type Rarity = 'normal' | 'magic' | 'rare' | 'unique' | 'currency' | 'gem' | 'divination' | 'quest' | 'other';
 
 export type ModKind =

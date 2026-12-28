@@ -281,6 +281,34 @@ try {
   await page.waitForTimeout(500);
   assert(searches.at(-1)?.body?.query?.query?.status?.option === 'available', 'Both mode sends status available');
 
+  console.log('Listed age filter');
+  const ageSelect = page.getByLabel('Listing age');
+  const ageOptions = await ageSelect.locator('option').allTextContents();
+  assert(ageOptions.join(',') === '1h,3h,12h,1d,3d,7d,Any', 'listed age offers 1h, 3h, 12h, 1d, 3d, 7d and Any');
+  assert(
+    (await ageSelect.inputValue()) === '12hours' &&
+      searches.every((s) => s.body?.query?.query?.filters?.trade_filters?.filters?.indexed?.option === '12hours'),
+    'price check searches default to listings no older than 12h',
+  );
+  await ageSelect.selectOption('1hour');
+  await page.waitForTimeout(500);
+  assert(
+    searches.at(-1)?.body?.query?.query?.filters?.trade_filters?.filters?.indexed?.option === '1hour',
+    'selecting 1h re-runs the search with a 1hour index filter',
+  );
+  await ageSelect.selectOption('1week');
+  await page.waitForTimeout(500);
+  assert(
+    searches.at(-1)?.body?.query?.query?.filters?.trade_filters?.filters?.indexed?.option === '1week',
+    'selecting 7d sends the 1week index filter',
+  );
+  await ageSelect.selectOption('any');
+  await page.waitForTimeout(500);
+  assert(
+    searches.at(-1)?.body?.query?.query?.filters?.trade_filters?.filters?.indexed === undefined,
+    'selecting Any ignores listing age',
+  );
+
   console.log('Craft of Exile copy button');
   const popupPromise = context.waitForEvent('page', { timeout: 5000 });
   await page.getByRole('button', { name: /Craft of Exile/ }).click();
@@ -328,6 +356,23 @@ try {
       calc: row.querySelector('.hud-affix__calc')?.textContent?.trim(),
     }));
   assert(hudRow.on && hudRow.calc === '= 345.95', 'overlay derived row is on and shows raw calculated value');
+  assert(
+    searches.at(-1)?.body?.query?.query?.filters?.trade_filters?.filters?.indexed?.option === '12hours',
+    'overlay searches default to listings no older than 12h',
+  );
+  const overlayAgeSelect = page.getByLabel('Listing age');
+  await overlayAgeSelect.selectOption('3days');
+  await page.waitForTimeout(500);
+  assert(
+    searches.at(-1)?.body?.query?.query?.filters?.trade_filters?.filters?.indexed?.option === '3days',
+    'overlay listed age filter re-runs the search with 3days',
+  );
+  await overlayAgeSelect.selectOption('any');
+  await page.waitForTimeout(500);
+  assert(
+    searches.at(-1)?.body?.query?.query?.filters?.trade_filters?.filters?.indexed === undefined,
+    'overlay listed age Any ignores listing age',
+  );
 
   console.log('Settings: hotkeys reference and recorder');
   await page.goto(`${server.url}/?view=settings`, { waitUntil: 'domcontentloaded' });

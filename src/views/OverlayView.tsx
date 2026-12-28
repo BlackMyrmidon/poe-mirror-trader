@@ -28,7 +28,7 @@ import { offerFromListingForOverlay } from '../components/overlay/overlayUtils';
 import type { OfferAction, WatchHit, WatchUi } from '../components/overlay/types';
 import { Sparkline } from '../components/Sparkline';
 import { withResolvedBaseType } from '../core/baseTypes';
-import { GAMES, LISTING_TYPES, tradeWebUrl } from '../core/constants';
+import { DEFAULT_LISTING_AGE, GAMES, LISTING_AGES, LISTING_TYPES, tradeWebUrl } from '../core/constants';
 import {
   adaptivePrice,
   convertToPrimary,
@@ -54,6 +54,7 @@ import { applyTolerance, buildStatFilters, toleranceMinimum } from '../core/stat
 import { buildTradeQuery } from '../core/tradeQuery';
 import type {
   GameId,
+  ListingAge,
   ListingType,
   LiveEvent,
   ParsedItem,
@@ -141,9 +142,11 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   const [watchMessage, setWatchMessage] = useState('');
   const [lookup, setLookup] = useState<LookupState>(EMPTY_LOOKUP);
   const [listingType, setListingType] = useState<ListingType>('available');
+  const [listingAge, setListingAge] = useState<ListingAge>(DEFAULT_LISTING_AGE);
   const runToken = useRef(0);
   const watchesRef = useRef<WatchUi[]>([]);
   const listingTypeRef = useRef<ListingType>('available');
+  const listingAgeRef = useRef<ListingAge>(DEFAULT_LISTING_AGE);
   const settingsRef = useRef(app.settings);
   settingsRef.current = app.settings;
   const quickRef = useRef(quick);
@@ -238,7 +241,11 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         query: null,
       }));
       try {
-        const query = buildTradeQuery(item, filterList, { profile, listingType: listingTypeRef.current });
+        const query = buildTradeQuery(item, filterList, {
+          profile,
+          listingType: listingTypeRef.current,
+          listingAge: listingAgeRef.current,
+        });
         const res = await api.search({ game: item.game, league: app.leagueFor(item.game), query });
         if (token !== runToken.current) return;
         setQuick((prev) => ({
@@ -574,10 +581,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     void searchItemInternal(item, quick.filters, token, quick.profile, quick.tolerance);
   }
 
-  function changeListingType(next: ListingType) {
-    if (next === listingTypeRef.current) return;
-    listingTypeRef.current = next;
-    setListingType(next);
+  function rerunQuickForFilterChange() {
     const snapshot = quickRef.current;
     const item = snapshot.parsed;
     if (!item || !snapshot.rawText) return;
@@ -589,6 +593,20 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     }
     const token = ++runToken.current;
     void searchItemInternal(item, snapshot.filters, token, snapshot.profile, snapshot.tolerance);
+  }
+
+  function changeListingType(next: ListingType) {
+    if (next === listingTypeRef.current) return;
+    listingTypeRef.current = next;
+    setListingType(next);
+    rerunQuickForFilterChange();
+  }
+
+  function changeListingAge(next: ListingAge) {
+    if (next === listingAgeRef.current) return;
+    listingAgeRef.current = next;
+    setListingAge(next);
+    rerunQuickForFilterChange();
   }
 
   async function pasteFromClipboard() {
@@ -917,6 +935,21 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                     {LISTING_TYPES.map((t) => (
                       <option key={t.id} value={t.id} title={t.hint}>
                         {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="hud-seller-filter" title="Hide listings older than the selected age">
+                  <span>Listed</span>
+                  <select
+                    value={listingAge}
+                    onChange={(e) => changeListingAge(e.target.value as ListingAge)}
+                    disabled={busy}
+                    aria-label="Listing age"
+                  >
+                    {LISTING_AGES.map((age) => (
+                      <option key={age.id} value={age.id} title={age.hint}>
+                        {age.label}
                       </option>
                     ))}
                   </select>

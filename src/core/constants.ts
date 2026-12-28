@@ -1,4 +1,4 @@
-import type { AppSettings, GameId, ItemCategory, ListingType, ProfileId, Rarity } from './types';
+import type { AppSettings, GameId, ItemCategory, ListingAge, ListingType, ProfileId, Rarity } from './types';
 
 export const GAMES: Record<
   GameId,
@@ -217,6 +217,22 @@ export const LISTING_TYPES: Array<{ id: ListingType; label: string; hint: string
     hint: 'Any listing, including offline sellers and older trade notes',
   },
 ];
+
+/**
+ * "Listed" age options for price checks, mapped to the official trade API
+ * `trade_filters.filters.indexed.option` values. `any` omits the filter.
+ */
+export const LISTING_AGES: Array<{ id: ListingAge; label: string; hint: string }> = [
+  { id: '1hour', label: '1h', hint: 'Posted in the last hour' },
+  { id: '3hours', label: '3h', hint: 'Posted in the last 3 hours' },
+  { id: '12hours', label: '12h', hint: 'Posted in the last 12 hours (default)' },
+  { id: '1day', label: '1d', hint: 'Posted in the last day' },
+  { id: '3days', label: '3d', hint: 'Posted in the last 3 days' },
+  { id: '1week', label: '7d', hint: 'Posted in the last 7 days' },
+  { id: 'any', label: 'Any', hint: 'Any listing age, including older posts' },
+];
+
+export const DEFAULT_LISTING_AGE: ListingAge = '12hours';
 
 export const DEFAULT_RULES: string[] = [
   'One server action per key press.',

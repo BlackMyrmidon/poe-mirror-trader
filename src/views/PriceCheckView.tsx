@@ -147,10 +147,12 @@ export function PriceCheckView() {
             <ProfileBar
               profile={pc.profile}
               listingType={pc.listingType}
+              listingAge={pc.listingAge}
               busy={busy}
               isDirty={pc.isDirty}
               onProfile={(p) => void pc.selectProfile(p)}
               onListingType={(t) => void pc.selectListingType(t)}
+              onListingAge={(age) => void pc.selectListingAge(age)}
               onRefresh={() => void pc.runSearch()}
             />
           )}

@@ -24,10 +24,10 @@ Exile Trader combines the clipboard-driven price checking loved in **Awakened Po
 | **Campaign Guide** | Checkable routes and permanent-reward checklists for the PoE 1 ten-act campaign and the PoE 2 six-act full-release campaign. Progress is saved per game. |
 | **Map & Waystone Check** | Locally evaluated danger/reward rules for PoE 1 maps and PoE 2 waystones, three profiles, custom regex rules, and a one-click stash search regex. |
 | **Toolbox** | Editable chat macros with desktop hotkeys, stash regex presets, custom stash searches, a persistent notepad and a stopwatch. |
-| **Overlay HUD** | Compact frameless overlay with **Price / Alerts / Trades / Tools** tabs. Global hotkeys are only registered while a Path of Exile window is in the foreground, so they do not hijack your browser or other apps. |
+| **Overlay HUD** | Compact frameless overlay with **Price / Alerts / Trades / Tools** tabs. The Price tab includes an **Affix ranges** editor: every matched affix is listed with tick boxes and editable min/max boxes, plus one-click **Within 75% / 80% / 85% / 90% / 100%** buttons that re-run the similar-item search at that fraction of your rolls. Global hotkeys are only registered while a Path of Exile window is in the foreground, so they do not hijack your browser or other apps. |
 | **No noise** | No ads, no Overwolf, no telemetry, no “rate us” popups, no unsolicited auto-updates. Everything except live market data works from local storage. |
 
-More detail, including what is intentionally out of scope for 0.1, is in [docs/FEATURES.md](docs/FEATURES.md).
+More detail, including what is intentionally out of scope for 0.2, is in [docs/FEATURES.md](docs/FEATURES.md).
 
 ---
 
@@ -69,7 +69,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (59 tests)
+# Unit tests (63 tests)
 npm test
 
 # Optional end-to-end browser smoke test (needs Edge or Chrome installed)
@@ -91,6 +91,17 @@ npm run smoke
 Hotkeys are registered **only while a Path of Exile window is the foreground window** (real foreground-window detection on Windows), or while the overlay itself is open. You can change the overlay and price-check keys in Settings.
 
 > **Display mode:** use *Windowed Fullscreen* (borderless) or *Windowed* in Path of Exile so the overlay can draw above the game. Exclusive fullscreen bypasses desktop compositing and will hide any external overlay. If the game runs as administrator, start Exile Trader as administrator too so it can read the clipboard and simulate hotkeys.
+
+### Customizing the similar-item search from the Ctrl + D overlay
+
+When an item opens in the overlay, the **Affix ranges** panel lists every modifier that matched the official trade stats (enabled affixes first, with pseudo sums and tiers tagged):
+
+- **Within 75% / 80% / 85% / 90% / 100%** sets every affix minimum to that percentage of your item’s roll and re-runs the search immediately. `100%` means exact rolled values. Discrete affixes such as `+1 to Level of all Skill Gems` are never reduced.
+- **Min / Max boxes** are editable for each affix. Leave a box blank for no bound (for example, only a minimum, only a maximum, or neither). Right-click a box to clear it.
+- **Tick boxes** include or exclude individual affixes (pseudo filters and individual modifiers) without retyping anything.
+- **Apply & search** runs the query with your edited ranges and clears the “edited” state. Clicking a percentage chip afterwards overwrites the ranges with that tolerance.
+- **Watch** uses the latest applied affix ranges. While ranges are edited but not applied, Watch is disabled so it cannot watch a stale query.
+- The estimate, range, modifier-impact bars and top listings all refresh from the new search. Nothing is saved back to the item; the next `Ctrl + D` starts from the item’s rolls again.
 
 ---
 
@@ -192,11 +203,11 @@ If the trade site shows a bot-check page, open <https://www.pathofexile.com/trad
 ## Testing
 
 ```bash
-npm test          # 59 unit tests, no network required
+npm test          # 63 unit tests, no network required
 npm run typecheck
 ```
 
-The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), stat canonicalization and matching, pseudo-filter construction, profile behavior, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, trade API fetch/bulk normalization and GGG rate-limit header parsing.
+The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, trade API fetch/bulk normalization and GGG rate-limit header parsing.
 
 An optional end-to-end browser smoke test is included: `npm run smoke` (Playwright + installed Edge/Chrome). It starts its own Vite server, exercises every view and prints page/console errors; it needs network access for live market steps.
 
@@ -204,14 +215,14 @@ An optional end-to-end browser smoke test is included: `npm run smoke` (Playwrig
 
 ## Status & roadmap
 
-Version **0.1.0** implements the full main workflow. Honest notes on scope:
+Version **0.2.0** implements the full main workflow, including editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches. Honest notes on scope:
 
 - **Instant estimates are live-listing based**, not a trained sale-history model. There is no public sale-history API for rare items, so Exile Trader shows the evidence (listings, range, modifier factors) instead of hiding it behind a single opaque number.
 - **No OCR / image recognition.** PoE 2 Well of Souls, Expedition Logbooks and Ritual Favours scanning are not included; they need reliable screenshot capture and per-patch image models.
 - **Service Board** is not included; it requires a moderated backend and provider reputation data.
 - **Live Watch uses polling every 15 seconds** rather than the private trade-site WebSocket. It is deliberately rate-limit friendly and works without cookies.
 - **PoE 2 has no public stash API**, so Stash Tracker for PoE 2 relies on Price Check / manual entries rather than automatic tab imports.
-- **Localization** is English-only in 0.1.
+- **Localization** is English-only in 0.2.
 - Planned: multi-language item parser (the parser is string-based and ready for translations), saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional account login for private leagues, and a signed release pipeline.
 
 ---

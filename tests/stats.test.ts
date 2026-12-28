@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { parseItem } from '../src/core/itemParser';
 import { SAMPLE_ITEMS } from '../src/core/sampleItems';
-import { buildStatFilters, buildStatsIndex, canonicalStatText, resolveStat } from '../src/core/stats';
+import {
+  applyTolerance,
+  buildStatFilters,
+  buildStatsIndex,
+  canonicalStatText,
+  resolveStat,
+  toleranceMinimum,
+} from '../src/core/stats';
 import type { TradeStat } from '../src/core/types';
 
 const STATS: TradeStat[] = [
@@ -113,5 +120,64 @@ describe('buildStatFilters', () => {
     const attrs = filters.find((f) => f.statId === 'pseudo.pseudo_total_attributes');
     expect(attrs?.value).toBe(28 + 31);
     expect(filters.some((f) => f.statId === 'pseudo.pseudo_total_all_attributes')).toBe(false);
+  });
+});
+
+describe('tolerance ranges for similar-item searches', () => {
+  const life = {
+    value: 98,
+    canonical: '# to maximum life',
+    pseudo: false as const,
+  };
+  const level = {
+    value: 1,
+    canonical: '# to level of all skill gems',
+    pseudo: false as const,
+  };
+  const pseudoEle = {
+    value: 79,
+    canonical: '#% total elemental resistance',
+    pseudo: true,
+  };
+
+  it('scales rolled values down by the chosen percentage', () => {
+    expect(toleranceMinimum(life, 100)).toBe(98);
+    expect(toleranceMinimum(life, 90)).toBe(88);
+    expect(toleranceMinimum(life, 85)).toBe(83);
+    expect(toleranceMinimum(life, 80)).toBe(78);
+    expect(toleranceMinimum(life, 75)).toBe(73);
+    // Very small percentages are clamped to 1% and never produce zero.
+    expect(toleranceMinimum(life, 5)).toBe(4);
+    expect(toleranceMinimum({ value: 40, canonical: '#% to fire resistance', pseudo: false }, 0)).toBe(1);
+  });
+
+  it('never shrinks discrete values such as +1 to Level of all Skill Gems', () => {
+    expect(toleranceMinimum(level, 75)).toBe(1);
+    expect(toleranceMinimum({ value: 3, canonical: '# to maximum #', pseudo: false }, 75)).toBe(3);
+    expect(toleranceMinimum({ value: 4, canonical: 'some flag', pseudo: false }, 75)).toBe(3);
+  });
+
+  it('scales pseudo sums directly', () => {
+    expect(toleranceMinimum(pseudoEle, 90)).toBe(71);
+    expect(toleranceMinimum(pseudoEle, 80)).toBe(63);
+    expect(toleranceMinimum(pseudoEle, 75)).toBe(59);
+    expect(toleranceMinimum(pseudoEle, 100)).toBe(79);
+  });
+
+  it('applyTolerance resets max bounds and preserves non-numeric filters', () => {
+    const filters = [
+      { key: 'a', statId: 'life', text: '+98 to maximum Life', canonical: '# to maximum life', kind: 'explicit' as const, value: 98, min: 83, max: 110, enabled: true, weight: 60 },
+      { key: 'b', statId: 'flag', text: 'Cannot be Frozen', canonical: 'cannot be frozen', kind: 'explicit' as const, enabled: true, weight: 10 },
+      { key: 'c', statId: 'pseudo', text: 'Total Elemental Resistance', canonical: '#% total elemental resistance', kind: 'pseudo' as const, value: 79, min: 71, enabled: false, pseudo: true, weight: 90 },
+    ];
+    const eighty = applyTolerance(filters, 80);
+    expect(eighty[0]).toMatchObject({ value: 98, min: 78, enabled: true });
+    expect(eighty[0].max).toBeUndefined();
+    expect(eighty[1].min).toBeUndefined();
+    expect(eighty[1].value).toBeUndefined();
+    expect(eighty[2]).toMatchObject({ value: 79, min: 63, enabled: false, pseudo: true });
+    // The original objects are not mutated.
+    expect(filters[0].min).toBe(83);
+    expect(filters[0].max).toBe(110);
   });
 });

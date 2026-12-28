@@ -33,7 +33,7 @@ In-memory cache (TTL + stale-while-error + single-flight)
 ### HTTP client (`server/http.ts`)
 
 - Uses Node’s `https` module (not `fetch`), IPv4 first with a fallback retry, 20 s default timeout, one automatic retry for transient network errors.
-- Sends browser-like `User-Agent`, `Accept` and `Accept-Language` headers for GGG; a descriptive `ExileTrader/0.1` agent for poe.ninja (per their API guidelines).
+- Sends browser-like `User-Agent`, `Accept` and `Accept-Language` headers for GGG; a descriptive `ExileTrader/0.2` agent for poe.ninja (per their API guidelines).
 - GGG non-2xx responses are translated: 429 becomes `Trade site rate limit: …`, 400 becomes `Trade search was rejected: …`, HTML/challenge pages become a bot-check hint. The original upstream status is preserved in `upstreamStatus`.
 - `parseRateLimit()` parses `x-rate-limit-ip` and `x-rate-limit-ip-state` headers into up to two rules (`used / max / windowSeconds / retrySeconds`) for the UI badge.
 
@@ -95,6 +95,7 @@ Bodies are capped at 1 MiB. Inputs are validated (game, league length, category 
   - Auto-enable threshold is weight ≥ 26; Quick enables up to 5 filters, Broad up to 2. Pseudo filters with weight ≥ 52 are enabled first and shadow their explicit contributors. Explicit filters with low weight remain available but do not over-constrain the query.
   - `Exact` enables every matched explicit filter at exact rolls and disables pseudo sums. `Crafting` returns no stat filters.
 - Suggested minimums: 85% of roll for Quick, 65% for Broad, exact for Exact; small/discrete values (`≤ 3`, +levels, additional projectiles etc.) are not reduced. Pseudo sums use 90% / 72% / 100%.
+- `toleranceMinimum(filter, percent)` and `applyTolerance(filters, percent)` power the overlay’s quick similar-item buttons. They clamp the requested percentage to 1–100, reuse the discrete-value rules for explicit rolls, scale pseudo sums directly, clear `max` bounds, and return new objects without mutating the previous filter list. At 100% every numeric filter uses its exact rolled value.
 
 ### Trade query builder (`tradeQuery.ts`)
 
@@ -147,6 +148,7 @@ Plain data for ten PoE 1 acts and six PoE 2 acts. Steps carry optional boss, rew
   - The first sample loads only when the Price Check view is actually opened (and not while the preview overlay is active).
 - **Local stores** (`lib/tracker.ts`, `lib/stash.ts`) use `localStorage` and emit `CustomEvent`s plus rely on the `storage` event for cross-window sync. They merge price-check items with identical value, dedupe whispers within 15 s, and cap history sizes.
 - **No global state library**: React context + `usePersistentState` keeps the bundle small.
+- **Overlay quick check** keeps its own `QuickState` (`parsed`, `filters`, `profile`, `tolerance`, `isDirty`, listings, query, rate limit). `checkItem()` parses, loads stats and builds the default filters, while `searchItemInternal()` can be re-invoked with edited filters without re-parsing or reloading stats. Quick tolerance buttons call `applyTolerance()` and immediately re-search; manual box/tick edits mark `isDirty` and wait for **Apply & search**. Every async run carries a token so out-of-order responses are ignored. Overlay Watch is only enabled for the latest applied query.
 
 ## Electron shell
 
@@ -162,7 +164,7 @@ Plain data for ten PoE 1 acts and six PoE 2 acts. Steps carry optional boss, rew
 
 ## Testing strategy
 
-- Unit suites run in Vitest (Node environment) with no network. Fixtures are realistic clipboard texts covering both games.
+- Unit suites run in Vitest (Node environment) with no network. Fixtures are realistic clipboard texts covering both games, including the 75–100% tolerance math used by the overlay’s affix range editor.
 - End-to-end browser checks use Playwright against the installed Edge/Chrome. The optional `scripts/smoke.mjs` script loads the app, checks that the sample price check produces listings, navigates all views, runs Market/Tracker/Stash interactions and prints console errors.
 - Electron is exercised with Playwright’s `_electron` launcher against the dev server: verifying the bridge, log status and overlay window.
 

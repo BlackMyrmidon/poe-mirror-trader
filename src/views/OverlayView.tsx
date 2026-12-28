@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Search,
   Send,
+  SlidersHorizontal,
   Sparkles,
   Square,
   UserPlus,
@@ -27,7 +28,7 @@ import { EmptyState, Spinner, ToastHost } from '../components/Feedback';
 import { ListingCard } from '../components/ListingCard';
 import { Sparkline } from '../components/Sparkline';
 import { BrandMark } from '../components/Brand';
-import { GAMES } from '../core/constants';
+import { GAMES, KIND_LABEL } from '../core/constants';
 import {
   convertCurrency,
   convertToPrimary,
@@ -50,7 +51,7 @@ import {
   type PricedListing,
 } from '../core/pricing';
 import { SAMPLE_ITEMS } from '../core/sampleItems';
-import { buildStatFilters } from '../core/stats';
+import { applyTolerance, buildStatFilters, toleranceMinimum } from '../core/stats';
 import { buildTradeQuery } from '../core/tradeQuery';
 import type {
   GameId,
@@ -84,6 +85,11 @@ interface QuickState {
   error: string | null;
   stage: 'idle' | 'parsing' | 'searching' | 'fetching' | 'done' | 'error';
   filters: StatFilter[];
+  profile: ProfileId;
+  /** Active quick-range percentage (75/80/85/90/100), or null for custom/default ranges. */
+  tolerance: number | null;
+  /** True when an affix checkbox or min/max box was edited but not searched yet. */
+  isDirty: boolean;
   listings: TradeListing[];
   total: number | null;
   queryId: string | null;
@@ -91,6 +97,8 @@ interface QuickState {
   rateLimit?: RateLimitInfo;
   rawText: string;
 }
+
+const TOLERANCE_OPTIONS = [75, 80, 85, 90, 100] as const;
 
 interface WatchUi {
   id: string;
@@ -117,6 +125,9 @@ function emptyQuick(): QuickState {
     error: null,
     stage: 'idle',
     filters: [],
+    profile: 'quick',
+    tolerance: null,
+    isDirty: false,
     listings: [],
     total: null,
     queryId: null,
@@ -166,30 +177,24 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     [],
   );
 
-  const checkItem = useCallback(
-    async (text: string, profileOverride?: ProfileId) => {
-      const token = ++runToken.current;
-      const profile = profileOverride ?? (settingsRef.current.defaultProfile as ProfileId) ?? 'quick';
-      setQuick({ ...emptyQuick(), rawText: text, stage: 'parsing' });
-      let item: ParsedItem;
+  const searchItemInternal = useCallback(
+    async (item: ParsedItem, filterList: StatFilter[], token: number, profile: ProfileId, tolerance: number | null) => {
+      setQuick((prev) => ({
+        ...prev,
+        parsed: item,
+        profile,
+        filters: filterList,
+        tolerance,
+        isDirty: false,
+        error: null,
+        stage: 'searching',
+        listings: [],
+        total: null,
+        queryId: null,
+        query: null,
+      }));
       try {
-        item = parseItem(text, { game: app.game });
-      } catch (err) {
-        setQuick({ ...emptyQuick(), rawText: text, error: err instanceof Error ? err.message : 'Could not read the item.' });
-        return;
-      }
-      if (item.game !== app.game) app.setGame(item.game);
-      setQuick({ ...emptyQuick(), parsed: item, rawText: text, stage: 'parsing' });
-      if (item.rarity === 'currency' || item.category === 'currency') {
-        setQuick({ ...emptyQuick(), parsed: item, rawText: text, stage: 'done' });
-        return;
-      }
-      try {
-        const stats = await loadTradeStats(item.game);
-        if (token !== runToken.current) return;
-        const built = buildStatFilters(item, stats, profile);
-        setQuick({ ...emptyQuick(), parsed: item, rawText: text, stage: 'searching', filters: built.filters });
-        const query = buildTradeQuery(item, built.filters, { profile, listingType: 'online' });
+        const query = buildTradeQuery(item, filterList, { profile, listingType: 'online' });
         const res = await api.search({ game: item.game, league: app.leagueFor(item.game), query });
         if (token !== runToken.current) return;
         setQuick((prev) => ({
@@ -197,7 +202,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
           query,
           queryId: res.id,
           total: res.total,
-          rateLimit: res.rateLimit,
+          rateLimit: res.rateLimit ?? prev.rateLimit,
           stage: res.result.length ? 'fetching' : 'done',
         }));
         if (!res.result.length) return;
@@ -223,6 +228,43 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       }
     },
     [app],
+  );
+
+  const checkItem = useCallback(
+    async (text: string, profileOverride?: ProfileId) => {
+      const token = ++runToken.current;
+      const preferred = profileOverride ?? (settingsRef.current.defaultProfile as ProfileId) ?? 'quick';
+      // The overlay always needs affix filters so the HUD can show roll ranges.
+      const profile: ProfileId = preferred === 'crafting' ? 'quick' : preferred;
+      setQuick({ ...emptyQuick(), rawText: text, stage: 'parsing' });
+      let item: ParsedItem;
+      try {
+        item = parseItem(text, { game: app.game });
+      } catch (err) {
+        setQuick({ ...emptyQuick(), rawText: text, error: err instanceof Error ? err.message : 'Could not read the item.' });
+        return;
+      }
+      if (item.game !== app.game) app.setGame(item.game);
+      setQuick({ ...emptyQuick(), parsed: item, rawText: text, stage: 'parsing', profile });
+      if (item.rarity === 'currency' || item.category === 'currency') {
+        setQuick({ ...emptyQuick(), parsed: item, rawText: text, stage: 'done', profile });
+        return;
+      }
+      try {
+        const stats = await loadTradeStats(item.game);
+        if (token !== runToken.current) return;
+        const built = buildStatFilters(item, stats, profile);
+        await searchItemInternal(item, built.filters, token, profile, null);
+      } catch (err) {
+        if (token !== runToken.current) return;
+        setQuick((prev) => ({
+          ...prev,
+          stage: 'error',
+          error: err instanceof Error ? err.message : 'Price check failed.',
+        }));
+      }
+    },
+    [app, searchItemInternal],
   );
 
   // Initial sample in preview; Electron triggers checks from the clipboard hotkey.
@@ -316,6 +358,54 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   );
   const activeWatches = watches.filter((w) => !w.error);
 
+  function updateQuickFilter(key: string, patch: Partial<StatFilter>) {
+    setQuick((prev) => {
+      const filters = prev.filters.map((filter) => {
+        if (filter.key !== key) return filter;
+        const merged: StatFilter = { ...filter, ...patch };
+        // When a previously disabled affix is switched on, fill a sensible
+        // minimum from the currently selected tolerance (or 85% by default).
+        if (
+          patch.enabled === true &&
+          merged.value != null &&
+          merged.min == null &&
+          merged.max == null
+        ) {
+          merged.min = toleranceMinimum(merged, prev.tolerance ?? 85);
+        }
+        return merged;
+      });
+      return { ...prev, filters, isDirty: true, tolerance: null };
+    });
+  }
+
+  function applyQuickTolerance(percent: number) {
+    const item = parsed;
+    if (!item || checkingCurrency || busy || !quick.filters.length) return;
+    const nextFilters = applyTolerance(quick.filters, percent);
+    const token = ++runToken.current;
+    void searchItemInternal(item, nextFilters, token, quick.profile, percent);
+  }
+
+  function applyQuickRanges() {
+    const item = parsed;
+    if (!item || checkingCurrency || busy || !quick.filters.length) return;
+    const token = ++runToken.current;
+    void searchItemInternal(item, quick.filters, token, quick.profile, quick.tolerance);
+  }
+
+  function retryQuick() {
+    const item = parsed;
+    if (!item || !quick.rawText) return;
+    if (checkingCurrency) return;
+    if (!quick.filters.length) {
+      void checkItem(quick.rawText, quick.profile);
+      return;
+    }
+    const token = ++runToken.current;
+    void searchItemInternal(item, quick.filters, token, quick.profile, quick.tolerance);
+  }
+
   async function pasteFromClipboard() {
     const text = await readClipboardText();
     if (!text.trim()) {
@@ -346,8 +436,15 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   }
 
   async function startWatch() {
-    if (!parsed || !quick.query) {
-      app.pushToast(parsed && checkingCurrency ? 'Currency items use the Exchange view — live watch is for trade listings.' : 'Check a non-currency item first.', 'warning');
+    if (!parsed || !quick.query || quick.isDirty) {
+      app.pushToast(
+        parsed && checkingCurrency
+          ? 'Currency items use the Exchange view - live watch is for trade listings.'
+          : quick.isDirty
+            ? 'Apply your affix range changes before starting a live watch.'
+            : 'Check a non-currency item first.',
+        'warning',
+      );
       return;
     }
     if (activeWatches.length >= 2) {
@@ -616,18 +713,36 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                         {parsed.isCorrupted ? ' · corrupted' : ''}
                       </div>
                     </div>
-                    {(quick.query || checkingCurrency) && !busy && (
+                    {(quick.query || checkingCurrency || quick.isDirty) && !busy && (
                       <button
                         type="button"
                         className="btn btn--outline btn--sm"
                         onClick={() => void startWatch()}
-                        disabled={checkingCurrency || !quick.query}
-                        title={checkingCurrency ? 'Currency items are watched from the Exchange view' : 'Watch for new listings matching this item'}
+                        disabled={checkingCurrency || !quick.query || quick.isDirty}
+                        title={
+                          checkingCurrency
+                            ? 'Currency items are watched from the Exchange view'
+                            : quick.isDirty
+                              ? 'Apply your affix range changes first'
+                              : 'Watch for new listings matching the current affix ranges'
+                        }
                       >
                         <Radio size={13} /> Watch
                       </button>
                     )}
                   </div>
+
+                  {!checkingCurrency && quick.stage !== 'parsing' && (
+                    <HudAffixRanges
+                      filters={quick.filters}
+                      tolerance={quick.tolerance}
+                      isDirty={quick.isDirty}
+                      busy={busy}
+                      onTolerance={applyQuickTolerance}
+                      onUpdate={updateQuickFilter}
+                      onApply={applyQuickRanges}
+                    />
+                  )}
 
                   {busy && !estimate && (
                     <div className="hud-loading">
@@ -647,7 +762,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                       <AlertTriangle size={15} />
                       <div>
                         <p>{quick.error}</p>
-                        <button type="button" className="btn btn--outline btn--sm" onClick={() => quick.rawText && void checkItem(quick.rawText)}>
+                        <button type="button" className="btn btn--outline btn--sm" onClick={retryQuick}>
                           Retry
                         </button>
                       </div>
@@ -907,6 +1022,194 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
 
       {mode === 'desktop' && <ToastHost />}
     </div>
+  );
+}
+
+// ───────────────────────────── Affix range editor ─────────────────────────────
+
+function parseBound(raw: string): number | undefined | null {
+  const trimmed = raw.trim();
+  if (trimmed === '') return undefined;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : null;
+}
+
+function HudAffixRanges({
+  filters,
+  tolerance,
+  isDirty,
+  busy,
+  onTolerance,
+  onUpdate,
+  onApply,
+}: {
+  filters: StatFilter[];
+  tolerance: number | null;
+  isDirty: boolean;
+  busy: boolean;
+  onTolerance: (percent: number) => void;
+  onUpdate: (key: string, patch: Partial<StatFilter>) => void;
+  onApply: () => void;
+}) {
+  const enabledCount = filters.filter((f) => f.enabled).length;
+  const hasFilters = filters.length > 0;
+
+  return (
+    <section className={cx('hud-affixes', !hasFilters && 'hud-affixes--empty')} aria-label="Affix ranges">
+      <div className="hud-affixes__head">
+        <div className="hud-affixes__title">
+          <SlidersHorizontal size={13} />
+          <strong>Affix ranges</strong>
+          {hasFilters && (
+            <span className="hud-affixes__count" title={`${enabledCount} of ${filters.length} affixes included in the search`}>
+              {enabledCount}/{filters.length} on
+            </span>
+          )}
+        </div>
+        <div className="hud-affixes__quick" role="group" aria-label="Quick range tolerance">
+          <span className="hud-affixes__quick-label">Within</span>
+          {TOLERANCE_OPTIONS.map((pct) => (
+            <button
+              key={pct}
+              type="button"
+              className={cx('tol-chip', tolerance === pct && 'is-active')}
+              disabled={busy || !hasFilters}
+              onClick={() => onTolerance(pct)}
+              aria-pressed={tolerance === pct}
+              title={
+                pct === 100
+                  ? 'Exact rolls: set every affix minimum to 100% of your item’s roll and search again'
+                  : `Set every affix minimum to ${pct}% of your item’s roll and search again`
+              }
+            >
+              {pct}%
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {!hasFilters ? (
+        <div className="hud-affixes__empty">
+          No trade affixes matched this item. The search uses its name, base type and rarity only.
+        </div>
+      ) : (
+        <>
+          <div className="hud-affixes__list">
+            {filters.map((filter) => {
+              const label = filter.pseudo ? filter.text.split(':')[0] : filter.text;
+              const tag = filter.pseudo
+                ? 'PSEUDO'
+                : filter.tier ?? (filter.kind !== 'explicit' ? KIND_LABEL[filter.kind] ?? filter.kind : null);
+              const noValue = filter.value == null;
+              const rolled =
+                filter.value == null
+                  ? 'no numeric roll'
+                  : filter.pseudo
+                    ? `rolled sum ${filter.value}`
+                    : `rolled ${filter.value}`;
+              const title = `${filter.text} — ${rolled}. ${
+                filter.enabled ? 'Included' : 'Excluded'
+              }; edit min / max, leave a box blank for no limit.`;
+              const setBound = (field: 'min' | 'max', raw: string) => {
+                const parsed = parseBound(raw);
+                if (parsed !== null) onUpdate(filter.key, { [field]: parsed });
+              };
+              return (
+                <div key={filter.key} className={cx('hud-affix', filter.enabled && 'is-on', filter.pseudo && 'is-pseudo')}>
+                  <input
+                    type="checkbox"
+                    className="checkbox hud-affix__check"
+                    checked={filter.enabled}
+                    disabled={busy}
+                    onChange={(e) => onUpdate(filter.key, { enabled: e.target.checked })}
+                    aria-label={`Include ${label}`}
+                    title={filter.enabled ? 'Exclude this affix from the search' : 'Include this affix in the search'}
+                  />
+                  <div className="hud-affix__label" title={title}>
+                    <span className="hud-affix__name">{label}</span>
+                    {tag && <span className={cx('hud-affix__tag', filter.pseudo && 'is-pseudo')}>{tag}</span>}
+                  </div>
+                  <input
+                    type="number"
+                    step="any"
+                    inputMode="decimal"
+                    className="hud-affix__num"
+                    value={filter.min ?? ''}
+                    placeholder={noValue ? 'flag' : 'min'}
+                    disabled={busy || noValue}
+                    onChange={(e) => setBound('min', e.target.value)}
+                    onFocus={(e) => e.target.select()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && isDirty && !busy) {
+                        e.preventDefault();
+                        onApply();
+                      }
+                    }}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      onUpdate(filter.key, { min: undefined });
+                    }}
+                    aria-label={`${label} minimum`}
+                    title={`Minimum ${label} (blank = no minimum, right-click to clear)`}
+                  />
+                  <span className="hud-affix__dash" aria-hidden="true">
+                    –
+                  </span>
+                  <input
+                    type="number"
+                    step="any"
+                    inputMode="decimal"
+                    className="hud-affix__num"
+                    value={filter.max ?? ''}
+                    placeholder={noValue ? '—' : 'max'}
+                    disabled={busy || noValue}
+                    onChange={(e) => setBound('max', e.target.value)}
+                    onFocus={(e) => e.target.select()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && isDirty && !busy) {
+                        e.preventDefault();
+                        onApply();
+                      }
+                    }}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      onUpdate(filter.key, { max: undefined });
+                    }}
+                    aria-label={`${label} maximum`}
+                    title={`Maximum ${label} (blank = no maximum, right-click to clear)`}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          <div className="hud-affixes__foot">
+            <span className="hud-affixes__hint">
+              {isDirty ? (
+                <>
+                  <span className="unsaved-dot">Ranges edited</span> — apply to refresh listings.
+                </>
+              ) : tolerance === 100 ? (
+                'Exact rolled minimums (100%) are active.'
+              ) : tolerance != null ? (
+                `Minimums set to ${tolerance}% of each roll. Leave a box blank for no limit.`
+              ) : (
+                'Edit min / max, tick affixes to include them. Blank means any value.'
+              )}
+            </span>
+            <button
+              type="button"
+              className="btn btn--gold btn--sm hud-affixes__apply"
+              onClick={onApply}
+              disabled={!isDirty || busy}
+              title="Run the search again with the edited affix ranges"
+            >
+              {busy ? <Spinner size={12} /> : <Search size={13} />}
+              Apply &amp; search
+            </button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 

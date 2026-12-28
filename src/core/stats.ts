@@ -443,6 +443,39 @@ export function preferredMin(value: number | undefined, canonical: string, profi
   return suggestedMin(value, canonical, factor);
 }
 
+/**
+ * Minimum value when matching "within N%" of an item's roll.
+ * 100% = exact roll; discrete values (+1 to Level, low counts) are never shrunk;
+ * pseudo sums use a straight percentage. `percent` is clamped to 1..100.
+ */
+export function toleranceMinimum(
+  filter: Pick<StatFilter, 'value' | 'canonical' | 'pseudo'>,
+  percent: number,
+): number | undefined {
+  if (filter.value == null) return undefined;
+  const clamped = Math.min(100, Math.max(1, percent));
+  const factor = clamped / 100;
+  if (factor >= 1) return filter.value;
+  if (filter.pseudo) return Math.max(1, Math.floor(filter.value * factor));
+  return suggestedMin(filter.value, filter.canonical, factor);
+}
+
+/**
+ * Recompute every numeric filter's minimum from the rolled value at `percent`
+ * and clear maximums. Used by the overlay's 75% / 80% / 85% / 90% / 100%
+ * quick-range buttons. Non-numeric (flag) filters are left untouched.
+ */
+export function applyTolerance(filters: StatFilter[], percent: number): StatFilter[] {
+  return filters.map((filter) => {
+    if (filter.value == null) return { ...filter };
+    return {
+      ...filter,
+      min: toleranceMinimum(filter, percent),
+      max: undefined,
+    };
+  });
+}
+
 /** Rough check whether a stat is a pseudo sum. */
 export function isPseudoFilter(filter: StatFilter): boolean {
   return Boolean(filter.pseudo);

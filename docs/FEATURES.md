@@ -4,7 +4,7 @@ This page describes what each part of Exile Trader does, how it compares with th
 
 ## Feature matrix
 
-| Capability | Exiled Exchange 2 | PoE Overlay / II | Exile Trader 0.1 |
+| Capability | Exiled Exchange 2 | PoE Overlay / II | Exile Trader 0.2 |
 | --- | --- | --- | --- |
 | PoE 1 price checking | No (PoE 2 only) | Yes (separate app) | **Yes — one app, automatic game detection** |
 | PoE 2 price checking | Yes | Yes | **Yes** |
@@ -23,11 +23,11 @@ This page describes what each part of Exile Trader does, how it compares with th
 | Map / waystone check + stash regex | map check + stash widgets | no | **Yes with profiles, custom rules, regex copy** |
 | Stash regex presets | stash search widgets | no | **Yes + custom presets** |
 | Macros / notepad / stopwatch | yes | partially | **Yes + overlay mini tools** |
-| In-game overlay | yes | yes | **Yes — compact 4-tab HUD** |
+| In-game overlay | yes | yes | **Yes — compact 4-tab HUD with editable affix ranges and quick 75–100% similar-item searches** |
 | Ads / Overwolf / upsells | none | Overwolf + ads, Premium | **None** |
 | Price-history charts | no | yes (market history pages) | **7-day sparkline from poe.ninja; longer history not included** |
-| OCR-based scanning (Well of Souls, Ritual, Logbooks) | no | yes | **Not in 0.1 (see roadmap)** |
-| Service Board | no | yes | **Not in 0.1** |
+| OCR-based scanning (Well of Souls, Ritual, Logbooks) | no | yes | **Not in 0.2 (see roadmap)** |
+| Service Board | no | yes | **Not in 0.2** |
 
 ## Price Check
 
@@ -112,6 +112,12 @@ Currency and stackable exchange items skip trade search. The estimate shows the 
 ## Overlay HUD
 
 - **Price:** check the clipboard, paste text, run a sample, view the compact estimate (range, reliability, up to two modifier factors) and the three cheapest listings with whisper buttons. **Watch** starts a 15-second Live Watch for the checked item; new listings chime and populate **Alerts**.
+- **Affix ranges (similar-item search tuning):** every modifier matched to a trade stat appears under the item, enabled filters first, with tier / `PSEUDO` / `IMPLICIT` tags. Each row has a tick box and two numeric boxes (`min` – `max`).
+  - Editing any box clears the active percentage chip and marks the panel as edited; **Apply & search** (or pressing Enter in a box) re-runs the query with those bounds. Blank min means no lower bound; blank max means no upper bound. Right-click a box to clear it.
+  - Quick buttons **Within 75% / 80% / 85% / 90% / 100%** set every numeric affix minimum to that percentage of the item’s rolled value (pseudo sums use a straight percentage; discrete values such as `+1 to Level of all Skill Gems` stay exact) and immediately search again. `100%` means exact rolled values.
+  - Ticking a previously excluded affix fills a minimum from the active/current tolerance (85% fallback) if its boxes are empty; pseudo filters can be included or excluded like explicit mods.
+  - **Watch** is disabled while edits are unapplied, so a live search always reflects the ranges shown. Retrying a failed search keeps the edited ranges instead of resetting them.
+  - Overlay searches always use an affix-capable profile: if the default profile in Settings is *Crafting Base*, the overlay falls back to *Quick Price* so the range editor is available.
 - **Alerts:** active overlay watches and their feed.
 - **Trades:** active whispers for the current league with Invite / Hideout / Trade / Sold / Decline actions. Overlay and dashboard tracker state stay in sync via localStorage events.
 - **Tools:** quick currency converter, stopwatch, quick macro buttons, and a shortcut to open the matching full-app view.
@@ -125,9 +131,9 @@ Currency and stackable exchange items skip trade search. The estimate shows the 
 - Desktop shell status, log detection status, cache entry count, refresh exchange rates, open overlay, and a two-step **Reset local data**.
 - About section with data sources, credits and version.
 
-## Deliberate differences & limitations in 0.1
+## Deliberate differences & limitations in 0.2
 
-| Topic | Exile Trader 0.1 | Why / what would be needed |
+| Topic | Exile Trader 0.2 | Why / what would be needed |
 | --- | --- | --- |
 | Instant rare pricing | Live-listing median + observed modifier factors | No public historical-sale dataset; the UI shows its evidence instead of hiding it behind an opaque model. |
 | OCR / screenshot scanning | Not included | Needs robust capture + per-patch icon models; OCR-based tools like PoE Overlay are strong here. |

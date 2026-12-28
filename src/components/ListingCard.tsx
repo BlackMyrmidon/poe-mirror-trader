@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { ChevronDown, Clock3, Copy, MessageSquareText, Sparkles } from 'lucide-react';
 import type { PricedListing } from '../core/pricing';
 import {
+  adaptivePrice,
   cx,
   formatAmount,
   formatPrice,
+  normalizeCurrencyId,
   relativeTime,
   shortCurrency,
 } from '../core/format';
@@ -35,12 +37,27 @@ export function ListingCard({
   const title = item.name || item.typeLine;
   const showSubtitle = Boolean(item.name && item.typeLine && item.name !== item.typeLine);
   const mods = [...item.explicitMods, ...item.implicitMods].slice(0, compact ? 1 : 2);
-  const hasDisplay = listing.displayValue != null;
+  // Adaptive denomination: e.g. PoE 2 prices below 1 div show in chaos,
+  // below 1 chaos in exalted, below 1 exalted in regal.
+  const adaptive =
+    listing.primaryValue != null ? adaptivePrice(listing.primaryValue, displayCurrency, overview) : null;
+  const shown =
+    adaptive ??
+    (listing.displayValue != null
+      ? {
+          amount: listing.displayValue,
+          currency: displayCurrency,
+          text: `${formatAmount(listing.displayValue)} ${shortCurrency(displayCurrency)}`,
+        }
+      : null);
+  const shownCurrency = shown?.currency ?? displayCurrency;
   const primaryCurrency = overview?.primary;
   const showConverted =
-    listing.primaryValue != null && primaryCurrency && displayCurrency !== primaryCurrency;
-  const rawCurrency = listing.price?.currency?.toLowerCase();
-  const rawDiffersFromDisplay = Boolean(rawCurrency && rawCurrency !== displayCurrency.toLowerCase());
+    listing.primaryValue != null && primaryCurrency && normalizeCurrencyId(shownCurrency) !== normalizeCurrencyId(primaryCurrency);
+  const rawCurrency = listing.price?.currency;
+  const rawDiffersFromDisplay = Boolean(
+    rawCurrency && normalizeCurrencyId(rawCurrency) !== normalizeCurrencyId(shownCurrency),
+  );
   const statusClass =
     listing.account.status === 'online'
       ? 'online'
@@ -58,11 +75,11 @@ export function ListingCard({
         {rank != null && <div className="listing-card__rank">{rank}</div>}
         <div className="listing-card__price">
           {listing.price ? (
-            hasDisplay ? (
+            shown ? (
               <>
                 <div className="listing-card__amount">
-                  {formatAmount(listing.displayValue)}
-                  <span>{shortCurrency(displayCurrency)}</span>
+                  {formatAmount(shown.amount)}
+                  <span>{shortCurrency(shown.currency)}</span>
                 </div>
                 {showConverted ? (
                   <div className="listing-card__subprice">

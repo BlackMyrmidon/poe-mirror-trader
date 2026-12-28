@@ -111,7 +111,11 @@ export function SettingsView() {
             <div className="settings-row">
               <div className="settings-row__text">
                 <strong>Display currency</strong>
-                <span>Estimates and listings are converted into this currency. The league’s primary currency is always shown as a secondary reference.</span>
+                <span>
+                  Estimates and listings are converted into this currency. Prices below 1 unit step down automatically (PoE 2:
+                  divine → chaos → exalted → regal; PoE 1: chaos → exalted → alch). The league’s primary currency stays visible as
+                  a secondary reference.
+                </span>
               </div>
               <div className="settings-row__control settings-row__control--pair">
                 {(['poe1', 'poe2'] as GameId[]).map((g) => (

@@ -25,11 +25,13 @@ import { ListingCard } from '../components/ListingCard';
 import { Sparkline } from '../components/Sparkline';
 import { GAMES, KIND_LABEL, PROFILES } from '../core/constants';
 import {
+  adaptivePrice,
   cx,
   currencyTitle,
   formatAmount,
   formatSignedPercent,
   normalizeCurrencyId,
+  priceInCurrency,
   primaryToCurrency,
   shortCurrency,
 } from '../core/format';
@@ -809,12 +811,15 @@ function EstimatePanel({
 
   const cur = estimate.displayCurrency;
   const primary = overview?.primary ?? cur;
-  const amount = estimate.amountDisplay ?? 0;
-  const low = estimate.lowDisplay ?? 0;
-  const high = estimate.highDisplay ?? 0;
+  // Step down to a readable currency for small amounts (div -> chaos -> exalted -> regal).
+  const adaptive = adaptivePrice(estimate.amountPrimary, cur, overview);
+  const shownCurrency = adaptive?.currency ?? cur;
+  const amount = adaptive?.amount ?? (estimate.amountDisplay ?? 0);
+  const low = (overview ? priceInCurrency(estimate.lowPrimary, shownCurrency, overview)?.amount : null) ?? estimate.lowDisplay ?? 0;
+  const high = (overview ? priceInCurrency(estimate.highPrimary, shownCurrency, overview)?.amount : null) ?? estimate.highDisplay ?? 0;
   const markerPos =
     high > low ? Math.min(100, Math.max(0, ((amount - low) / (high - low)) * 100)) : 50;
-  const showConverted = cur !== primary;
+  const showConverted = normalizeCurrencyId(shownCurrency) !== normalizeCurrencyId(primary);
   const impacts = estimate.modImpacts ?? [];
 
   return (
@@ -826,7 +831,7 @@ function EstimatePanel({
           </span>
           <div className="estimate-main">
             <span className="estimate-main__value">{formatAmount(amount)}</span>
-            <span className="estimate-main__cur">{shortCurrency(cur)}</span>
+            <span className="estimate-main__cur">{shortCurrency(shownCurrency)}</span>
           </div>
           <div className="estimate-sub">
             {showConverted && (
@@ -848,11 +853,11 @@ function EstimatePanel({
       <div className="estimate-range">
         <div className="estimate-range__labels">
           <span>
-            <em>Low</em> {formatAmount(low)} {shortCurrency(cur)}
+            <em>Low</em> {formatAmount(low)} {shortCurrency(shownCurrency)}
           </span>
           <span className="estimate-range__tip">Typical range (20th–80th percentile)</span>
           <span>
-            <em>High</em> {formatAmount(high)} {shortCurrency(cur)}
+            <em>High</em> {formatAmount(high)} {shortCurrency(shownCurrency)}
           </span>
         </div>
         <div className="range-track" aria-hidden="true">

@@ -35,6 +35,7 @@ import { BrandMark } from '../components/Brand';
 import { withResolvedBaseType } from '../core/baseTypes';
 import { GAMES, KIND_LABEL, tradeWebUrl } from '../core/constants';
 import {
+  adaptivePrice,
   convertCurrency,
   convertToPrimary,
   cx,
@@ -43,6 +44,7 @@ import {
   formatClock,
   formatPrice,
   formatSignedPercent,
+  priceInCurrency,
   primaryToCurrency,
   shortCurrency,
 } from '../core/format';
@@ -456,6 +458,20 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     (o) => o.game === app.game && o.league === app.league && (o.status === 'new' || o.status === 'invited' || o.status === 'trading'),
   );
   const activeWatches = watches.filter((w) => !w.error);
+  // Adaptive denomination for listed-item estimates (div -> chaos -> exalted -> ...).
+  const adaptiveEstimate =
+    estimate && !checkingCurrency ? adaptivePrice(estimate.amountPrimary, estimate.displayCurrency, overviewFor) : null;
+  const estCurrency = adaptiveEstimate?.currency ?? estimate?.displayCurrency ?? displayCurrency;
+  const estAmount = adaptiveEstimate?.amount ?? estimate?.amountDisplay ?? 0;
+  const estPrimary = overviewFor?.primary ?? estimate?.displayCurrency ?? displayCurrency;
+  const estLow =
+    (estimate && overviewFor ? priceInCurrency(estimate.lowPrimary, estCurrency, overviewFor)?.amount : null) ??
+    estimate?.lowDisplay ??
+    0;
+  const estHigh =
+    (estimate && overviewFor ? priceInCurrency(estimate.highPrimary, estCurrency, overviewFor)?.amount : null) ??
+    estimate?.highDisplay ??
+    0;
   const tradeUrl =
     parsed && quick.queryId && !checkingCurrency
       ? tradeWebUrl(parsed.game, app.leagueFor(parsed.game), quick.queryId)
@@ -949,11 +965,16 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                             <Activity size={11} /> Live estimate
                           </span>
                           <div className="hud-estimate__value">
-                            {formatAmount(estimate.amountDisplay ?? 0)} <span>{shortCurrency(estimate.displayCurrency)}</span>
+                            {formatAmount(estAmount)} <span>{shortCurrency(estCurrency)}</span>
                           </div>
                           <div className="hud-estimate__sub">
-                            range {formatAmount(estimate.lowDisplay ?? 0)}–{formatAmount(estimate.highDisplay ?? 0)}{' '}
-                            {shortCurrency(estimate.displayCurrency)} · {estimate.sampleSize} listings
+                            {estCurrency !== estPrimary && (
+                              <>
+                                ≈ {formatAmount(estimate.amountPrimary)} {shortCurrency(estPrimary)} ·{' '}
+                              </>
+                            )}
+                            range {formatAmount(estLow)}–{formatAmount(estHigh)} {shortCurrency(estCurrency)} ·{' '}
+                            {estimate.sampleSize} listings
                           </div>
                         </div>
                         <div className="hud-estimate__right">

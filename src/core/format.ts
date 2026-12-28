@@ -211,6 +211,68 @@ export function displayValue(
   return primaryToCurrency(amountPrimary, displayCurrency, overview);
 }
 
+/**
+ * High-to-low denomination ladders used for adaptive price display. The
+ * selected display currency is the largest unit shown; prices below 1 of that
+ * currency step down through the lower entries.
+ */
+const ADAPTIVE_CURRENCY_LADDER: Record<GameId, string[]> = {
+  poe1: ['mirror', 'divine', 'chaos', 'exalted', 'alch'],
+  poe2: ['mirror', 'divine', 'chaos', 'exalted', 'regal'],
+};
+
+export function adaptiveCurrencyLadder(game: GameId, displayCurrency: string): string[] {
+  const full = ADAPTIVE_CURRENCY_LADDER[game] ?? [];
+  const cur = normalizeCurrencyId(displayCurrency);
+  const idx = full.indexOf(cur);
+  return idx >= 0 ? full.slice(idx) : [cur];
+}
+
+export interface AdaptivePrice {
+  amount: number;
+  currency: string;
+  /** Ready-to-render text such as "4.83 exalted". */
+  text: string;
+}
+
+/**
+ * Choose a readable denomination for a primary-currency amount: start at the
+ * selected display currency and step down while the amount is below 1
+ * (e.g. PoE 2: divine -> chaos -> exalted -> regal). If the amount is below 1
+ * of the lowest step, it is shown fractionally in that lowest currency.
+ */
+export function adaptivePrice(
+  amountPrimary: number | null | undefined,
+  displayCurrency: string,
+  overview: ExchangeOverview | null | undefined,
+): AdaptivePrice | null {
+  if (amountPrimary == null || !Number.isFinite(amountPrimary) || !overview) return null;
+  const chain = adaptiveCurrencyLadder(overview.game, displayCurrency || overview.primary);
+  let chosen: string | null = null;
+  let amount: number | null = null;
+  for (const currency of chain) {
+    const converted = primaryToCurrency(amountPrimary, currency, overview);
+    if (converted == null) continue;
+    chosen = currency;
+    amount = converted;
+    if (converted >= 1) break;
+  }
+  if (chosen == null || amount == null) return null;
+  return { amount, currency: chosen, text: `${formatAmount(amount)} ${shortCurrency(chosen)}` };
+}
+
+/** Convert and format a primary-currency amount in one explicit currency. */
+export function priceInCurrency(
+  amountPrimary: number | null | undefined,
+  currency: string,
+  overview: ExchangeOverview | null | undefined,
+): AdaptivePrice | null {
+  if (amountPrimary == null || !Number.isFinite(amountPrimary) || !overview) return null;
+  const amount = primaryToCurrency(amountPrimary, currency, overview);
+  if (amount == null) return null;
+  return { amount, currency, text: `${formatAmount(amount)} ${shortCurrency(currency)}` };
+}
+
 export function displayOptionsFor(game: GameId): string[] {
   return game === 'poe1'
     ? ['chaos', 'divine', 'exalted', 'mirror']

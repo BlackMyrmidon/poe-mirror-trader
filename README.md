@@ -69,7 +69,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (79 tests)
+# Unit tests (84 tests)
 npm test
 
 # Optional end-to-end browser smoke test (needs Edge or Chrome installed)
@@ -203,6 +203,17 @@ Exile Trader does not pretend to have a proprietary ML model. An estimate is com
 
 Currency items skip the trade search entirely and use the live Currency Exchange rate, multiplied by stack size. Estimates are guidance, not guaranteed sale prices — always compare listings before trading.
 
+### Readable currency denominations
+
+Item estimates and listing prices start from your selected **Display currency** in Settings. If an amount is below 1 of that currency, it steps down automatically instead of showing a long fractional decimal:
+
+| Game | Ladder (starts at your display currency) | Examples (display set to `divine` for PoE 2) |
+| --- | --- | --- |
+| **PoE 2** | `divine → chaos → exalted → regal` | `0.054 div` → **1.07 chaos** · `0.014 div` → **4.9 exalted** · `0.0028 div` → **1.12 regal** |
+| **PoE 1** | `chaos → exalted → alch` (or `divine → chaos → …` when divine is selected) | `0.5 chaos` → **2.78 alch** · `300 chaos` with divine selected → **1.5 div** |
+
+Amounts that are at least 1 of the selected currency stay in that currency (for example `2.5 div`). Listing cards use the same ladder, and the primary reference value is still shown underneath (for example `≈ 0.014 div`). The typical low–high range uses the same currency as the main estimate so the bounds are directly comparable.
+
 ---
 
 ## Project layout
@@ -251,11 +262,11 @@ If the trade site shows a bot-check page, open <https://www.pathofexile.com/trad
 ## Testing
 
 ```bash
-npm test          # 79 unit tests, no network required
+npm test          # 84 unit tests, no network required
 npm run typecheck
 ```
 
-The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), Magic base-type resolution (including `Prospero's Coin` and appended affix names), stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
+The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), Magic base-type resolution (including `Prospero's Coin` and appended affix names), adaptive price denominations (divine/chaos/exalted/regal ladders), stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
 
 An optional end-to-end browser smoke test is included: `npm run smoke` (Playwright + installed Edge/Chrome). It starts its own Vite server, exercises every view and prints page/console errors; it needs network access for live market steps.
 
@@ -263,14 +274,14 @@ An optional end-to-end browser smoke test is included: `npm run smoke` (Playwrig
 
 ## Status & roadmap
 
-Version **0.3.1** implements the full main workflow, including editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, Magic item base-type resolution, a system tray icon with close-to-tray dashboard behaviour, simultaneous standalone + Steam `Client.txt` detection for both games, `Ctrl + Q` Wiki / PoE2DB lookup links, a built-in `F5` hideout teleport and visible trade-site links. Honest notes on scope:
+Version **0.3.2** implements the full main workflow, including editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, Magic item base-type resolution, adaptive currency denominations for estimates and listings, a system tray icon with close-to-tray dashboard behaviour, simultaneous standalone + Steam `Client.txt` detection for both games, `Ctrl + Q` Wiki / PoE2DB lookup links, a built-in `F5` hideout teleport and visible trade-site links. Honest notes on scope:
 
 - **Instant estimates are live-listing based**, not a trained sale-history model. There is no public sale-history API for rare items, so Exile Trader shows the evidence (listings, range, modifier factors) instead of hiding it behind a single opaque number.
 - **No OCR / image recognition.** PoE 2 Well of Souls, Expedition Logbooks and Ritual Favours scanning are not included; they need reliable screenshot capture and per-patch image models.
 - **Service Board** is not included; it requires a moderated backend and provider reputation data.
 - **Live Watch uses polling every 15 seconds** rather than the private trade-site WebSocket. It is deliberately rate-limit friendly and works without cookies.
 - **PoE 2 has no public stash API**, so Stash Tracker for PoE 2 relies on Price Check / manual entries rather than automatic tab imports.
-- **Localization** is English-only in 0.3.1.
+- **Localization** is English-only in 0.3.2.
 - Planned: multi-language item parser (the parser is string-based and ready for translations), saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional account login for private leagues, and a signed release pipeline.
 
 ---

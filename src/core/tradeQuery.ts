@@ -128,18 +128,26 @@ export function buildTradeQuery(
     }
   }
 
-  // Stats (never in crafting-base mode).
+  // Stats (never in crafting-base mode). Derived DPS / defence options are
+  // sent as official equipment thresholds instead of trade stats.
   if (profile !== 'crafting') {
     const enabled = filters.filter((f) => f.enabled);
-    const statFilters = enabled.map((f) => {
+    const statFilters: Array<{ id: string; value?: { min?: number; max?: number } }> = [];
+    for (const f of enabled) {
       const value: { min?: number; max?: number } = {};
       if (typeof f.min === 'number' && Number.isFinite(f.min)) value.min = f.min;
       if (typeof f.max === 'number' && Number.isFinite(f.max)) value.max = f.max;
-      return {
+      if (f.tradeGroup && f.tradeFilterId) {
+        if (Object.keys(value).length) {
+          setFilter(query.filters, [f.tradeGroup, 'filters', f.tradeFilterId], value);
+        }
+        continue;
+      }
+      statFilters.push({
         id: f.statId,
         ...(Object.keys(value).length ? { value } : {}),
-      };
-    });
+      });
+    }
     query.stats = [{ type: 'and', filters: statFilters }];
   } else {
     query.stats = [{ type: 'and', filters: [] }];

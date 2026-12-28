@@ -619,6 +619,15 @@ html.overlay-window #root {
   background: rgba(228, 179, 90, 0.055);
 }
 
+.hud-affix.is-derived:not(.is-on) {
+  opacity: 0.55;
+  border-style: dashed;
+  border-color: var(--border);
+}
+.hud-affix.is-derived.is-on {
+  opacity: 1;
+}
+
 .hud-affix__check {
   width: 15px;
   height: 15px;

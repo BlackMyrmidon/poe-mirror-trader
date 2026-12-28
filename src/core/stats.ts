@@ -1,3 +1,4 @@
+import { deriveEquipmentFilters } from './equipmentFilters';
 import type {
   ModKind,
   ParsedItem,
@@ -432,7 +433,10 @@ export function buildStatFilters(
   // Build final list in a sensible display order: enabled first, then pseudo, then weight.
   const finalList = [...pseudoCandidates.map((c) => c.filter), ...explicitCandidates.map((c) => c.filter)];
   finalList.sort((a, b) => Number(b.enabled) - Number(a.enabled) || Number(Boolean(b.pseudo)) - Number(Boolean(a.pseudo)) || b.weight - a.weight);
-  filters.push(...finalList);
+  // Derived DPS / defence thresholds are appended grayed out and disabled; the
+  // user opts in to them individually (never auto-enabled by any profile).
+  const derived = deriveEquipmentFilters(item, profile);
+  filters.push(...finalList, ...derived);
 
   return { filters, unmatched, canonicalById };
 }

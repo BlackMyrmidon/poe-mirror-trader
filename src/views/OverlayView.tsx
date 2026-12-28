@@ -1394,7 +1394,15 @@ function HudAffixRanges({
                 if (parsed !== null) onUpdate(filter.key, { [field]: parsed });
               };
               return (
-                <div key={filter.key} className={cx('hud-affix', filter.enabled && 'is-on', filter.pseudo && 'is-pseudo')}>
+                <div
+                  key={filter.key}
+                  className={cx(
+                    'hud-affix',
+                    filter.enabled && 'is-on',
+                    filter.pseudo && 'is-pseudo',
+                    filter.derived && 'is-derived',
+                  )}
+                >
                   <input
                     type="checkbox"
                     className="checkbox hud-affix__check"

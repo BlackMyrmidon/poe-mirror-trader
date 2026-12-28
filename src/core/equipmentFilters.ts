@@ -1,0 +1,155 @@
+import type { ParsedItem, ProfileId, StatFilter } from './types';
+
+interface DamageRange {
+  min: number;
+  max: number;
+}
+
+function propertyValue(item: ParsedItem, label: string): string | undefined {
+  const target = label.toLowerCase();
+  const hit = item.properties.find((prop) => prop.label.trim().toLowerCase() === target);
+  return hit?.value;
+}
+
+/** Parse "1,234" / "1.60" / "+92%" into a number. */
+function firstNumber(raw: string | undefined): number | null {
+  if (!raw) return null;
+  const match = raw.replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+  if (!match) return null;
+  const value = Number(match[0]);
+  return Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Extract damage ranges from a property value. Handles the clipboard formats
+ * "17-68", "5-10, 20-30", "5 to 10, 20 to 30" and wiki-style "83-97 to 123-153".
+ */
+export function parseDamageRanges(raw: string | undefined): DamageRange[] {
+  if (!raw) return [];
+  const ranges: DamageRange[] = [];
+  const re = /(\d+(?:\.\d+)?)\s*(?:[-–—]|to)\s*(\d+(?:\.\d+)?)/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(raw))) {
+    const a = Number(match[1]);
+    const b = Number(match[2]);
+    if (Number.isFinite(a) && Number.isFinite(b)) {
+      ranges.push({ min: Math.min(a, b), max: Math.max(a, b) });
+    }
+  }
+  return ranges;
+}
+
+function averageDamage(ranges: DamageRange[]): number {
+  return ranges.reduce((sum, range) => sum + (range.min + range.max) / 2, 0);
+}
+
+function formatRange(range: DamageRange): string {
+  const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(Number(n.toFixed(1))));
+  return `${fmt(range.min)}–${fmt(range.max)}`;
+}
+
+function formatAps(aps: number): string {
+  return Number.isInteger(aps) ? String(aps) : String(Number(aps.toFixed(2)));
+}
+
+function derivedFilter(
+  item: ParsedItem,
+  profile: ProfileId,
+  id: 'pdps' | 'edps' | 'ar' | 'ev' | 'es' | 'block',
+  label: string,
+  rawValue: number,
+  contributors: string[],
+): StatFilter | null {
+  // Floor so an "exact" (100%) threshold still includes the item itself.
+  // Round to 2 decimals first so 89.599999… -> 89.6 -> 89, not 88.
+  const value = Math.floor(Number(rawValue.toFixed(2)) + 1e-9);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  const factor = profile === 'quick' ? 0.85 : profile === 'broad' ? 0.65 : 1;
+  const min = Math.max(1, Math.floor(value * factor));
+  const weaponFilter = id === 'pdps' || id === 'edps';
+  const tradeGroup =
+    item.game === 'poe2' ? 'equipment_filters' : weaponFilter ? 'weapon_filters' : 'armour_filters';
+  return {
+    key: `equipment:${id}`,
+    statId: `equipment:${id}`,
+    text: label,
+    canonical: label.toLowerCase(),
+    kind: 'pseudo',
+    value,
+    min,
+    max: undefined,
+    enabled: false,
+    pseudo: true,
+    derived: true,
+    tradeGroup,
+    tradeFilterId: id,
+    weight: 50,
+    contributors,
+  };
+}
+
+/**
+ * Build the grayed-out, off-by-default threshold options derived from the
+ * clipboard properties:
+ *  - weapons: Physical DPS, Elemental DPS (damage average × attacks per second)
+ *  - armour / shields / foci: Armour, Evasion Rating, Energy Shield
+ */
+export function deriveEquipmentFilters(item: ParsedItem, profile: ProfileId): StatFilter[] {
+  const out: StatFilter[] = [];
+  const aps = firstNumber(propertyValue(item, 'attacks per second'));
+  if (aps != null && aps > 0) {
+    const physical = parseDamageRanges(propertyValue(item, 'physical damage'));
+    const physicalAvg = averageDamage(physical);
+    if (physicalAvg > 0) {
+      const filter = derivedFilter(
+        item,
+        profile,
+        'pdps',
+        'Physical DPS',
+        physicalAvg * aps,
+        [`${physical.map(formatRange).join(', ')} physical damage × ${formatAps(aps)} attacks per second`],
+      );
+      if (filter) out.push(filter);
+    }
+
+    let elemental = parseDamageRanges(propertyValue(item, 'elemental damage'));
+    if (!elemental.length) {
+      elemental = [
+        ...parseDamageRanges(propertyValue(item, 'fire damage')),
+        ...parseDamageRanges(propertyValue(item, 'cold damage')),
+        ...parseDamageRanges(propertyValue(item, 'lightning damage')),
+      ];
+    }
+    const elementalAvg = averageDamage(elemental);
+    if (elementalAvg > 0) {
+      const filter = derivedFilter(
+        item,
+        profile,
+        'edps',
+        'Elemental DPS',
+        elementalAvg * aps,
+        [`${elemental.map(formatRange).join(', ')} elemental damage × ${formatAps(aps)} attacks per second`],
+      );
+      if (filter) out.push(filter);
+    }
+  }
+
+  const defence = (id: 'ar' | 'ev' | 'es', label: string, propertyLabel: string) => {
+    const value = firstNumber(propertyValue(item, propertyLabel));
+    if (value == null || value <= 0) return;
+    const filter = derivedFilter(item, profile, id, label, value, [`Item ${label.toLowerCase()}`]);
+    if (filter) out.push(filter);
+  };
+  defence('ar', 'Armour', 'Armour');
+  defence('ev', 'Evasion Rating', 'Evasion Rating');
+  defence('es', 'Energy Shield', 'Energy Shield');
+
+  // Shields (and similar off-hands) list their intrinsic block chance.
+  const block = firstNumber(propertyValue(item, 'Chance to Block') ?? propertyValue(item, 'Block Chance'));
+  if (block != null && block > 0) {
+    const filter = derivedFilter(item, profile, 'block', 'Chance to Block', block, ['Intrinsic chance to block on the item']);
+    if (filter) out.push(filter);
+  }
+
+  return out;
+}

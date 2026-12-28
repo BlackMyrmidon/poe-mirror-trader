@@ -585,6 +585,19 @@
   background: rgba(228, 179, 90, 0.075);
 }
 
+/* Derived DPS / defence options stay grayed out until the user ticks them. */
+.filter-row.is-derived:not(.is-on) {
+  opacity: 0.55;
+  border-style: dashed;
+  border-color: var(--border);
+}
+.filter-row.is-derived:not(.is-on):hover {
+  opacity: 0.8;
+}
+.filter-row.is-derived.is-on {
+  opacity: 1;
+}
+
 .filter-row__top {
   display: flex;
   align-items: flex-start;

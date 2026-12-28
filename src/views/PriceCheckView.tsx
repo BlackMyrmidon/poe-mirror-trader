@@ -1001,7 +1001,8 @@ function FiltersPanel({
 
       <div className="filters-footnote">
         <Info size={12} /> Pseudo filters sum similar modifiers (for example, all elemental resistances). Untick one to search
-        for a specific modifier instead. Values start at ~85% of the roll; edit min/max freely.
+        for a specific modifier instead. Physical DPS / Elemental DPS and Armour / Evasion Rating / Energy Shield options at the
+        bottom are off by default — tick one to use that single threshold. Values start at ~85% of the roll; edit min/max freely.
       </div>
     </aside>
   );
@@ -1025,7 +1026,14 @@ function FilterRow({
     if (Number.isFinite(n)) onUpdate(filter.key, { [field]: n });
   };
   return (
-    <div className={cx('filter-row', filter.enabled && 'is-on', filter.pseudo && 'is-pseudo')}>
+    <div
+      className={cx(
+        'filter-row',
+        filter.enabled && 'is-on',
+        filter.pseudo && 'is-pseudo',
+        filter.derived && 'is-derived',
+      )}
+    >
       <div className="filter-row__top">
         <input
           type="checkbox"
@@ -1084,9 +1092,11 @@ function FilterRow({
               title="Maximum value (right-click to clear)"
             />
           </label>
-          <span className="filter-row__weight" title={`Priority weight: ${Math.round(filter.weight)} (used to pick the default filters)`}>
-            w{Math.round(filter.weight)}
-          </span>
+          {!filter.derived && (
+            <span className="filter-row__weight" title={`Priority weight: ${Math.round(filter.weight)} (used to pick the default filters)`}>
+              w{Math.round(filter.weight)}
+            </span>
+          )}
         </div>
       )}
     </div>

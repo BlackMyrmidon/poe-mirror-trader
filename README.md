@@ -14,7 +14,7 @@ Exile Trader is a local-first desktop companion for Path of Exile 1 and Path of 
 
 | Area | What you get |
 | --- | --- |
-| **Price Check** | Paste any PoE 1 or PoE 2 item (or press `Ctrl + D` in the overlay). Automatic game detection, item parser with advanced-description support, Magic base-type resolution (including PoE 2 `Coin` items such as `Prospero's Coin`), pseudo filters, roll ranges, four pricing profiles and live listing estimates. Search **In Person**, **Instant Buyout**, **Both**, or **Any** sellers; in-person listings use **Whisper**, instant-buyout listings use **Travel** (with optional pathofexile.com sign-in) or a **Seller** button that opens that seller on the official trade site. |
+| **Price Check** | Paste any PoE 1 or PoE 2 item (or press `Ctrl + D` in the overlay). Automatic game detection, item parser with advanced-description support, Magic base-type resolution (including PoE 2 `Coin` items such as `Prospero's Coin`), pseudo filters, roll ranges, grayed-out opt-in **Physical DPS / Elemental DPS** and **Armour / Evasion Rating / Energy Shield / Chance to Block** thresholds derived from the item, four pricing profiles and live listing estimates. Search **In Person**, **Instant Buyout**, **Both**, or **Any** sellers; in-person listings use **Whisper**, instant-buyout listings use **Travel** (with optional pathofexile.com sign-in) or a **Seller** button that opens that seller on the official trade site. |
 | **Instant estimate** | Median of live listings with outlier trimming, a typical low–high range, confidence rating, and a **“what moves the price”** breakdown observed across the fetched listings. |
 | **Profiles** | `Quick Price`, `Exact Match`, `Broad`, and `Crafting Base` (PoE 1 non-unique bases; PoE 2 keeps current rarity). |
 | **Market** | Name, base type, category, rarity, item level, quality and price filters. Saved searches per league and **Live Watch** that re-checks every 15 seconds and alerts on new listings. |
@@ -69,7 +69,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (89 tests)
+# Unit tests (99 tests)
 npm test
 
 # Optional end-to-end browser smoke test (needs Edge or Chrome installed)
@@ -129,6 +129,23 @@ Every price check and the overlay HUD can search the seller statuses exposed by 
 - After signing in to pathofexile.com in **Settings → Path of Exile account**, newly fetched Instant Buyout listings get a gold **Travel** button that asks the official trade site to teleport your character to the seller's hideout (same request as the site's own **Travel to Hideout**). A small **Seller** link icon remains beside it as a fallback. If the site reports the item is in demand, the button changes to **Travel anyway** for the confirmation click.
 - Without sign-in (or for listings fetched before signing in), the card shows **Seller**, which opens a seller-filtered search on the official trade site (`?q=` stateless query for that account) where the site's own **Travel to Hideout** action is available.
 - In Price Check the selector is in the bar above the results next to the pricing profiles; in the overlay HUD it is the **Sellers** dropdown next to **Check clipboard / Paste text / Sample**. Changing it re-runs the current search immediately. The default is **Both** so instant buyouts are included out of the box.
+
+### Pseudo DPS and defence thresholds (opt-in)
+
+Price Check and the overlay affix editor append extra **PSEUDO** threshold rows derived from the item's clipboard properties:
+
+| Item properties found | Opt-in threshold row | Trade filter used |
+| --- | --- | --- |
+| `Physical Damage` + `Attacks per Second` | **Physical DPS** = average physical damage × attacks per second | `pdps` |
+| `Elemental Damage` (or Fire/Cold/Lightning Damage) + `Attacks per Second` | **Elemental DPS** = combined average elemental damage × attacks per second | `edps` |
+| `Armour` | **Armour** | `ar` |
+| `Evasion Rating` | **Evasion Rating** | `ev` |
+| `Energy Shield` | **Energy Shield** | `es` |
+| `Chance to Block` (shields, targes, bucklers, foci, etc.) | **Chance to Block** (intrinsic block) | `block` |
+
+- The rows are **grayed out and ticked off by default** in every profile (including Exact Match) — they are never auto-enabled. Tick one (and press **Apply changes & search** in Price Check, or **Apply & search** in the overlay) to filter by that single number instead of many individual modifiers.
+- The value and suggested minimum are filled in automatically from the item (Quick ~85%, Broad ~65%, Exact 100%); edit min/max freely. The **75/80/85/90/100%** tolerance chips scale these thresholds exactly like other numeric filters (for example 25% block at 80% becomes min 20, and 100% stays 25).
+- Query routing follows the official trade API: PoE 2 sends `equipment_filters.filters.{pdps,edps,ar,ev,es,block}`; PoE 1 sends `weapon_filters.filters.{pdps,edps}` and `armour_filters.filters.{ar,ev,es,block}`. They are not mixed into `stats`.
 
 ### Direct Travel to Hideout (optional sign-in)
 
@@ -290,11 +307,11 @@ If the trade site shows a bot-check page, open <https://www.pathofexile.com/trad
 ## Testing
 
 ```bash
-npm test          # 89 unit tests, no network required
+npm test          # 99 unit tests, no network required
 npm run typecheck
 ```
 
-The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), Magic base-type resolution (including `Prospero's Coin` and appended affix names), adaptive price denominations (divine/chaos/exalted/regal ladders), seller status modes and Instant Buyout normalization, seller-page trade URLs, Travel to Hideout response handling (success, in-demand confirmation, stale/expired session), stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
+The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), Magic base-type resolution (including `Prospero's Coin` and appended affix names), adaptive price denominations (divine/chaos/exalted/regal ladders), seller status modes and Instant Buyout normalization, seller-page trade URLs, Travel to Hideout response handling (success, in-demand confirmation, stale/expired session), pseudo DPS / defence / block threshold derivation and query routing, stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), lookup URL generation (Wiki / PoE2DB / PoEDB / `#ModifiersCalc`) and trade-site links, listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
 
 An optional end-to-end browser smoke test is included: `npm run smoke` (Playwright + installed Edge/Chrome). It starts its own Vite server, exercises every view and prints page/console errors; it needs network access for live market steps.
 
@@ -302,14 +319,14 @@ An optional end-to-end browser smoke test is included: `npm run smoke` (Playwrig
 
 ## Status & roadmap
 
-Version **0.4.0** implements the full main workflow, including optional pathofexile.com sign-in with direct **Travel to Hideout** on Instant Buyout listings, In Person / Instant Buyout seller modes with seller-page fallback links, editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, Magic item base-type resolution, adaptive currency denominations for estimates and listings, a system tray icon with close-to-tray dashboard behaviour, simultaneous standalone + Steam `Client.txt` detection for both games, `Ctrl + Q` Wiki / PoE2DB lookup links, a built-in `F5` hideout teleport and visible trade-site links. Honest notes on scope:
+Version **0.5.0** implements the full main workflow, including opt-in pseudo **Physical DPS / Elemental DPS**, **Armour / Evasion Rating / Energy Shield** and **Chance to Block** thresholds, optional pathofexile.com sign-in with direct **Travel to Hideout** on Instant Buyout listings, In Person / Instant Buyout seller modes with seller-page fallback links, editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, Magic item base-type resolution, adaptive currency denominations for estimates and listings, a system tray icon with close-to-tray dashboard behaviour, simultaneous standalone + Steam `Client.txt` detection for both games, `Ctrl + Q` Wiki / PoE2DB lookup links, a built-in `F5` hideout teleport and visible trade-site links. Honest notes on scope:
 
 - **Instant estimates are live-listing based**, not a trained sale-history model. There is no public sale-history API for rare items, so Exile Trader shows the evidence (listings, range, modifier factors) instead of hiding it behind a single opaque number.
 - **No OCR / image recognition.** PoE 2 Well of Souls, Expedition Logbooks and Ritual Favours scanning are not included; they need reliable screenshot capture and per-patch image models.
 - **Service Board** is not included; it requires a moderated backend and provider reputation data.
 - **Live Watch uses polling every 15 seconds** rather than the private trade-site WebSocket. It is deliberately rate-limit friendly and works without cookies.
 - **PoE 2 has no public stash API**, so Stash Tracker for PoE 2 relies on Price Check / manual entries rather than automatic tab imports.
-- **Localization** is English-only in 0.4.0.
+- **Localization** is English-only in 0.5.0.
 - Planned: multi-language item parser (the parser is string-based and ready for translations), saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional account login for private leagues, and a signed release pipeline.
 
 ---

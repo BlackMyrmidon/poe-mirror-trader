@@ -120,6 +120,8 @@ export function estimateFromListings(
     });
 
     for (const filter of modFilters) {
+      // Derived DPS / defence thresholds are not modifiers on a listing.
+      if (filter.derived) continue;
       const targets = filter.pseudoCanonicals?.length
         ? filter.pseudoCanonicals
         : [filter.canonical];

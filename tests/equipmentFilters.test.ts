@@ -1,0 +1,227 @@
+import { describe, expect, it } from 'vitest';
+import { deriveEquipmentFilters, parseDamageRanges } from '../src/core/equipmentFilters';
+import { parseItem } from '../src/core/itemParser';
+import { applyTolerance, buildStatFilters } from '../src/core/stats';
+import { buildTradeQuery } from '../src/core/tradeQuery';
+
+const POE2_WEAPON = `Item Class: Crossbows
+Rarity: Rare
+Doom Shooter
+Expert Double Crossbow
+--------
+Physical Damage: 40-120 (augmented)
+Elemental Damage: 10-20, 30-50 (augmented)
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.60 (augmented)
+--------
+Item Level: 82`;
+
+const POE1_ARMOUR = `Rarity: Rare
+Doom Shell
+Vaal Regalia
+--------
+Quality: +20% (augmented)
+Armour: 1,250 (augmented)
+Evasion Rating: 640 (augmented)
+Energy Shield: 210 (augmented)
+--------
+Item Level: 86`;
+
+const POE2_ELEMENTAL_WEAPON = `Item Class: Wands
+Rarity: Rare
+Doom Bite
+Attuned Wand
+--------
+Elemental Damage: 33-66 (augmented)
+Critical Hit Chance: 7.00%
+Attacks per Second: 1.50 (augmented)
+--------
+Item Level: 80`;
+
+describe('equipment threshold filters (pseudo DPS / defences)', () => {
+  it('parses damage ranges in clipboard and wiki styles', () => {
+    expect(parseDamageRanges('17-68')).toEqual([{ min: 17, max: 68 }]);
+    expect(parseDamageRanges('5-10, 20-30')).toEqual([
+      { min: 5, max: 10 },
+      { min: 20, max: 30 },
+    ]);
+    expect(parseDamageRanges('5 to 10, 20 to 30')).toEqual([
+      { min: 5, max: 10 },
+      { min: 20, max: 30 },
+    ]);
+    expect(parseDamageRanges('83-97 to 123-153')).toEqual([
+      { min: 83, max: 97 },
+      { min: 123, max: 153 },
+    ]);
+    expect(parseDamageRanges('')).toEqual([]);
+  });
+
+  it('derives Physical DPS and Elemental DPS for a weapon, grayed out and off by default', () => {
+    const item = parseItem(POE2_WEAPON);
+    const derived = deriveEquipmentFilters(item, 'quick');
+    expect(derived.map((f) => f.text)).toEqual(['Physical DPS', 'Elemental DPS']);
+    expect(derived.every((f) => f.derived && f.pseudo && !f.enabled)).toBe(true);
+    const phys = derived.find((f) => f.tradeFilterId === 'pdps')!;
+    // (40+120)/2 * 1.60 = 128
+    expect(phys.value).toBe(128);
+    expect(phys.min).toBe(Math.floor(128 * 0.85));
+    expect(phys.tradeGroup).toBe('equipment_filters');
+    const ele = derived.find((f) => f.tradeFilterId === 'edps')!;
+    // ((10+20)/2 + (30+50)/2) * 1.60 = 55 * 1.60 = 88
+    expect(ele.value).toBe(88);
+    expect(ele.min).toBe(Math.floor(88 * 0.85));
+    expect(ele.contributors?.[0]).toMatch(/10–20, 30–50 elemental damage × 1\.6 attacks per second/);
+  });
+
+  it('keeps derived options disabled in every profile, including exact', () => {
+    const item = parseItem(POE2_WEAPON);
+    for (const profile of ['quick', 'broad', 'exact'] as const) {
+      const built = buildStatFilters(item, [], profile);
+      const derived = built.filters.filter((f) => f.derived);
+      expect(derived.length).toBe(2);
+      expect(derived.every((f) => !f.enabled)).toBe(true);
+      // They are appended after the regular modifier rows.
+      expect(built.filters.slice(-2).every((f) => f.derived)).toBe(true);
+    }
+    // Exact profile sets min to the full calculated value when the user enables it.
+    const exact = buildStatFilters(item, [], 'exact');
+    expect(exact.filters.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(128);
+  });
+
+  it('scales derived filters with the 75–100% tolerance helper', () => {
+    const item = parseItem(POE2_WEAPON);
+    const built = buildStatFilters(item, [], 'quick');
+    const scaled = applyTolerance(built.filters, 80);
+    expect(scaled.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(Math.floor(128 * 0.8));
+    expect(scaled.find((f) => f.tradeFilterId === 'edps')?.min).toBe(Math.floor(88 * 0.8));
+    const exact = applyTolerance(built.filters, 100);
+    expect(exact.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(128);
+  });
+
+  it('sends enabled DPS options as PoE 2 equipment_filters thresholds, not stats', () => {
+    const item = parseItem(POE2_WEAPON);
+    const built = buildStatFilters(item, [], 'quick');
+    const enabled = built.filters.map((f) =>
+      f.tradeFilterId === 'pdps' || f.tradeFilterId === 'edps' ? { ...f, enabled: true } : f,
+    );
+    const query = buildTradeQuery(item, enabled, { profile: 'quick' });
+    const filters = query.query.filters as any;
+    expect(filters.equipment_filters.filters.pdps).toEqual({ min: Math.floor(128 * 0.85) });
+    expect(filters.equipment_filters.filters.edps).toEqual({ min: Math.floor(88 * 0.85) });
+    expect(query.query.stats[0].filters).toEqual([]);
+    // Editable max values are passed through too.
+    const withMax = enabled.map((f) =>
+      f.tradeFilterId === 'pdps' ? { ...f, min: 100, max: 150 } : f,
+    );
+    const q2 = buildTradeQuery(item, withMax, { profile: 'quick' });
+    expect((q2.query.filters as any).equipment_filters.filters.pdps).toEqual({ min: 100, max: 150 });
+  });
+
+  it('only offers Elemental DPS when the weapon has no physical damage', () => {
+    const item = parseItem(POE2_ELEMENTAL_WEAPON);
+    const derived = deriveEquipmentFilters(item, 'quick');
+    expect(derived.map((f) => f.text)).toEqual(['Elemental DPS']);
+    // (33+66)/2 * 1.50 = 74.25 -> 74
+    expect(derived[0].value).toBe(74);
+  });
+
+  it('derives Armour, Evasion Rating and Energy Shield and routes PoE 1 filters correctly', () => {
+    const item = parseItem(POE1_ARMOUR);
+    const derived = deriveEquipmentFilters(item, 'quick');
+    expect(derived.map((f) => [f.text, f.value, f.tradeGroup, f.tradeFilterId])).toEqual([
+      ['Armour', 1250, 'armour_filters', 'ar'],
+      ['Evasion Rating', 640, 'armour_filters', 'ev'],
+      ['Energy Shield', 210, 'armour_filters', 'es'],
+    ]);
+    expect(derived.every((f) => !f.enabled && f.derived)).toBe(true);
+    const built = buildStatFilters(item, [], 'quick');
+    const enabled = built.filters.map((f) => (f.derived ? { ...f, enabled: true } : f));
+    const query = buildTradeQuery(item, enabled, { profile: 'quick' });
+    const filters = query.query.filters as any;
+    expect(filters.armour_filters.filters).toEqual({
+      ar: { min: Math.floor(1250 * 0.85) },
+      ev: { min: Math.floor(640 * 0.85) },
+      es: { min: Math.floor(210 * 0.85) },
+    });
+    expect(filters.equipment_filters).toBeUndefined();
+    expect(filters.weapon_filters).toBeUndefined();
+    expect(query.query.stats[0].filters).toEqual([]);
+  });
+
+  it('routes PoE 1 weapon DPS to weapon_filters', () => {
+    const text = POE2_WEAPON.replace('Item Class: Crossbows\n', '').replace('Expert Double Crossbow', 'Siege Axe');
+    const item = parseItem(text);
+    const derived = deriveEquipmentFilters(item, 'quick');
+    expect(derived.map((f) => f.tradeGroup)).toEqual(['weapon_filters', 'weapon_filters']);
+    const enabled = derived.map((f) => ({ ...f, enabled: true }));
+    const query = buildTradeQuery(item, enabled, { profile: 'quick' });
+    expect((query.query.filters as any).weapon_filters.filters.pdps).toBeTruthy();
+    expect((query.query.filters as any).weapon_filters.filters.edps).toBeTruthy();
+    expect((query.query.filters as any).armour_filters).toBeUndefined();
+  });
+
+  it('derives intrinsic Chance to Block for shields and routes it as a block threshold', () => {
+    const shield = parseItem(`Item Class: Shields
+Rarity: Rare
+Doom Wall
+Grand Targe
+--------
+Armour: 112 (augmented)
+Evasion Rating: 102 (augmented)
+Energy Shield: 45 (augmented)
+Block chance: 25%
+--------
+Item Level: 82`);
+    expect(shield.properties.find((p) => /block/i.test(p.label))?.value).toBe('25%');
+    const derived = deriveEquipmentFilters(shield, 'quick');
+    expect(derived.map((f) => [f.text, f.value, f.tradeFilterId])).toEqual([
+      ['Armour', 112, 'ar'],
+      ['Evasion Rating', 102, 'ev'],
+      ['Energy Shield', 45, 'es'],
+      ['Chance to Block', 25, 'block'],
+    ]);
+    expect(derived.every((f) => !f.enabled && f.derived)).toBe(true);
+    const block = derived.find((f) => f.tradeFilterId === 'block')!;
+    expect(block.min).toBe(Math.floor(25 * 0.85));
+    expect(block.tradeGroup).toBe('equipment_filters');
+    const enabled = derived.map((f) => ({ ...f, enabled: true }));
+    const query = buildTradeQuery(shield, enabled, { profile: 'quick' });
+    const filters = query.query.filters as any;
+    expect(filters.equipment_filters.filters).toEqual({
+      ar: { min: Math.floor(112 * 0.85) },
+      ev: { min: Math.floor(102 * 0.85) },
+      es: { min: Math.floor(45 * 0.85) },
+      block: { min: Math.floor(25 * 0.85) },
+    });
+    // 75–100% tolerance scales block chance like every other numeric filter.
+    const scaled = applyTolerance(derived, 80).find((f) => f.tradeFilterId === 'block');
+    expect(scaled?.min).toBe(Math.floor(25 * 0.8));
+    expect(applyTolerance(derived, 100).find((f) => f.tradeFilterId === 'block')?.min).toBe(25);
+
+    // PoE 1 shields put block in armour_filters.
+    const poe1Shield = parseItem(`Rarity: Rare
+Gloom Spell
+Titanium Spirit Shield
+--------
+Quality: +20% (augmented)
+Chance to Block: 43% (augmented)
+Energy Shield: 226 (augmented)
+--------
+Item Level: 85`);
+    const poe1Derived = deriveEquipmentFilters(poe1Shield, 'quick');
+    expect(poe1Derived.map((f) => [f.text, f.value, f.tradeGroup, f.tradeFilterId])).toEqual([
+      ['Energy Shield', 226, 'armour_filters', 'es'],
+      ['Chance to Block', 43, 'armour_filters', 'block'],
+    ]);
+    const q1 = buildTradeQuery(poe1Shield, poe1Derived.map((f) => ({ ...f, enabled: true })), { profile: 'quick' });
+    const f1 = q1.query.filters as any;
+    expect(f1.armour_filters.filters.block).toEqual({ min: Math.floor(43 * 0.85) });
+    expect(f1.armour_filters.filters.es).toEqual({ min: Math.floor(226 * 0.85) });
+    expect(f1.equipment_filters).toBeUndefined();
+  });
+
+  it('derives nothing for items without weapon or defence properties', () => {
+    const item = parseItem(`Item Class: Rings\nRarity: Rare\nDoom Loop\nSapphire Ring\n--------\nItem Level: 82`);
+    expect(deriveEquipmentFilters(item, 'quick')).toEqual([]);
+  });
+});

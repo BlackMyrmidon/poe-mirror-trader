@@ -129,6 +129,15 @@ export interface StatFilter {
   /** For pseudo filters: canonical forms that count as a match in a listing. */
   pseudoCanonicals?: string[];
   tier?: string;
+  /**
+   * True for derived equipment-threshold options (Physical/Elemental DPS,
+   * Armour, Evasion Rating, Energy Shield): shown grayed out and off by default
+   * until the user enables them.
+   */
+  derived?: boolean;
+  /** Trade filter group and id used instead of stats for derived equipment filters. */
+  tradeGroup?: 'equipment_filters' | 'weapon_filters' | 'armour_filters';
+  tradeFilterId?: 'dps' | 'pdps' | 'edps' | 'ar' | 'ev' | 'es' | 'block';
 }
 
 export interface UnmatchedMod {

@@ -69,7 +69,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (63 tests)
+# Unit tests (65 tests)
 npm test
 
 # Optional end-to-end browser smoke test (needs Edge or Chrome installed)
@@ -96,7 +96,7 @@ Hotkeys are registered **only while a Path of Exile window is the foreground win
 
 ### Customizing the similar-item search from the Ctrl + D overlay
 
-When an item opens in the overlay, the **Affix ranges** panel lists every modifier that matched the official trade stats (enabled affixes first, with pseudo sums and tiers tagged):
+When an item opens in the overlay, the **Affix ranges** panel lists **all** modifiers that matched the official trade stats at once (enabled affixes first, with pseudo sums and tiers tagged) — the HUD expands to fit a six-affix item plus implicits and pseudo sums, so there is no inner list scrollbar:
 
 - **Within 75% / 80% / 85% / 90% / 100%** sets every affix minimum to that percentage of your item’s roll and re-runs the search immediately. `100%` means exact rolled values. Discrete affixes such as `+1 to Level of all Skill Gems` are never reduced.
 - **Min / Max boxes** are editable for each affix. Leave a box blank for no bound (for example, only a minimum, only a maximum, or neither). Right-click a box to clear it.
@@ -138,6 +138,32 @@ When an item opens in the overlay, the **Affix ranges** panel lists every modifi
 - The **same local API** powers the Vite dev server, the Vite preview server and the embedded Electron server. There is no separate cloud backend to deploy or trust.
 - The renderer talks to `fetch('/api/...')`; in Electron the HUD and dashboard are simply two windows from the same local origin and share localStorage (settings, tracker, stash, saved searches).
 - Full architecture notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+### Game & install detection — PoE 1 / PoE 2, standalone or Steam
+
+Yes: both games are supported whether they were installed from the Grinding Gear Games standalone installer or through Steam.
+
+| What is detected | How it works |
+| --- | --- |
+| **Which game an item belongs to** | Clipboard text: PoE 2 copies begin with `Item Class:`; PoE 1 copies start with `Rarity:`. The workspace switches game/league automatically. |
+| **Overlay and hotkeys (`Shift + Space`, `Ctrl + D`, macros)** | Foreground window title: `Path of Exile` or `Path of Exile 2`. Steam and standalone launches use the same window titles, so both work. Hotkeys are only registered while the game is foreground. |
+| **Automatic whisper capture (`Client.txt`)** | Every existing `logs\Client.txt` for **both games and both install sources** is tailed at once — standalone defaults (`Program Files (x86)\Grinding Gear Games\...`, `Program Files`, local programs folder, drive roots) and Steam libraries. Custom Steam library folders are discovered by reading `steamapps\libraryfolders.vdf` from the default Steam install. |
+| **Later-launched clients / second install source** | Logs are re-scanned about every 4.5 seconds, so starting the Steam client when the standalone log already exists (or vice versa) adds the new log without restarting Exile Trader. New logs are read from the end, so old history is not imported. |
+
+On this PC, detection finds four logs and watches all of them simultaneously:
+
+- `C:\Program Files (x86)\Grinding Gear Games\Path of Exile 2\logs\Client.txt` (standalone PoE 2)
+- `E:\SteamLibrary\steamapps\common\Path of Exile 2\logs\Client.txt` (Steam PoE 2)
+- `C:\Program Files (x86)\Grinding Gear Games\Path of Exile\logs\Client.txt` (standalone PoE 1)
+- `D:\SteamLibrary\steamapps\common\Path of Exile\logs\Client.txt` (Steam PoE 1)
+
+**Notes and limits**
+
+- `Client.txt` is only required for automatic whisper capture in Trade Tracker. Price checks, the overlay, hotkeys, Market, Exchange, Campaign and Map Check do not depend on it.
+- A custom standalone install path that is not under a scanned folder can be set manually in **Settings → Client.txt path**. Setting a custom path replaces auto-detection with that single file.
+- PC realms only (no console realms). GeForce Now and other cloud clients do not forward clipboard/log access.
+- Display mode must be *Windowed Fullscreen* or *Windowed* for the overlay to draw over the game. If the game runs as administrator, run Exile Trader as administrator too.
+- Settings shows exactly which log files are currently being watched.
 
 ### Data sources
 
@@ -205,11 +231,11 @@ If the trade site shows a bot-check page, open <https://www.pathofexile.com/trad
 ## Testing
 
 ```bash
-npm test          # 63 unit tests, no network required
+npm test          # 65 unit tests, no network required
 npm run typecheck
 ```
 
-The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, trade API fetch/bulk normalization and GGG rate-limit header parsing.
+The suites cover item parsing (both games, advanced descriptions, corrupt/flags, bundle/map properties), stat canonicalization and matching, pseudo-filter construction, profile behavior, tolerance ranges for similar-item searches (75–100%), listing statistics and outlier trimming, modifier impact, currency conversion, trade query building, map/waystone rules, whisper parsing/templates, Steam `libraryfolders.vdf` parsing, trade API fetch/bulk normalization and GGG rate-limit header parsing.
 
 An optional end-to-end browser smoke test is included: `npm run smoke` (Playwright + installed Edge/Chrome). It starts its own Vite server, exercises every view and prints page/console errors; it needs network access for live market steps.
 
@@ -217,14 +243,14 @@ An optional end-to-end browser smoke test is included: `npm run smoke` (Playwrig
 
 ## Status & roadmap
 
-Version **0.2.1** implements the full main workflow, including editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, plus a system tray icon and close-to-tray dashboard behaviour. Honest notes on scope:
+Version **0.2.2** implements the full main workflow, including editable overlay affix ranges with quick 75/80/85/90/100% similar-item searches, a system tray icon with close-to-tray dashboard behaviour, and simultaneous standalone + Steam `Client.txt` detection for both games. Honest notes on scope:
 
 - **Instant estimates are live-listing based**, not a trained sale-history model. There is no public sale-history API for rare items, so Exile Trader shows the evidence (listings, range, modifier factors) instead of hiding it behind a single opaque number.
 - **No OCR / image recognition.** PoE 2 Well of Souls, Expedition Logbooks and Ritual Favours scanning are not included; they need reliable screenshot capture and per-patch image models.
 - **Service Board** is not included; it requires a moderated backend and provider reputation data.
 - **Live Watch uses polling every 15 seconds** rather than the private trade-site WebSocket. It is deliberately rate-limit friendly and works without cookies.
 - **PoE 2 has no public stash API**, so Stash Tracker for PoE 2 relies on Price Check / manual entries rather than automatic tab imports.
-- **Localization** is English-only in 0.2.1.
+- **Localization** is English-only in 0.2.2.
 - Planned: multi-language item parser (the parser is string-based and ready for translations), saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional account login for private leagues, and a signed release pipeline.
 
 ---

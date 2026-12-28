@@ -68,6 +68,7 @@ Currency and stackable exchange items skip trade search. The estimate shows the 
 ## Trade Tracker
 
 - On desktop, appended `Client.txt` lines containing `@From` / `@To` are parsed. Standard trade whispers and bulk exchange whispers are supported; ordinary chat is ignored. Only newly appended lines after launch are read.
+- **Standalone and Steam, both games at once:** every existing `logs\Client.txt` for Path of Exile 1 and Path of Exile 2 is watched simultaneously — standalone defaults, Steam’s default library and any custom Steam library listed in `libraryfolders.vdf`. On a machine with both standalone and Steam installations, all four logs are tailed, so whispers are captured no matter which client launched. Logs created later are picked up within ~5 seconds. A custom path in Settings replaces auto-detection with that single file.
 - Browser preview: use **Simulate whisper**, **Paste whisper**, or send a whisper from a listing to populate the tracker.
 - Pipeline actions send exactly one chat command per click/keypress:
   - `New` → **Invite** (`/invite buyer`) or **Hideout** (`/hideout buyer`)
@@ -112,7 +113,7 @@ Currency and stackable exchange items skip trade search. The estimate shows the 
 ## Overlay HUD
 
 - **Price:** check the clipboard, paste text, run a sample, view the compact estimate (range, reliability, up to two modifier factors) and the three cheapest listings with whisper buttons. **Watch** starts a 15-second Live Watch for the checked item; new listings chime and populate **Alerts**.
-- **Affix ranges (similar-item search tuning):** every modifier matched to a trade stat appears under the item, enabled filters first, with tier / `PSEUDO` / `IMPLICIT` tags. Each row has a tick box and two numeric boxes (`min` – `max`).
+- **Affix ranges (similar-item search tuning):** every modifier matched to a trade stat appears under the item, enabled filters first, with tier / `PSEUDO` / `IMPLICIT` tags. Each row has a tick box and two numeric boxes (`min` – `max`). All matched affixes are shown at once — there is no inner list scrollbar, and the HUD grows to fit a full six-affix item plus its implicit and pseudo sums (only the whole HUD scrolls if the monitor’s work area is unusually short).
   - Editing any box clears the active percentage chip and marks the panel as edited; **Apply & search** (or pressing Enter in a box) re-runs the query with those bounds. Blank min means no lower bound; blank max means no upper bound. Right-click a box to clear it.
   - Quick buttons **Within 75% / 80% / 85% / 90% / 100%** set every numeric affix minimum to that percentage of the item’s rolled value (pseudo sums use a straight percentage; discrete values such as `+1 to Level of all Skill Gems` stay exact) and immediately search again. `100%` means exact rolled values.
   - Ticking a previously excluded affix fills a minimum from the active/current tolerance (85% fallback) if its boxes are empty; pseudo filters can be included or excluded like explicit mods.

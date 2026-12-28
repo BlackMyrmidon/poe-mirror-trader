@@ -531,6 +531,7 @@ function setupIpc(): void {
     desktop: true,
     platform: process.platform,
     logPath: logStatus.logPath,
+    logPaths: logStatus.files.map((file) => file.path),
     logFound: logStatus.found,
   }));
 
@@ -755,6 +756,7 @@ if (!gotLock) {
         logStatus = status;
         extraInfo.logPath = status.logPath;
         extraInfo.logFound = status.found;
+        extraInfo.logPaths = status.files.map((file) => file.path);
       },
     );
     logWatcher.start({ clientLogPath: hostConfig.clientLogPath, autoDetectLog: hostConfig.autoDetectLog });
@@ -762,6 +764,7 @@ if (!gotLock) {
     logStatus = initial;
     extraInfo.logPath = initial.logPath;
     extraInfo.logFound = initial.found;
+    extraInfo.logPaths = initial.files.map((file) => file.path);
 
     try {
       uIOhook.start();

@@ -6,6 +6,7 @@ export interface DesktopBridge {
   getAppInfo: () => Promise<{
     version: string;
     logPath?: string | null;
+    logPaths?: string[];
     logFound?: boolean;
     desktop: boolean;
   }>;

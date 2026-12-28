@@ -215,7 +215,15 @@ export function SettingsView() {
                 <span>
                   {bridge
                     ? desktopInfo?.logFound
-                      ? `Watching Client.txt at ${desktopInfo.logPath}`
+                      ? (() => {
+                          const paths =
+                            desktopInfo.logPaths && desktopInfo.logPaths.length
+                              ? desktopInfo.logPaths
+                              : desktopInfo.logPath
+                                ? [desktopInfo.logPath]
+                                : [];
+                          return `Watching ${paths.length} Client.txt log${paths.length === 1 ? '' : 's'}: ${paths.join(' · ')}`;
+                        })()
                       : 'Client.txt not found yet — whispers can still be pasted manually in Trade Tracker.'
                     : 'All trade features work here. Run “npm run electron:dev” or install the desktop build for the in-game overlay, hotkeys and automatic whisper tracking.'}
                 </span>

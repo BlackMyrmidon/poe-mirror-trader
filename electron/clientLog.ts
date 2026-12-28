@@ -34,8 +34,25 @@ function programDirs(): string[] {
   return [...dirs].filter(Boolean);
 }
 
-function steamRoots(): string[] {
-  const roots = new Set<string>();
+/**
+ * Parse Steam's libraryfolders.vdf (Valve KeyValues text format) and return
+ * every library path. Exported so the parser can be unit-tested without Steam.
+ */
+export function parseSteamLibraryFolders(content: string): string[] {
+  const paths: string[] = [];
+  const re = /"path"\s+"((?:[^"\\]|\\.)*)"/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(content))) {
+    // VDF escapes backslashes as "\\"; normalize both escaped and plain forms.
+    const value = match[1].replace(/\\\\/g, '\\').replace(/\\\//g, '/').trim();
+    if (value) paths.push(value);
+  }
+  return [...new Set(paths.map((p) => p.toLowerCase()))].map(
+    (lower) => paths.find((p) => p.toLowerCase() === lower) as string,
+  );
+}
+
+function steamBaseCandidates(): string[] {
   const env = process.env;
   const candidates: string[] = [];
   if (env['ProgramFiles(x86)']) {
@@ -52,8 +69,28 @@ function steamRoots(): string[] {
     candidates.push(`${drive}:\\Games\\Steam`);
     candidates.push(`${drive}:\\Games\\SteamLibrary`);
   }
-  for (const c of candidates) {
-    if (fs.existsSync(c)) roots.add(c);
+  return candidates;
+}
+
+export function steamRoots(): string[] {
+  const roots = new Set<string>();
+  const candidates = steamBaseCandidates();
+  for (const candidate of candidates) {
+    if (!fs.existsSync(candidate)) continue;
+    roots.add(candidate);
+    // Default Steam installs store the list of every library (including ones on
+    // other drives/custom folders) in steamapps/libraryfolders.vdf.
+    try {
+      const vdf = path.join(candidate, 'steamapps', 'libraryfolders.vdf');
+      if (fs.existsSync(vdf)) {
+        const content = fs.readFileSync(vdf, 'utf8');
+        for (const libraryPath of parseSteamLibraryFolders(content)) {
+          if (fs.existsSync(libraryPath)) roots.add(libraryPath);
+        }
+      }
+    } catch {
+      // Ignore unreadable/invalid Steam configuration; path scanning still works.
+    }
   }
   return [...roots];
 }
@@ -77,6 +114,11 @@ function candidateLogsFor(game: GameId): string[] {
   return dirs;
 }
 
+/**
+ * Find every existing Client.txt for both games and both install sources
+ * (standalone + Steam). All of them are tailed at once, so it does not matter
+ * whether PoE 1 / PoE 2 was launched through Steam or its standalone client.
+ */
 export function autoDetectLogs(): Array<{ game: GameId; path: string }> {
   const found: Array<{ game: GameId; path: string }> = [];
   const seen = new Set<string>();
@@ -88,7 +130,6 @@ export function autoDetectLogs(): Array<{ game: GameId; path: string }> {
       try {
         if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
           found.push({ game, path: candidate });
-          break; // one log per game
         }
       } catch {
         // ignore unreadable candidates
@@ -99,7 +140,7 @@ export function autoDetectLogs(): Array<{ game: GameId; path: string }> {
 }
 
 function guessGameFromPath(filePath: string): GameId {
-  return /exile\s*2/i.test(filePath) ? 'poe2' : 'poe1';
+  return /exile\s*2|poe\s*2|poe2/i.test(filePath) ? 'poe2' : 'poe1';
 }
 
 /**
@@ -113,7 +154,7 @@ export class ClientLogWatcher {
   private onWhisper: (line: string, game: GameId) => void;
   private onStatus: (status: LogStatus) => void;
   private lastError: string | null = null;
-  private emptyTicks = 0;
+  private ticks = 0;
 
   constructor(
     onWhisper: (line: string, game: GameId) => void,
@@ -126,19 +167,15 @@ export class ClientLogWatcher {
   start(options: LogWatcherOptions): void {
     this.options = options;
     this.stop();
-    this.resolveFiles(true);
+    this.files = [];
+    this.ticks = 0;
+    // Initial scan is immediate so existing logs are picked up at startup.
+    this.reconcileFiles();
     this.interval = setInterval(() => {
-      if (!this.files.length) {
-        // Scan for a newly created log no more than every ~5 seconds.
-        this.emptyTicks++;
-        if (this.emptyTicks >= 5) {
-          this.emptyTicks = 0;
-          this.resolveFiles(true);
-        }
-      } else {
-        // Periodically pick up newly created logs for the second game.
-        this.recheckMissing();
-      }
+      this.ticks++;
+      // Re-scan every ~4.5 s so logs from the other game or from the other
+      // install source (Steam vs standalone) are added when they appear.
+      if (this.ticks % 5 === 0) this.reconcileFiles();
       this.poll();
     }, 900);
     this.interval.unref?.();
@@ -170,38 +207,34 @@ export class ClientLogWatcher {
     return autoDetectLogs();
   }
 
-  private resolveFiles(force: boolean): void {
-    const found = this.currentCandidates();
-    const foundKeys = new Set(found.map((f) => f.path.toLowerCase()));
-    if (force) {
-      // Drop files that no longer exist; keep sizes for still-existing files.
-      const previous = new Map(this.files.map((f) => [f.path.toLowerCase(), f]));
-      this.files = [];
-      for (const entry of found) {
-        const prev = previous.get(entry.path.toLowerCase());
-        if (prev) {
-          this.files.push(prev);
-        } else {
-          this.files.push(this.openTrackedFile(entry.game, entry.path, false));
-        }
+  /** Sync tracked files with everything that currently exists on disk. */
+  private reconcileFiles(): void {
+    const found = this.currentCandidates().filter((entry) => {
+      try {
+        return fs.existsSync(entry.path) && fs.statSync(entry.path).isFile();
+      } catch {
+        return false;
+      }
+    });
+    const previous = new Map(this.files.map((f) => [f.path.toLowerCase(), f]));
+    const next: TrackedFile[] = [];
+    for (const entry of found) {
+      const key = entry.path.toLowerCase();
+      if (next.some((f) => f.path.toLowerCase() === key)) continue;
+      const prev = previous.get(key);
+      if (prev) {
+        prev.game = entry.game;
+        next.push(prev);
+        previous.delete(key);
+      } else {
+        // New logs start at the end of the file: only newly appended lines are read.
+        next.push(this.openTrackedFile(entry.game, entry.path, false));
       }
     }
-  }
-
-  private recheckMissing(): void {
-    const wantedGames = new Set<GameId>(['poe1', 'poe2']);
-    for (const f of this.files) wantedGames.delete(f.game);
-    if (!wantedGames.size) return;
-    if (this.options.clientLogPath?.trim() || this.options.autoDetectLog === false) return;
-    const all = autoDetectLogs();
-    for (const entry of all) {
-      if (!wantedGames.has(entry.game)) continue;
-      const exists = this.files.some((f) => f.path.toLowerCase() === entry.path.toLowerCase());
-      if (!exists) {
-        this.files.push(this.openTrackedFile(entry.game, entry.path, false));
-        wantedGames.delete(entry.game);
-      }
-    }
+    const changed =
+      next.length !== this.files.length || next.some((file, index) => this.files[index]?.path !== file.path);
+    this.files = next;
+    if (changed) this.onStatus(this.status());
   }
 
   private openTrackedFile(game: GameId, filePath: string, fromStart: boolean): TrackedFile {

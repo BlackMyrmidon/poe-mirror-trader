@@ -1566,3 +1566,9 @@ html.overlay-window #root {
 .hud-affix.is-open-affix:not(.is-on).is-expanded {
   opacity: 1;
 }
+
+.hud-affixes__divider {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--border-strong);
+}

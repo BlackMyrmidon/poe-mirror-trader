@@ -4716,3 +4716,9 @@
 .filter-row.is-open-affix:not(.is-on).is-expanded {
   opacity: 1;
 }
+
+.filter-divider {
+  height: 1px;
+  margin: 4px 2px 3px;
+  background: var(--border-strong);
+}

@@ -321,6 +321,10 @@ try {
       openAffixRows[1].text.includes('Empty Suffix Modifiers'),
     'open prefix and suffix filters are listed at the bottom, off by default with min 1',
   );
+  assert(
+    (await page.locator('.filter-divider').count()) === 1,
+    'a divider separates the open prefix/suffix filters from the other modifiers',
+  );
   const openPrefixRow = page.locator('.filter-row.is-open-affix').filter({ hasText: 'Empty Prefix Modifiers' });
   const searchesBeforeOpen = searches.length;
   await openPrefixRow.locator('input[type=checkbox]').check();
@@ -712,6 +716,10 @@ try {
   assert(
     hudOpenSuffixStat?.value?.min === 1,
     'overlay Empty Suffix Modifiers toggle immediately searches for at least 1 open suffix',
+  );
+  assert(
+    (await page.locator('.hud-affixes__divider').count()) === 1,
+    'overlay divider separates the open prefix/suffix filters from the other modifiers',
   );
   await hudOpenSuffix.locator('input[type=checkbox]').uncheck();
   await page.waitForTimeout(500);

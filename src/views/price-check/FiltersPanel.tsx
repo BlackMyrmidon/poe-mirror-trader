@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Check, ChevronRight, Info, RotateCcw, Search } from 'lucide-react';
 import { AffixMeta } from '../../components/AffixMeta';
 import { EmptyState, Spinner } from '../../components/Feedback';
@@ -72,8 +72,13 @@ export function FiltersPanel({
         />
       ) : (
         <div className="filter-list">
-          {filters.map((filter) => (
-            <FilterRow key={filter.key} filter={filter} onUpdate={onUpdate} />
+          {filters.map((filter, index) => (
+            <Fragment key={filter.key}>
+              {filter.openAffix && !filters[index - 1]?.openAffix && (
+                <div className="filter-divider" role="separator" aria-label="Open prefix and suffix filters" />
+              )}
+              <FilterRow filter={filter} onUpdate={onUpdate} />
+            </Fragment>
           ))}
         </div>
       )}

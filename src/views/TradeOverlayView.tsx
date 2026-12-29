@@ -88,7 +88,7 @@ export function TradeOverlayView() {
   const [pending, setPending] = useState<string | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [windowFocused, setWindowFocused] = useState(true);
-  const cardRef = useRef<HTMLDivElement | null>(null);
+  const stackRef = useRef<HTMLDivElement | null>(null);
 
   const locked = Boolean(app.settings.tradeOverlayLocked);
   const opacity = Math.min(1, Math.max(0.4, app.settings.tradeOverlayOpacity ?? 1));
@@ -173,9 +173,11 @@ export function TradeOverlayView() {
         .catch(() => undefined);
       return;
     }
-    const el = cardRef.current;
+    const el = stackRef.current;
     if (!el) return;
     const resize = () => {
+      // The stack contains the card plus any action notification below it, so
+      // the native window grows/shrinks to keep both fully visible.
       const height = Math.ceil(el.getBoundingClientRect().height) + 16;
       void bridge.resizeTradeOverlay?.(TRADE_OVERLAY_WINDOW_WIDTH, height).catch(() => undefined);
     };
@@ -294,145 +296,147 @@ export function TradeOverlayView() {
       )}
       style={style}
     >
-      <div className="trade-overlay__card" ref={cardRef}>
-        <header className={cx('trade-overlay__head', !locked && 'is-draggable')}>
-          <GripVertical size={14} className="trade-overlay__grip" aria-hidden="true" />
-          <BrandMark size={23} />
-          <div className="trade-overlay__heading">
-            <strong>TRADE REQUESTS</strong>
-            <span>
-              {offers.length === 0
-                ? 'In-person trades'
-                : `${activeCount} active${offers.length > activeCount ? ` - ${offers.length - activeCount} done` : ''}`}
-            </span>
-          </div>
-          {offers.length > 0 && (
-            <span
-              className="trade-overlay__count"
-              title={`${offers.length} request${offers.length === 1 ? '' : 's'} shown`}
-            >
-              {offers.length}
-            </span>
-          )}
-          <button
-            type="button"
-            className="icon-btn icon-btn--sm"
-            onClick={() => app.updateSettings({ tradeOverlayDisplay: 'dot' })}
-            disabled={activeCount > 0}
-            aria-label="Minimize trade overlay to dot"
-            title={
-              activeCount > 0
-                ? 'Active trade requests keep the overlay expanded'
-                : 'Minimize to a green dot (click the dot to reopen)'
-            }
-          >
-            <Minimize2 size={13} />
-          </button>
-          <button
-            type="button"
-            className={cx('icon-btn icon-btn--sm', locked && 'is-active')}
-            onClick={() => app.updateSettings({ tradeOverlayLocked: !locked })}
-            aria-label={locked ? 'Unlock trade overlay position' : 'Lock trade overlay position'}
-            title={
-              locked
-                ? 'Unlock position so the overlay can be dragged'
-                : 'Lock position so the overlay cannot be dragged'
-            }
-          >
-            {locked ? <Lock size={13} /> : <LockOpen size={13} />}
-          </button>
-          {bridge && (
+      <div className="trade-overlay__stack" ref={stackRef}>
+        <div className="trade-overlay__card">
+          <header className={cx('trade-overlay__head', !locked && 'is-draggable')}>
+            <GripVertical size={14} className="trade-overlay__grip" aria-hidden="true" />
+            <BrandMark size={23} />
+            <div className="trade-overlay__heading">
+              <strong>TRADE REQUESTS</strong>
+              <span>
+                {offers.length === 0
+                  ? 'In-person trades'
+                  : `${activeCount} active${offers.length > activeCount ? ` - ${offers.length - activeCount} done` : ''}`}
+              </span>
+            </div>
+            {offers.length > 0 && (
+              <span
+                className="trade-overlay__count"
+                title={`${offers.length} request${offers.length === 1 ? '' : 's'} shown`}
+              >
+                {offers.length}
+              </span>
+            )}
             <button
               type="button"
               className="icon-btn icon-btn--sm"
-              onClick={() => bridge.hideTradeOverlay()}
-              aria-label="Hide trade overlay"
-              title="Hide the trade overlay (reopen it from the tray or Trade Tracker)"
+              onClick={() => app.updateSettings({ tradeOverlayDisplay: 'dot' })}
+              disabled={activeCount > 0}
+              aria-label="Minimize trade overlay to dot"
+              title={
+                activeCount > 0
+                  ? 'Active trade requests keep the overlay expanded'
+                  : 'Minimize to a green dot (click the dot to reopen)'
+              }
             >
-              <X size={14} />
+              <Minimize2 size={13} />
             </button>
-          )}
-        </header>
+            <button
+              type="button"
+              className={cx('icon-btn icon-btn--sm', locked && 'is-active')}
+              onClick={() => app.updateSettings({ tradeOverlayLocked: !locked })}
+              aria-label={locked ? 'Unlock trade overlay position' : 'Lock trade overlay position'}
+              title={
+                locked
+                  ? 'Unlock position so the overlay can be dragged'
+                  : 'Lock position so the overlay cannot be dragged'
+              }
+            >
+              {locked ? <Lock size={13} /> : <LockOpen size={13} />}
+            </button>
+            {bridge && (
+              <button
+                type="button"
+                className="icon-btn icon-btn--sm"
+                onClick={() => bridge.hideTradeOverlay()}
+                aria-label="Hide trade overlay"
+                title="Hide the trade overlay (reopen it from the tray or Trade Tracker)"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </header>
 
-        <div className="trade-overlay__list">
-          {offers.length === 0 ? (
-            <div className="trade-overlay__empty">
-              <HandCoins size={22} />
-              <strong>No active trade requests</strong>
-              <span>
-                Incoming buyer whispers and outgoing trade whispers appear here automatically. Drag the header to move
-                it, or lock it in place.
-              </span>
-            </div>
-          ) : (
-            offers.map((offer) => {
-              const incoming = offer.direction === 'in';
-              const actions = tradeRequestActions(offer);
-              const stale = isStaleTradeOffer(offer, latestOfferId, nowTick);
-              return (
-                <article
-                  key={offer.id}
-                  className={cx(
-                    'trade-request',
-                    `trade-request--${offer.direction}`,
-                    `trade-request--${offer.status}`,
-                    stale && 'is-stale',
-                    Boolean(offer.sample) && 'trade-request--sample',
-                  )}
-                >
-                  <div className="trade-request__head">
-                    <span className={cx('direction-badge', incoming ? 'is-in' : 'is-out')}>
-                      {incoming ? <ArrowDownLeft size={11} /> : <ArrowUpRight size={11} />}
-                      {incoming ? 'Buyer' : 'You whispered'}
-                    </span>
-                    <strong className="trade-request__partner">{offer.buyer}</strong>
-                    <span className="trade-request__price">
-                      {offer.priceAmount > 0 ? formatPrice(offer.priceAmount, offer.priceCurrency) : 'No price'}
-                    </span>
-                  </div>
-                  <div className="trade-request__item" title={offer.message}>
-                    {offer.item}
-                  </div>
-                  <div className="trade-request__meta">
-                    {offer.sample && (
-                      <span className="sample-badge" title="Generated sample request">
-                        SAMPLE
-                      </span>
+          <div className="trade-overlay__list">
+            {offers.length === 0 ? (
+              <div className="trade-overlay__empty">
+                <HandCoins size={22} />
+                <strong>No active trade requests</strong>
+                <span>
+                  Incoming buyer whispers and outgoing trade whispers appear here automatically. Drag the header to move
+                  it, or lock it in place.
+                </span>
+              </div>
+            ) : (
+              offers.map((offer) => {
+                const incoming = offer.direction === 'in';
+                const actions = tradeRequestActions(offer);
+                const stale = isStaleTradeOffer(offer, latestOfferId, nowTick);
+                return (
+                  <article
+                    key={offer.id}
+                    className={cx(
+                      'trade-request',
+                      `trade-request--${offer.direction}`,
+                      `trade-request--${offer.status}`,
+                      stale && 'is-stale',
+                      Boolean(offer.sample) && 'trade-request--sample',
                     )}
-                    <span className={cx('status-pill', `status-pill--${offer.status}`)}>
-                      {STATUS_LABEL[offer.status]}
-                    </span>
-                    <span>{timeAgo(offer.receivedAt)}</span>
-                    {offer.stillInterestedAt && <span>asked {timeAgo(offer.stillInterestedAt)}</span>}
-                    {offer.thankedAt && <span>thanked</span>}
-                  </div>
-                  <div className="trade-request__actions">
-                    {actions.map((action) => (
-                      <button
-                        key={action.id}
-                        type="button"
-                        className={cx('btn', 'btn--sm', toneClass(action.tone))}
-                        onClick={() => void runAction(offer, action.id)}
-                        disabled={Boolean(pending) || Boolean(action.disabled)}
-                        title={action.title}
-                      >
-                        <ActionIcon id={action.id} />
-                        {action.label}
-                      </button>
-                    ))}
-                  </div>
-                </article>
-              );
-            })
-          )}
-        </div>
+                  >
+                    <div className="trade-request__head">
+                      <span className={cx('direction-badge', incoming ? 'is-in' : 'is-out')}>
+                        {incoming ? <ArrowDownLeft size={11} /> : <ArrowUpRight size={11} />}
+                        {incoming ? 'Buyer' : 'You whispered'}
+                      </span>
+                      <strong className="trade-request__partner">{offer.buyer}</strong>
+                      <span className="trade-request__price">
+                        {offer.priceAmount > 0 ? formatPrice(offer.priceAmount, offer.priceCurrency) : 'No price'}
+                      </span>
+                    </div>
+                    <div className="trade-request__item" title={offer.message}>
+                      {offer.item}
+                    </div>
+                    <div className="trade-request__meta">
+                      {offer.sample && (
+                        <span className="sample-badge" title="Generated sample request">
+                          SAMPLE
+                        </span>
+                      )}
+                      <span className={cx('status-pill', `status-pill--${offer.status}`)}>
+                        {STATUS_LABEL[offer.status]}
+                      </span>
+                      <span>{timeAgo(offer.receivedAt)}</span>
+                      {offer.stillInterestedAt && <span>asked {timeAgo(offer.stillInterestedAt)}</span>}
+                      {offer.thankedAt && <span>thanked</span>}
+                    </div>
+                    <div className="trade-request__actions">
+                      {actions.map((action) => (
+                        <button
+                          key={action.id}
+                          type="button"
+                          className={cx('btn', 'btn--sm', toneClass(action.tone))}
+                          onClick={() => void runAction(offer, action.id)}
+                          disabled={Boolean(pending) || Boolean(action.disabled)}
+                          title={action.title}
+                        >
+                          <ActionIcon id={action.id} />
+                          {action.label}
+                        </button>
+                      ))}
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </div>
 
-        <footer className="trade-overlay__foot">
-          <span>{locked ? 'Position locked' : 'Drag header to move'}</span>
-          <span>Opacity is in Settings</span>
-        </footer>
+          <footer className="trade-overlay__foot">
+            <span>{locked ? 'Position locked' : 'Drag header to move'}</span>
+            <span>Opacity is in Settings</span>
+          </footer>
+        </div>
+        <ToastHost />
       </div>
-      <ToastHost />
     </div>
   );
 }

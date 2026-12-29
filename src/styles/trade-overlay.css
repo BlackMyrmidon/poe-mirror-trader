@@ -11,8 +11,17 @@ html.trade-overlay-window.trade-overlay-window--desktop #root {
   min-height: 100vh;
   padding: 8px;
   display: flex;
-  justify-content: center;
-  align-items: flex-start;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.trade-overlay__stack {
+  width: 100%;
+  max-width: 376px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 html.trade-overlay-window--desktop .trade-overlay-root {
@@ -392,6 +401,9 @@ html.trade-overlay-window--desktop .trade-overlay-root {
   line-height: 1.4;
 }
 
-.trade-overlay-root .toast-host {
+.trade-overlay-root .trade-overlay__stack > .toast-host {
+  position: static;
+  width: 100%;
+  max-width: none;
   pointer-events: none;
 }

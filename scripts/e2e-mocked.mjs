@@ -1627,6 +1627,28 @@ try {
       (await clipboardText()) === declineSentinel,
     'Decline closes the request locally without sending or copying any message',
   );
+  const toastPlacement = await page.evaluate(() => {
+    const card = document.querySelector('.trade-overlay__card')?.getBoundingClientRect();
+    const host = document.querySelector('.trade-overlay__stack > .toast-host')?.getBoundingClientRect();
+    if (!card || !host) return null;
+    return {
+      cardBottom: card.bottom,
+      cardLeft: card.left,
+      cardWidth: card.width,
+      hostTop: host.top,
+      hostLeft: host.left,
+      hostWidth: host.width,
+      toasts: document.querySelectorAll('.trade-overlay__stack > .toast-host .toast').length,
+    };
+  });
+  assert(
+    Boolean(toastPlacement) &&
+      toastPlacement.toasts > 0 &&
+      toastPlacement.hostTop >= toastPlacement.cardBottom &&
+      Math.abs(toastPlacement.hostLeft - toastPlacement.cardLeft) < 2 &&
+      Math.abs(toastPlacement.hostWidth - toastPlacement.cardWidth) < 2,
+    'trade action notifications sit directly below the overlay card instead of covering its buttons',
+  );
 
   console.log('Trade overlay stale requests and auto-dismiss');
   const timedNow = Date.now();

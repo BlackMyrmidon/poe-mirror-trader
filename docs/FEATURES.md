@@ -106,6 +106,7 @@ A separate always-on-top overlay window handles manual in-person trade requests 
 - **Decline / Cancel** closes the request locally (sets status declined) without sending or copying any chat message; Dismiss only hides a completed request from the overlay.
 - Sending a chat command from this overlay briefly hides it so focus returns to the game, sends the command, then restores the overlay without stealing focus back. When the game is not running/focused, the command is copied to the clipboard as a safe fallback.
 - Only active requests plus newly completed ones (`completedAt` set) are shown; older Trade Tracker history, declined requests and dismissed completed requests stay out of the overlay while remaining in Trade Tracker.
+- Action confirmations (declined, cancelled, dismissed, sold, message sent/copied) appear **below the overlay card** instead of floating over its buttons. The native trade overlay window expands and shrinks automatically to keep the card and toast notification area visible.
 
 ## Stash Tracker
 

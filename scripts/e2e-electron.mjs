@@ -254,6 +254,31 @@ try {
       autoShown && outgoingVisible === 1,
       'a new outgoing trade whisper auto-opens the trade overlay with the outgoing request',
     );
+    await tradePage
+      .locator('.trade-request')
+      .filter({ hasText: 'SellerDirect' })
+      .getByRole('button', { name: /^Cancel$/ })
+      .click();
+    await dash.waitForTimeout(700);
+    const toastLayout = await tradePage.evaluate(() => {
+      const card = document.querySelector('.trade-overlay__card')?.getBoundingClientRect();
+      const host = document.querySelector('.trade-overlay__stack > .toast-host')?.getBoundingClientRect();
+      if (!card || !host) return null;
+      return {
+        toasts: document.querySelectorAll('.trade-overlay__stack > .toast-host .toast').length,
+        cardBottom: card.bottom,
+        hostTop: host.top,
+        hostBottom: host.bottom,
+        viewportHeight: window.innerHeight,
+      };
+    });
+    assert(
+      Boolean(toastLayout) &&
+        toastLayout.toasts > 0 &&
+        toastLayout.hostTop >= toastLayout.cardBottom &&
+        toastLayout.hostBottom <= toastLayout.viewportHeight,
+      'the trade overlay window grows so action notifications sit below the card without covering buttons',
+    );
 
     await dash.getByRole('button', { name: 'Trade Tracker' }).click();
     await dash.waitForTimeout(400);

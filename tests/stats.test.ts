@@ -95,12 +95,14 @@ describe('buildStatFilters', () => {
     expect(pseudo?.min).toBe(Math.floor(79 * 0.9));
     expect(pseudo?.enabled).toBe(true);
     expect(pseudo?.contributors?.length).toBe(2);
-    // Explicit resistances are shadowed by the enabled pseudo and disabled by default.
+    // All rolled item modifiers are selected by default; weight only highlights
+    // high-value rows, and pseudo sums do not suppress their contributors.
     const fire = filters.find((f) => f.statId === 'explicit.stat_fire_res');
-    expect(fire?.enabled).toBe(false);
-    // Life and mana are high enough priority to be enabled, attributes are not.
-    expect(filters.find((f) => f.statId === 'explicit.stat_life')?.enabled).toBe(true);
-    expect(filters.find((f) => f.statId === 'explicit.stat_int')?.enabled).toBe(false);
+    const life = filters.find((f) => f.statId === 'explicit.stat_life');
+    const int = filters.find((f) => f.statId === 'explicit.stat_int');
+    expect(fire).toMatchObject({ enabled: true, highValue: true });
+    expect(life).toMatchObject({ enabled: true, highValue: true });
+    expect(int).toMatchObject({ enabled: true, highValue: false });
     // Unmatched only contains real leftovers, not Requirements/Level lines.
     expect(unmatched.map((u) => u.text)).not.toContain('Requirements:');
     expect(unmatched).toHaveLength(0);
@@ -131,10 +133,12 @@ describe('buildStatFilters', () => {
     expect(life?.min).toBe(98);
   });
 
-  it('uses looser thresholds and fewer filters in broad profile', () => {
+  it('uses looser thresholds in broad profile while still selecting all rolled modifiers', () => {
     const { filters } = buildStatFilters(item, STATS, 'broad');
     const enabled = filters.filter((f) => f.enabled);
-    expect(enabled.length).toBeLessThanOrEqual(2);
+    const rolled = filters.filter((f) => !f.pseudo && !f.openAffix && f.kind !== 'rune');
+    expect(rolled.length).toBeGreaterThan(0);
+    expect(rolled.every((f) => f.enabled)).toBe(true);
     const pseudo = enabled.find((f) => f.pseudo);
     expect(pseudo?.min).toBe(Math.floor(79 * 0.72));
   });
@@ -175,7 +179,7 @@ Adds 16(16-24) to 31(28-42) Physical Damage
     expect(enabledIds).toContain('explicit.stat_1509134228');
     expect(enabledIds).toContain('explicit.stat_709508406');
     expect(enabledIds).not.toContain('rune.stat_1963398329');
-    expect(filters.find((f) => f.statId === 'rune.stat_1963398329')?.weight).toBeLessThan(26);
+    expect(filters.find((f) => f.statId === 'rune.stat_1963398329')?.weight).toBeLessThanOrEqual(10);
     const itemOrder = filters.filter((f) => !f.pseudo && !f.openAffix).map((f) => f.text);
     expect(itemOrder).toEqual([
       'Can have 1 additional Crafted Modifier',
@@ -232,8 +236,9 @@ Withered Wand
     expect(castSpeed?.weight).toBeGreaterThanOrEqual(50);
     expect(spellDamage?.enabled).toBe(true);
     expect(spellDamage?.weight).toBeGreaterThanOrEqual(48);
-    expect(attackSpeed?.enabled).toBe(false);
+    expect(attackSpeed?.enabled).toBe(true);
     expect(attackSpeed?.weight).toBeLessThan(26);
+    expect(attackSpeed?.highValue).toBe(false);
 
     const casterAdded = parseItem(`Item Class: Wands
 Rarity: Rare
@@ -285,7 +290,46 @@ Sapphire Ring
       'quick',
     ).filters.find((f) => f.statId === 'explicit.stat_blind');
     expect(blindT1?.weight).toBeLessThan(26);
-    expect(blindT1?.enabled).toBe(false);
+    expect(blindT1?.enabled).toBe(true);
+    expect(blindT1?.highValue).toBe(false);
+    expect(t1?.highValue).toBe(true);
+    expect(t4?.highValue).toBe(true);
+  });
+
+  it('caps rune/augment modifiers below rolled stats and never auto-enables them', () => {
+    const runeItem = parseItem(`Item Class: Daggers
+Rarity: Rare
+Havoc Sever
+Ritual Dagger
+--------
+{ Prefix Modifier "Virile" (Tier: 5) — Life }
++80 to maximum Life
+--------
+{ Rune Modifier }
+15% increased Attack Speed (rune)`);
+    const { filters } = buildStatFilters(runeItem, STATS, 'quick');
+    const life = filters.find((f) => f.statId === 'explicit.stat_life');
+    const rune = filters.find((f) => f.kind === 'rune');
+    expect(life?.enabled).toBe(true);
+    expect(rune?.enabled).toBe(false);
+    expect(rune?.weight).toBeLessThanOrEqual(10);
+    expect(rune?.weight ?? 0).toBeLessThan(life?.weight ?? 0);
+
+    const magicRune = parseItem(`Item Class: Coin
+Rarity: Magic
+Prospero's Coin - Intricate Sigils
+--------
+Item Level: 81
+--------
+{ Suffix Modifier "- Intricate Sigils" (Tier: 1) }
++80 to maximum Life
+--------
+{ Rune Modifier }
+15% increased Attack Speed (rune)`);
+    const magicBuilt = buildStatFilters(magicRune, STATS, 'quick');
+    expect(magicBuilt.filters.find((f) => f.statId === 'explicit.stat_life')?.enabled).toBe(true);
+    expect(magicBuilt.filters.find((f) => f.kind === 'rune')?.enabled).toBe(false);
+    expect(magicBuilt.filters.find((f) => f.kind === 'rune')?.weight).toBeLessThanOrEqual(10);
   });
 
   it('groups implicit modifiers at the top before explicit and pseudo filters', () => {

@@ -1577,3 +1577,10 @@ html.overlay-window #root {
   margin: 4px 2px;
   background: var(--border-strong);
 }
+
+/* High-value rolled affixes: light transparent gold outline/overlay. */
+.hud-affix.is-high-value {
+  border-color: rgba(228, 179, 90, 0.32);
+  background: linear-gradient(90deg, rgba(228, 179, 90, 0.1), rgba(228, 179, 90, 0.02));
+  box-shadow: inset 2px 0 0 rgba(228, 179, 90, 0.5);
+}

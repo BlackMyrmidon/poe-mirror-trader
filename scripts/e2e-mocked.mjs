@@ -370,6 +370,10 @@ try {
         ),
       );
   const explicitRow = page.locator('.filter-row').filter({ hasText: 'increased Physical Damage' });
+  assert(
+    await explicitRow.evaluate((row) => row.classList.contains('is-high-value')),
+    'high-value rolled affix gets the transparent gold highlight',
+  );
   const explicitExpand = explicitRow.locator('.filter-row__expand');
   await explicitExpand.click();
   await page.waitForTimeout(150);

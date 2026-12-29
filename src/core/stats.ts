@@ -325,6 +325,10 @@ function statWeight(canonical: string, mod: ParsedMod, item: ParsedItem, context
   w += tierBonus;
   w += Math.min(mod.value ?? 0, 20) * 0.05;
   if (capAfterBonuses != null) w = Math.min(w, capAfterBonuses);
+  // Rune / augment modifiers are removable socketable customizations, not
+  // intrinsic rolled affixes. Keep them below every meaningful rolled stat
+  // and never let them auto-enable or steal a Quick/Broad slot.
+  if (mod.kind === 'rune') w = Math.min(w, 10);
   return w;
 }
 
@@ -436,6 +440,7 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
       max: undefined,
       enabled: false,
       weight,
+      highValue: mod.kind !== 'rune' && weight >= autoEnableThreshold,
       tier: mod.tier,
       ...(mod.affix ? { affix: mod.affix } : {}),
       ...(mod.rollRange ? { rollRange: mod.rollRange } : {}),
@@ -501,50 +506,36 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
   all.sort((a, b) => b.filter.weight - a.filter.weight || a.index - b.index);
 
   if (profile === 'exact') {
-    for (const c of explicitCandidates) c.filter.enabled = true;
+    for (const c of explicitCandidates) c.filter.enabled = c.filter.kind !== 'rune';
     for (const p of pseudoCandidates) p.filter.enabled = false;
   } else {
-    let enabled = 0;
+    let enabledPseudos = 0;
     const enabledPseudoFamilies = new Set<string>();
     for (const cand of all) {
-      if (enabled >= enabledCount) break;
+      if (enabledPseudos >= enabledCount) break;
       const f = cand.filter;
-      if (f.pseudo) {
-        const rule = PSEUDO_RULES.find((r) => r.id === f.statId);
-        const hasTotalResistance = pseudoCandidates.some((p) => p.filter.statId === 'pseudo.pseudo_total_resistance');
-        const skipElemental = f.statId === 'pseudo.pseudo_total_elemental_resistance' && hasTotalResistance;
-        if (rule && !skipElemental && rule.weight >= 52) {
-          f.enabled = true;
-          enabledPseudoFamilies.add(rule.id);
-          enabled++;
-        }
+      if (!f.pseudo) continue;
+      const rule = PSEUDO_RULES.find((r) => r.id === f.statId);
+      const hasTotalResistance = pseudoCandidates.some((p) => p.filter.statId === 'pseudo.pseudo_total_resistance');
+      const skipElemental = f.statId === 'pseudo.pseudo_total_elemental_resistance' && hasTotalResistance;
+      if (rule && !skipElemental && rule.weight >= 52) {
+        f.enabled = true;
+        enabledPseudoFamilies.add(rule.id);
+        enabledPseudos++;
       }
     }
-    // Enable explicit filters, skipping contributors of enabled pseudo filters.
-    const shadowed = new Set<string>();
-    for (const p of pseudoCandidates) {
-      if (!p.filter.enabled) continue;
-      for (const c of p.filter.pseudoCanonicals ?? []) shadowed.add(c);
+    // Weight is now only a visual priority signal: select every matched rolled
+    // modifier by default (including implicits and resistances), keeping rune/
+    // augment customizations off. Pseudo sums stay enabled above without
+    // suppressing the explicit contributors.
+    for (const cand of explicitCandidates) {
+      if (cand.filter.kind === 'rune') continue;
+      cand.filter.enabled = true;
     }
-    for (const cand of all) {
-      if (enabled >= enabledCount) break;
-      const f = cand.filter;
-      if (f.pseudo || f.enabled) continue;
-      // Magic (blue) items only have their prefix/suffix; both affixes define
-      // the item, so enable every matched mod instead of dropping low-weight
-      // suffixes such as Coin affixes.
-      if (item.rarity !== 'magic' && f.weight < autoEnableThreshold) continue;
-      if (shadowed.has(f.canonical) && f.kind !== 'implicit' && f.kind !== 'rune') continue;
-      f.enabled = true;
-      enabled++;
-    }
-    // Always enable at least one modifier when one was matched.
-    if (enabled === 0) {
-      const first = all.find(
-        (cand) =>
-          !cand.filter.pseudo &&
-          !(shadowed.has(cand.filter.canonical) && cand.filter.kind !== 'implicit' && cand.filter.kind !== 'rune'),
-      );
+    // If the item only has rune mods, leave them manual; select one as a last
+    // resort only if there is nothing else matched at all.
+    if (enabledPseudos === 0 && !explicitCandidates.some((c) => c.filter.enabled)) {
+      const first = explicitCandidates[0];
       if (first) first.filter.enabled = true;
     }
   }

@@ -152,6 +152,7 @@ function FilterRow({
         filter.pseudo && 'is-pseudo',
         filter.derived && 'is-derived',
         filter.openAffix && 'is-open-affix',
+        filter.highValue && 'is-high-value',
         expanded && 'is-expanded',
       )}
     >

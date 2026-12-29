@@ -129,6 +129,8 @@ export interface StatFilter {
    * Modifiers" pseudo stat. Off by default; ticking one searches immediately.
    */
   openAffix?: 'prefix' | 'suffix';
+  /** Marks a rolled affix whose heuristic weight puts it in the high-value tier. */
+  highValue?: boolean;
   /** Trade filter group and id used instead of stats for derived equipment filters. */
   tradeGroup?: 'equipment_filters' | 'weapon_filters' | 'armour_filters';
   tradeFilterId?: 'dps' | 'pdps' | 'edps' | 'ar' | 'ev' | 'es' | 'ward' | 'spirit' | 'block';

@@ -9,6 +9,7 @@ import {
   Keyboard,
   LogIn,
   LogOut,
+  MessageSquareText,
   MonitorUp,
   RefreshCw,
   RotateCcw,
@@ -19,10 +20,10 @@ import {
   Wrench,
 } from 'lucide-react';
 import { HotkeyInput } from '../components/HotkeyInput';
-import { GAMES, PROFILES, DEFAULT_RULES, DEFAULT_SETTINGS } from '../core/constants';
+import { DEFAULT_SETTINGS, DEFAULT_RULES, DEFAULT_TRADE_MESSAGE_TEMPLATES, GAMES, PROFILES } from '../core/constants';
 import { cx, displayOptionsFor, displayCurrencyLabel, shortCurrency } from '../core/format';
 import { hotkeyParts, normalizeHotkey, validateHotkeys, type HotkeyBinding } from '../core/hotkeys';
-import type { AppSettings, GameId, MacroItem, ProfileId } from '../core/types';
+import type { AppSettings, GameId, MacroItem, ProfileId, TradeMessageTemplateKey } from '../core/types';
 import { defaultMacros } from '../core/whisper';
 import { api } from '../lib/api';
 import { desktop } from '../lib/desktop';
@@ -30,6 +31,22 @@ import { readStored } from '../lib/storage';
 import { useApp } from '../state/AppContext';
 import { useToast } from '../state/ToastContext';
 import { useTradeAuth } from '../state/TradeAuthContext';
+
+const TRADE_MESSAGE_FIELDS: Array<{ key: TradeMessageTemplateKey; label: string; ariaLabel: string }> = [
+  { key: 'invite', label: 'Invite buyer', ariaLabel: 'Invite message template' },
+  { key: 'myHideout', label: 'My Hideout (own hideout)', ariaLabel: 'My Hideout message template' },
+  { key: 'sellerHideout', label: 'Seller Hideout (outgoing)', ariaLabel: 'Seller Hideout message template' },
+  { key: 'trade', label: 'Trade with player', ariaLabel: 'Trade message template' },
+  {
+    key: 'stillInterested',
+    label: 'Still interested? (incoming buyer)',
+    ariaLabel: 'Still interested message template',
+  },
+  { key: 'stillAvailable', label: 'Still available? (outgoing seller)', ariaLabel: 'Still available message template' },
+  { key: 'thankBuyer', label: 'Thank buyer (after sale)', ariaLabel: 'Thank buyer message template' },
+  { key: 'thankSeller', label: 'Thank seller (after purchase)', ariaLabel: 'Thank seller message template' },
+  { key: 'whisperAgain', label: 'Whisper again (outgoing)', ariaLabel: 'Whisper again message template' },
+];
 
 export function SettingsView() {
   const app = useApp();
@@ -77,6 +94,10 @@ export function SettingsView() {
   }, []);
 
   const patch = (update: Partial<AppSettings>) => updateSettings(update);
+
+  function updateTradeMessage(key: TradeMessageTemplateKey, value: string) {
+    patch({ tradeMessageTemplates: { ...settings.tradeMessageTemplates, [key]: value } });
+  }
 
   const hotkeyBindings: HotkeyBinding[] = [
     { id: 'overlayKey', label: 'Overlay toggle', value: overlayKey },
@@ -625,6 +646,28 @@ export function SettingsView() {
                   <span>{Math.round((settings.tradeOverlayOpacity ?? 1) * 100)}%</span>
                 </div>
               </div>
+              <div className="settings-row">
+                <div className="settings-row__text">
+                  <strong>Trade overlay display</strong>
+                  <span>
+                    Auto shows a small transparent green dot with a yellow center when no requests are visible; Dot or
+                    Full keeps your manual dot/full toggle until you switch it again.
+                  </span>
+                </div>
+                <div className="settings-row__control">
+                  <select
+                    aria-label="Trade overlay display"
+                    value={settings.tradeOverlayDisplay ?? 'auto'}
+                    onChange={(e) =>
+                      patch({ tradeOverlayDisplay: e.target.value as AppSettings['tradeOverlayDisplay'] })
+                    }
+                  >
+                    <option value="auto">Auto (dot when empty)</option>
+                    <option value="dot">Dot</option>
+                    <option value="full">Full overlay</option>
+                  </select>
+                </div>
+              </div>
               <ToggleRow
                 label="Lock trade overlay position"
                 hint="Prevent the separate trade requests overlay from being dragged. You can also toggle this lock from the overlay header."
@@ -683,6 +726,49 @@ export function SettingsView() {
                 <button type="button" className="btn btn--gold btn--sm" onClick={() => void applyDesktop()}>
                   {savedFlash ? <CheckCircle2 size={14} /> : <Save size={14} />}
                   {savedFlash ? 'Applied' : 'Apply'}
+                </button>
+              </div>
+            </section>
+
+            <section className="panel settings-panel">
+              <div className="panel__head panel__head--tight">
+                <div>
+                  <span className="eyebrow">Trade overlay</span>
+                  <h2>Trade message templates</h2>
+                </div>
+                <MessageSquareText size={18} className="muted" />
+              </div>
+              <p className="offers-intro">
+                Customize the chat line sent by each message button in the trade-requests overlay. Placeholders:{' '}
+                <code>{'{player}'}</code>, <code>{'{item}'}</code>, <code>{'{price}'}</code>, <code>{'{league}'}</code>{' '}
+                and <code>{'{original}'}</code> (the original outgoing whisper). Empty fields fall back to defaults; an
+                empty <strong>Whisper again</strong> resends the original whisper.
+              </p>
+              <div className="trade-message-grid">
+                {TRADE_MESSAGE_FIELDS.map((field) => (
+                  <label className="field trade-message-field" key={field.key}>
+                    <span>{field.label}</span>
+                    <input
+                      value={settings.tradeMessageTemplates[field.key] ?? ''}
+                      onChange={(e) => updateTradeMessage(field.key, e.target.value)}
+                      placeholder={
+                        field.key === 'whisperAgain'
+                          ? 'Resend original whisper'
+                          : DEFAULT_TRADE_MESSAGE_TEMPLATES[field.key]
+                      }
+                      aria-label={field.ariaLabel}
+                      spellCheck={false}
+                    />
+                  </label>
+                ))}
+              </div>
+              <div className="hotkey-editor__actions">
+                <button
+                  type="button"
+                  className="btn btn--outline btn--sm"
+                  onClick={() => patch({ tradeMessageTemplates: { ...DEFAULT_TRADE_MESSAGE_TEMPLATES } })}
+                >
+                  <RotateCcw size={13} /> Reset messages
                 </button>
               </div>
             </section>

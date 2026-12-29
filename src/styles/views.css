@@ -3870,6 +3870,22 @@
   flex: none;
 }
 
+.trade-message-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px 10px;
+  margin-top: 10px;
+}
+
+.trade-message-field > span {
+  font-size: 0.69rem;
+}
+
+.trade-message-field input {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
 .settings-row__control select {
   padding: 7px 28px 7px 10px;
   border-radius: 8px;

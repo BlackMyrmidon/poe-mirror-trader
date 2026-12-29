@@ -1,4 +1,13 @@
-import type { AppSettings, GameId, ItemCategory, ListingAge, ListingType, ProfileId, Rarity } from './types';
+import type {
+  AppSettings,
+  GameId,
+  ItemCategory,
+  ListingAge,
+  ListingType,
+  ProfileId,
+  Rarity,
+  TradeMessageTemplates,
+} from './types';
 
 export const GAMES: Record<
   GameId,
@@ -311,6 +320,19 @@ export const DEFAULT_RULES: string[] = [
   'No analytics, no ads, no auto-updater popups. Your data stays on this PC.',
 ];
 
+export const DEFAULT_TRADE_MESSAGE_TEMPLATES: TradeMessageTemplates = {
+  invite: '/invite {player}',
+  myHideout: '/hideout',
+  sellerHideout: '/hideout {player}',
+  trade: '/tradewith {player}',
+  stillInterested: '@{player} are you still interested?',
+  stillAvailable: '@{player} is the {item} still for sale?',
+  thankBuyer: '@{player} ty',
+  thankSeller: '@{player} ty',
+  // Blank falls back to resending the original outgoing trade whisper.
+  whisperAgain: '',
+};
+
 export const DEFAULT_SETTINGS: AppSettings = {
   displayCurrency: { poe1: 'chaos', poe2: 'divine' },
   defaultProfile: 'quick',
@@ -328,7 +350,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   overlayScale: 1,
   overlayStartCollapsed: false,
   tradeOverlayOpacity: 1,
+  tradeOverlayDisplay: 'auto',
   tradeOverlayLocked: false,
+  tradeMessageTemplates: { ...DEFAULT_TRADE_MESSAGE_TEMPLATES },
   showTrialBanner: false,
 };
 

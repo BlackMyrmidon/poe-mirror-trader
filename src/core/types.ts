@@ -451,6 +451,19 @@ export interface StashSearchEntry {
   hotkey?: string;
 }
 
+export type TradeMessageTemplateKey =
+  | 'invite'
+  | 'myHideout'
+  | 'sellerHideout'
+  | 'trade'
+  | 'stillInterested'
+  | 'stillAvailable'
+  | 'thankBuyer'
+  | 'thankSeller'
+  | 'whisperAgain';
+
+export type TradeMessageTemplates = Record<TradeMessageTemplateKey, string>;
+
 export interface AppSettings {
   /** Preferred display currency per game. */
   displayCurrency: Record<GameId, string>;
@@ -473,8 +486,16 @@ export interface AppSettings {
   overlayStartCollapsed: boolean;
   /** Transparency for the separate in-person trade requests overlay (0.4-1). */
   tradeOverlayOpacity: number;
+  /**
+   * Display mode for the trade requests overlay. `auto` shows a compact green
+   * dot when no requests are visible; `dot` / `full` keep the user's manual
+   * toggle until switched again.
+   */
+  tradeOverlayDisplay: 'auto' | 'dot' | 'full';
   /** Lock the trade requests overlay so it cannot be dragged. */
   tradeOverlayLocked: boolean;
+  /** Customizable chat lines for the trade-requests overlay message buttons. */
+  tradeMessageTemplates: TradeMessageTemplates;
   showTrialBanner: boolean;
 }
 

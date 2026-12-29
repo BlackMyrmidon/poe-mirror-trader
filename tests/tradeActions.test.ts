@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_TRADE_MESSAGE_TEMPLATES } from '../src/core/constants';
 import {
   isExpiredTradeOffer,
   isStaleTradeOffer,
@@ -67,6 +68,10 @@ describe('trade request overlay actions', () => {
     expect(tradeRequestActions(outgoing).find((action) => action.id === 'hideout')?.title).toContain(
       '/hideout SellerTwo',
     );
+    expect(actions.find((action) => action.id === 'still-interested')).toMatchObject({
+      label: 'Still available?',
+      tone: 'outline',
+    });
     expect(tradeRequestActions(offer({ direction: 'out', status: 'trading' })).map((a) => a.id)).toEqual([
       'complete',
       'hideout',
@@ -94,17 +99,65 @@ describe('trade request overlay actions', () => {
     const outgoing = offer({
       direction: 'out',
       buyer: 'SellerTwo',
+      item: 'Headhunter Heavy Belt',
+      priceAmount: 280,
       status: 'invited',
-      message: '@To SellerTwo Hi, I would like to buy your Headhunter listed for 280 divine',
+      message: '@To SellerTwo Hi, I would like to buy your Headhunter Heavy Belt listed for 280 divine',
     });
     expect(tradeActionCommand(incoming, 'invite')).toBe('/invite BuyerOne');
     expect(tradeActionCommand(incoming, 'hideout')).toBe('/hideout');
     expect(tradeActionCommand(outgoing, 'hideout')).toBe('/hideout SellerTwo');
     expect(tradeActionCommand(outgoing, 'trade')).toBe('/tradewith SellerTwo');
     expect(tradeActionCommand(incoming, 'still-interested')).toBe('@BuyerOne are you still interested?');
+    expect(tradeActionCommand(outgoing, 'still-interested')).toBe(
+      '@SellerTwo is the Headhunter Heavy Belt still for sale?',
+    );
     expect(tradeActionCommand(outgoing, 'whisper-again')).toBe(outgoing.message);
     expect(tradeActionCommand(outgoing, 'thank')).toBe('@SellerTwo ty');
     expect(tradeActionCommand(incoming, 'decline')).toBeNull();
+  });
+
+  it('supports customizable message templates with offer placeholders', () => {
+    const incoming = offer();
+    const outgoing = offer({
+      direction: 'out',
+      buyer: 'SellerTwo',
+      item: 'Headhunter Heavy Belt',
+      priceAmount: 280,
+      priceCurrency: 'divine',
+      league: 'Standard',
+      status: 'invited',
+    });
+    expect(
+      tradeActionCommand(incoming, 'invite', { ...DEFAULT_TRADE_MESSAGE_TEMPLATES, invite: '/inv {player}' }),
+    ).toBe('/inv BuyerOne');
+    expect(tradeActionCommand(incoming, 'hideout', { ...DEFAULT_TRADE_MESSAGE_TEMPLATES, myHideout: '/go home' })).toBe(
+      '/go home',
+    );
+    expect(
+      tradeActionCommand(outgoing, 'hideout', { ...DEFAULT_TRADE_MESSAGE_TEMPLATES, sellerHideout: '/visit {player}' }),
+    ).toBe('/visit SellerTwo');
+    expect(
+      tradeActionCommand(outgoing, 'still-interested', {
+        ...DEFAULT_TRADE_MESSAGE_TEMPLATES,
+        stillAvailable: '@{player} {item} {price} {league}?',
+      }),
+    ).toBe('@SellerTwo Headhunter Heavy Belt 280 divine Standard?');
+    expect(
+      tradeActionCommand(incoming, 'thank', { ...DEFAULT_TRADE_MESSAGE_TEMPLATES, thankBuyer: '@{player} thank you!' }),
+    ).toBe('@BuyerOne thank you!');
+    expect(
+      tradeActionCommand(outgoing, 'thank', { ...DEFAULT_TRADE_MESSAGE_TEMPLATES, thankSeller: '@{player} cheers' }),
+    ).toBe('@SellerTwo cheers');
+    expect(
+      tradeActionCommand(outgoing, 'whisper-again', {
+        ...DEFAULT_TRADE_MESSAGE_TEMPLATES,
+        whisperAgain: '@{player} still selling {item}?',
+      }),
+    ).toBe('@SellerTwo still selling Headhunter Heavy Belt?');
+    expect(tradeActionCommand(incoming, 'invite', { ...DEFAULT_TRADE_MESSAGE_TEMPLATES, invite: '   ' })).toBe(
+      '/invite BuyerOne',
+    );
   });
 
   it('returns state patches for pipeline, thank-you and dismiss actions', () => {

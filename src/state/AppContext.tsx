@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_SETTINGS, GAMES } from '../core/constants';
+import { DEFAULT_SETTINGS, DEFAULT_TRADE_MESSAGE_TEMPLATES, GAMES } from '../core/constants';
 import { displayOptionsFor } from '../core/format';
 import type { AppSettings, ExchangeOverview, GameId, LeagueInfo } from '../core/types';
 import { api } from '../lib/api';
@@ -131,6 +131,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...DEFAULT_SETTINGS.displayCurrency,
         ...(rawSettings?.displayCurrency ?? {}),
       },
+      tradeMessageTemplates: {
+        ...DEFAULT_TRADE_MESSAGE_TEMPLATES,
+        ...(rawSettings?.tradeMessageTemplates ?? {}),
+      },
     }),
     [rawSettings],
   );
@@ -145,6 +149,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
             ...DEFAULT_SETTINGS.displayCurrency,
             ...(prev?.displayCurrency ?? {}),
             ...(patch.displayCurrency ?? {}),
+          },
+          tradeMessageTemplates: {
+            ...DEFAULT_TRADE_MESSAGE_TEMPLATES,
+            ...(prev?.tradeMessageTemplates ?? {}),
+            ...(patch.tradeMessageTemplates ?? {}),
           },
         };
       });

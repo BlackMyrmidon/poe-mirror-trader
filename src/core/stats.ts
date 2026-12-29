@@ -219,7 +219,39 @@ const PSEUDO_RULES: PseudoRule[] = [
   },
 ];
 
-function statWeight(canonical: string, mod: ParsedMod, item: ParsedItem): number {
+type WeaponStyle = 'attack' | 'caster' | 'other';
+
+interface WeightContext {
+  weaponStyle: WeaponStyle;
+  flatElementalCount: number;
+}
+
+function buildWeightContext(item: ParsedItem, canonicals: string[]): WeightContext {
+  if (item.category !== 'weapon') return { weaponStyle: 'other', flatElementalCount: 0 };
+  const itemClass = (item.itemClass ?? '').toLowerCase().trim();
+  const casterClass = /\b(wands?|sceptres?|staves?|rune daggers?)\b/.test(itemClass);
+  // Weighted signals rather than a simple count: dedicated spell-skill levels
+  // are the strongest caster signal, while attack skills / local weapon damage
+  // / attack speed lean attack. Generic "+levels to all skills" is neutral and
+  // lets the item class break the tie.
+  let casterScore = 0;
+  let attackScore = 0;
+  for (const c of canonicals) {
+    if (/to level of all .*spell/.test(c)) casterScore += 3;
+    else if (/spell damage|cast speed/.test(c)) casterScore += 2;
+    else if (/minion|curse effect|aura effect|reservation/.test(c)) casterScore += 1;
+    if (/to level of all .*attack/.test(c)) attackScore += 3;
+    else if (/increased attack speed|^adds # to # (?:physical|fire|cold|lightning) damage$/.test(c)) {
+      attackScore += 2;
+    } else if (/increased physical damage|weapon damage|attack/.test(c)) attackScore += 1;
+  }
+  const flatElementalCount = canonicals.filter((c) => /^adds # to # (?:fire|cold|lightning) damage$/.test(c)).length;
+  const weaponStyle: WeaponStyle =
+    casterScore > attackScore ? 'caster' : attackScore > casterScore ? 'attack' : casterClass ? 'caster' : 'attack';
+  return { weaponStyle, flatElementalCount };
+}
+
+function statWeight(canonical: string, mod: ParsedMod, item: ParsedItem, context: WeightContext): number {
   let w = 8;
   const c = canonical;
   if (/to level of all .*skill gems|to level of all .*skills|to level of all skill gems/.test(c)) w = 105;
@@ -247,6 +279,7 @@ function statWeight(canonical: string, mod: ParsedMod, item: ParsedItem): number
   } else if (/increased .*rarity/.test(c)) w = 14;
   else if (/increased .*effect|flask/.test(c) && item.category === 'flask') w = 30;
   else if (/tailwind|stealth|charm slot/.test(c)) w = 30;
+  else if (/can have # additional crafted modifier/.test(c)) w = 12;
   else if (/increased .*armour|increased .*evasion/.test(c) && item.category === 'armour') w = 35;
   else if (/regenerat|leech|gain .* on|life gained/.test(c)) w = 15;
   else if (/reduced|less|fewer/.test(c)) w = 16;
@@ -254,7 +287,45 @@ function statWeight(canonical: string, mod: ParsedMod, item: ParsedItem): number
   else if (/additional|extra|chain|fork|pierce|projectile|totem|trap|mine|curse|golem|skeleton|zombie|spectre/.test(c))
     w = 46;
   else if (mod.kind === 'implicit') w = Math.max(w, 18);
-  return w + Math.min(mod.value ?? 0, 20) * 0.05;
+
+  // Weapon-style context: local physical/added damage matters most on attack
+  // weapons; caster weapons value spell levels, cast speed and spell damage
+  // while attack-only rolls are much less relevant. Multiple elemental flat
+  // damage rolls on an attack weapon are a real damage package, so lift them.
+  let capAfterBonuses: number | undefined;
+  if (context.weaponStyle === 'attack') {
+    if (/^#% increased physical damage$/.test(c) || /^adds # to # physical damage$/.test(c)) {
+      w = Math.max(w, 48);
+    } else if (/^adds # to # (?:fire|cold|lightning) damage$/.test(c)) {
+      w = Math.max(w, context.flatElementalCount >= 2 ? 46 : 40);
+    } else if (/increased attack speed/.test(c)) {
+      w = Math.max(w, 54);
+    }
+    if (/spell damage|spell skills?|cast speed/.test(c)) capAfterBonuses = 22;
+  } else if (context.weaponStyle === 'caster') {
+    if (/increased cast speed/.test(c)) w = Math.max(w, 50);
+    else if (/increased spell damage/.test(c)) w = Math.max(w, 48);
+    else if (/^adds # to # .*damage to spells$/.test(c)) w = Math.max(w, 46);
+    if (
+      /increased attack speed|^adds # to # (?:physical|fire|cold|lightning) damage$|increased physical damage|attack skills?|weapon damage/.test(
+        c,
+      )
+    ) {
+      capAfterBonuses = 22;
+    }
+  }
+
+  // Higher rolled affix tiers (T1–T3) are intrinsically more valuable. This
+  // is a bonus on top of the modifier weight, not a replacement: genuinely
+  // low-impact T1 mods (e.g. Light Radius) still stay below the auto-enable
+  // threshold. Caster/attack mismatches keep their explicit lower cap.
+  const tierMatch = mod.tier?.match(/^T(\d+)$/i);
+  const tier = tierMatch ? Number(tierMatch[1]) : null;
+  const tierBonus = tier === 1 ? 10 : tier === 2 ? 7 : tier === 3 ? 4 : 0;
+  w += tierBonus;
+  w += Math.min(mod.value ?? 0, 20) * 0.05;
+  if (capAfterBonuses != null) w = Math.min(w, capAfterBonuses);
+  return w;
 }
 
 function suggestedMin(value: number | undefined, canonical: string, factor: number): number | undefined {
@@ -341,6 +412,10 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
   }
   const explicitCandidates: ExplicitCandidate[] = [];
   let order = 0;
+  const weightContext = buildWeightContext(
+    item,
+    item.mods.map((mod) => canonicalStatText(mod.text)),
+  );
   for (const mod of item.mods) {
     const stat = resolveStat(mod.text, mod.kind, index, item);
     if (!stat) {
@@ -348,7 +423,7 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
       continue;
     }
     const canonical = canonicalStatText(mod.text);
-    const weight = statWeight(canonical, mod, item);
+    const weight = statWeight(canonical, mod, item, weightContext);
     const value = mod.value;
     const filter: StatFilter = {
       key: `stat:${mod.id}`,
@@ -474,16 +549,16 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
     }
   }
 
-  // Build final list: implicit modifiers stay grouped at the top (as on the
-  // item tooltip), then enabled first, pseudo sums, and weight.
-  const finalList = [...pseudoCandidates.map((c) => c.filter), ...explicitCandidates.map((c) => c.filter)];
-  finalList.sort(
-    (a, b) =>
-      Number(isImplicitSlotFilter(b)) - Number(isImplicitSlotFilter(a)) ||
-      Number(b.enabled) - Number(a.enabled) ||
-      Number(Boolean(b.pseudo)) - Number(Boolean(a.pseudo)) ||
-      b.weight - a.weight,
-  );
+  // Build final list in item/clipboard order for visual coherence: implicit
+  // modifiers stay grouped at the top (as on the item tooltip), then the
+  // remaining matched mods in their original order, then derived pseudo sums.
+  // Weights only choose which rows are enabled, never their display order.
+  const orderedExplicit = explicitCandidates.map((c) => c.filter);
+  const finalList = [
+    ...orderedExplicit.filter(isImplicitSlotFilter),
+    ...orderedExplicit.filter((filter) => !isImplicitSlotFilter(filter)),
+    ...pseudoCandidates.map((c) => c.filter),
+  ];
   // Derived DPS / defence thresholds are appended grayed out and disabled with
   // their exact calculated value previewed in the min box; the user opts in to
   // them individually (never auto-enabled by any profile).

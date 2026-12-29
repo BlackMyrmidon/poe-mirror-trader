@@ -94,6 +94,22 @@ describe('parseItem — Path of Exile 1', () => {
     expect(item.explicitMods.length).toBe(5);
   });
 
+  it('parses single-line Requires text as requirements, not as a modifier', () => {
+    const item = parseItem(`Item Class: Daggers
+Rarity: Rare
+Havoc Sever
+Ritual Dagger
+--------
+Requires: Level 78, 100 Dex, 80 Int
+--------
+Item Level: 83
+--------
+{ Prefix Modifier "Tyrannical" (Tier: 2) — Damage, Physical, Attack }
+162(155-169)% increased Physical Damage`);
+    expect(item.requirements).toEqual({ level: 78, dex: 100, int: 80 });
+    expect(item.mods.map((m) => m.text)).toEqual(['162% increased Physical Damage']);
+  });
+
   it('strips the PoE 2 Unscalable Value display annotation from modifier text', () => {
     const item = parseItem(`Item Class: Coin
 Rarity: Magic

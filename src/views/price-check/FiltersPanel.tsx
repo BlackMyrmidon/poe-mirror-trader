@@ -186,7 +186,7 @@ function FilterRow({
             }
           >
             {filter.pseudo && <span className="tag tag--pseudo">PSEUDO</span>}
-            {filter.tier && <span className="tag tag--tier">{filter.tier}</span>}
+            {filter.tier && !filter.pseudo && <span className="tag tag--tier">{filter.tier}</span>}
             {!filter.pseudo && filter.kind !== 'explicit' && (
               <span className="tag">{KIND_LABEL[filter.kind] ?? filter.kind}</span>
             )}

@@ -736,6 +736,11 @@ html.overlay-window #root {
   background: rgba(228, 179, 90, 0.15);
 }
 
+.hud-affix__tag.is-tier {
+  color: #d6e870;
+  background: rgba(188, 220, 75, 0.16);
+}
+
 .hud-affix__expand {
   flex: none;
   display: inline-flex;

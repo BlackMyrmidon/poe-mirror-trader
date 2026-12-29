@@ -7,6 +7,7 @@ import {
   buildStatFilters,
   buildStatsIndex,
   canonicalStatText,
+  isImplicitSlotFilter,
   resolveStat,
   toleranceMinimum,
 } from '../src/core/stats';
@@ -137,6 +138,14 @@ describe('buildStatFilters', () => {
     const attrs = filters.find((f) => f.statId === 'pseudo.pseudo_total_attributes');
     expect(attrs?.value).toBe(28 + 31);
     expect(filters.some((f) => f.statId === 'pseudo.pseudo_total_all_attributes')).toBe(false);
+  });
+
+  it('groups implicit modifiers at the top before explicit and pseudo filters', () => {
+    const { filters } = buildStatFilters(item, STATS, 'quick');
+    const implicit = filters.filter(isImplicitSlotFilter);
+    expect(implicit.map((f) => f.statId)).toEqual(['implicit.stat_cold_res']);
+    expect(isImplicitSlotFilter(filters[0])).toBe(true);
+    expect(filters.slice(1).some(isImplicitSlotFilter)).toBe(false);
   });
 
   it('adds opt-in Empty Prefix and Empty Suffix Modifiers filters at the bottom', () => {

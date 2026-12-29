@@ -3,6 +3,7 @@ import { ChevronRight, Search, SlidersHorizontal } from 'lucide-react';
 import { KIND_LABEL } from '../../core/constants';
 import { formatDerivedValue } from '../../core/equipmentFilters';
 import { cx } from '../../core/format';
+import { isImplicitSlotFilter } from '../../core/stats';
 import type { StatFilter } from '../../core/types';
 import { AffixMeta } from '../AffixMeta';
 import { Spinner } from '../Feedback';
@@ -118,11 +119,19 @@ export function HudAffixRanges({
                 if (parsed !== null) onUpdate(filter.key, { [field]: parsed });
               };
               const expanded = expandedKeys.has(filter.key);
+              const prev = filters[index - 1];
               return (
                 <Fragment key={filter.key}>
-                  {filter.openAffix && !filters[index - 1]?.openAffix && (
+                  {prev && isImplicitSlotFilter(prev) && !isImplicitSlotFilter(filter) && (
                     <div
-                      className="hud-affixes__divider"
+                      className="hud-affixes__divider hud-affixes__divider--implicit"
+                      role="separator"
+                      aria-label="Implicit modifiers"
+                    />
+                  )}
+                  {filter.openAffix && !prev?.openAffix && (
+                    <div
+                      className="hud-affixes__divider hud-affixes__divider--open"
                       role="separator"
                       aria-label="Open prefix and suffix filters"
                     />

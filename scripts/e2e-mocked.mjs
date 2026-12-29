@@ -69,6 +69,19 @@ Corrupted Blood cannot be inflicted on you — Unscalable Value
 --------
 Corrupted`;
 
+const IMPLICIT_EXPLICIT_RING = `Item Class: Rings
+Rarity: Rare
+Doom Loop
+Sapphire Ring
+--------
+Item Level: 80
+--------
+{ Implicit Modifier - Resistance, Cold }
++22(20-30)% to Cold Resistance
+--------
+{ Prefix Modifier "Virile" (Tier: 5) - Life }
++98(90-99) to maximum Life`;
+
 let passed = 0;
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -184,6 +197,8 @@ await page.route('**/api/trade/stats*', (route) =>
         { id: 'explicit.stat_3863309166', text: 'Gain # Tailwind when you enter Stealth', type: 'explicit' },
         { id: 'explicit.stat_1303248024', text: '#% increased Magnitude of Ailments you inflict', type: 'explicit' },
         { id: 'explicit.stat_1658498488', text: 'Corrupted Blood cannot be inflicted on you', type: 'explicit' },
+        { id: 'implicit.stat_cold_res', text: '+#% to Cold Resistance', type: 'implicit' },
+        { id: 'explicit.stat_life', text: '+# to maximum Life', type: 'explicit' },
         { id: 'pseudo.pseudo_number_of_empty_prefix_mods', text: '# Empty Prefix Modifiers', type: 'pseudo' },
         { id: 'pseudo.pseudo_number_of_empty_suffix_mods', text: '# Empty Suffix Modifiers', type: 'pseudo' },
       ],
@@ -616,6 +631,26 @@ try {
   assert(
     wildwoodStats.includes('explicit.stat_1303248024') && wildwoodStats.includes('explicit.stat_1658498488'),
     'Wildwood Coin initial search sends both prefix and Corrupted Blood suffix stat filters',
+  );
+
+  console.log('Implicit and explicit divider');
+  await page.getByRole('button', { name: /Edit text/ }).click();
+  await page.locator('.paste-box textarea').fill(IMPLICIT_EXPLICIT_RING);
+  await page.getByRole('button', { name: /^Check item$/ }).click();
+  await page.waitForTimeout(800);
+  const filterOrder = await page.evaluate(() =>
+    [...document.querySelectorAll('.filter-list > *')].map((el) => {
+      if (el.classList.contains('filter-divider--implicit')) return '__implicit_divider__';
+      if (el.classList.contains('filter-divider--open')) return '__open_divider__';
+      return el.querySelector('.filter-row__text')?.textContent?.replace(/\s+/g, ' ').trim() || '';
+    }),
+  );
+  const coldIndex = filterOrder.findIndex((entry) => entry.includes('Cold Resistance'));
+  const lifeIndex = filterOrder.findIndex((entry) => entry.includes('maximum Life'));
+  const implicitDividerIndex = filterOrder.indexOf('__implicit_divider__');
+  assert(
+    coldIndex >= 0 && lifeIndex > coldIndex && implicitDividerIndex === coldIndex + 1,
+    'implicit modifiers stay on top and a divider separates them from explicit modifiers',
   );
   await page.getByRole('button', { name: 'Clear price history' }).click();
   await page.getByRole('button', { name: 'Clear all' }).click();

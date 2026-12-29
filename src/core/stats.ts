@@ -272,6 +272,11 @@ export interface BuildFiltersResult {
   canonicalById: Map<string, string>;
 }
 
+/** True for real implicit-mod filters (not pseudo sums or open-slot options). */
+export function isImplicitSlotFilter(filter: StatFilter): boolean {
+  return filter.kind === 'implicit' && !filter.pseudo && !filter.openAffix;
+}
+
 const OPEN_AFFIX_TARGETS: Array<{
   id: 'prefix' | 'suffix';
   statId: string;
@@ -469,10 +474,12 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
     }
   }
 
-  // Build final list in a sensible display order: enabled first, then pseudo, then weight.
+  // Build final list: implicit modifiers stay grouped at the top (as on the
+  // item tooltip), then enabled first, pseudo sums, and weight.
   const finalList = [...pseudoCandidates.map((c) => c.filter), ...explicitCandidates.map((c) => c.filter)];
   finalList.sort(
     (a, b) =>
+      Number(isImplicitSlotFilter(b)) - Number(isImplicitSlotFilter(a)) ||
       Number(b.enabled) - Number(a.enabled) ||
       Number(Boolean(b.pseudo)) - Number(Boolean(a.pseudo)) ||
       b.weight - a.weight,

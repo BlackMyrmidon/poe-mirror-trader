@@ -5,6 +5,7 @@ import { EmptyState, Spinner } from '../../components/Feedback';
 import { KIND_LABEL, PROFILES } from '../../core/constants';
 import { formatDerivedValue } from '../../core/equipmentFilters';
 import { cx } from '../../core/format';
+import { isImplicitSlotFilter } from '../../core/stats';
 import type { ProfileId, StatFilter } from '../../core/types';
 import type { usePriceCheck } from '../../state/PriceCheckContext';
 
@@ -72,14 +73,28 @@ export function FiltersPanel({
         />
       ) : (
         <div className="filter-list">
-          {filters.map((filter, index) => (
-            <Fragment key={filter.key}>
-              {filter.openAffix && !filters[index - 1]?.openAffix && (
-                <div className="filter-divider" role="separator" aria-label="Open prefix and suffix filters" />
-              )}
-              <FilterRow filter={filter} onUpdate={onUpdate} />
-            </Fragment>
-          ))}
+          {filters.map((filter, index) => {
+            const prev = filters[index - 1];
+            return (
+              <Fragment key={filter.key}>
+                {prev && isImplicitSlotFilter(prev) && !isImplicitSlotFilter(filter) && (
+                  <div
+                    className="filter-divider filter-divider--implicit"
+                    role="separator"
+                    aria-label="Implicit modifiers"
+                  />
+                )}
+                {filter.openAffix && !prev?.openAffix && (
+                  <div
+                    className="filter-divider filter-divider--open"
+                    role="separator"
+                    aria-label="Open prefix and suffix filters"
+                  />
+                )}
+                <FilterRow filter={filter} onUpdate={onUpdate} />
+              </Fragment>
+            );
+          })}
         </div>
       )}
 

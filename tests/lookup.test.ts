@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { withResolvedBaseType } from '../src/core/baseTypes';
+import { parseItem } from '../src/core/itemParser';
 import { buildLookupLinks, normalizeItemTypeName, wikiSlug } from '../src/core/lookup';
 import { LISTING_TYPES, tradeSellerUrl, tradeWebUrl } from '../src/core/constants';
 
@@ -17,6 +19,39 @@ describe('lookup URL helpers', () => {
       'https://poe2db.tw/us/Daggers#ModifiersCalc',
     ]);
     expect(links[2].kind).toBe('poedb-class');
+  });
+
+  it('resolves a Magic display name to its real base type before building lookup links', () => {
+    const raw = parseItem(`Item Class: Daggers
+Rarity: Magic
+Tyrannical Hexed Blade of Assimilation
+--------
+Physical Damage: 54-113 (augmented)
+Cold Damage: 6-14 (cold)
+Critical Hit Chance: 17.50%
+Attacks per Second: 1.80
+--------
+Requires: Level 67, 78 Dex, 57 Int
+--------
+Item Level: 82
+--------
+{ Prefix Modifier "Tyrannical" (Tier: 2) — Damage, Physical, Attack }
+168(155-169)% increased Physical Damage
+{ Suffix Modifier "of Assimilation" (Tier: 1) — Mana }
+Gain 41(36-45) Mana per enemy killed`);
+    expect(raw.baseType).toBe('Tyrannical Hexed Blade of Assimilation');
+    const resolved = withResolvedBaseType(raw, {
+      baseTypes: ['Hexed Blade', 'Stiletto', 'Ornate Knife'],
+      baseTypesByGroup: { weapon: ['Hexed Blade', 'Stiletto', 'Ornate Knife'] },
+    });
+    expect(resolved.baseType).toBe('Hexed Blade');
+    const links = buildLookupLinks(resolved);
+    expect(links.map((link) => link.url)).toEqual([
+      'https://www.poe2wiki.net/wiki/Hexed_Blade',
+      'https://poe2db.tw/us/Hexed_Blade',
+      'https://poe2db.tw/us/Daggers#ModifiersCalc',
+    ]);
+    expect(links.some((link) => link.url.includes('Tyrannical'))).toBe(false);
   });
 
   it('includes #ModifiersCalc only for PoE2DB class pages that have it', () => {

@@ -82,6 +82,29 @@ Item Level: 80
 { Prefix Modifier "Virile" (Tier: 5) - Life }
 +98(90-99) to maximum Life`;
 
+const DOEDRES_TENURE = `Item Class: Gloves
+Rarity: Unique
+Doedre's Tenure
+Stitched Gloves
+--------
+Energy Shield: 45 (augmented)
+--------
+Requires: Level 16, 22 Int
+--------
+Item Level: 79
+--------
+{ Unique Modifier — Energy Shield }
++27(20-30) to maximum Energy Shield
+{ Unique Modifier — Damage, Caster }
+100% increased Spell Damage
+{ Unique Modifier — Attribute }
++11(10-15) to Intelligence
+{ Unique Modifier }
+Spells have +0.1 seconds to Total Cast Time
+--------
+While Doedre lacked Maligaro's sense of style,
+she surpassed her master in pure malevolence.`;
+
 const LAVISH_WOMBGIFT = `Item Class: Wombgifts
 Rarity: Currency
 Lavish Wombgift
@@ -284,6 +307,8 @@ await page.route('**/api/trade/stats*', (route) =>
           type: 'implicit',
         },
         { id: 'explicit.stat_life', text: '+# to maximum Life', type: 'explicit' },
+        { id: 'explicit.stat_energy_shield', text: '# to maximum Energy Shield', type: 'explicit' },
+        { id: 'explicit.stat_energy_shield_local', text: '# to maximum Energy Shield (Local)', type: 'explicit' },
         { id: 'pseudo.pseudo_number_of_empty_prefix_mods', text: '# Empty Prefix Modifiers', type: 'pseudo' },
         { id: 'pseudo.pseudo_number_of_empty_suffix_mods', text: '# Empty Suffix Modifiers', type: 'pseudo' },
       ],
@@ -738,6 +763,16 @@ try {
       wombTypeFilters?.category?.option !== 'currency' &&
       !/Not on the Currency Exchange/.test(await page.locator('.estimate-panel').innerText()),
     'Lavish Wombgift is priced from trade listings (category wombgift) instead of showing an exchange-rate error',
+  );
+
+  await page.getByRole('button', { name: /Edit text/ }).click();
+  await page.locator('.paste-box textarea').fill(DOEDRES_TENURE);
+  await page.getByRole('button', { name: /^Check item$/ }).click();
+  await page.waitForTimeout(900);
+  const doedreStats = searches.at(-1)?.body?.query?.query?.stats?.[0]?.filters?.map((f) => f.id) || [];
+  assert(
+    doedreStats.includes('explicit.stat_energy_shield_local') && !doedreStats.includes('explicit.stat_energy_shield'),
+    'unique armour +maximum Energy Shield uses the local trade stat instead of the global one',
   );
 
   console.log('General item class lookup and unchecked implicits');

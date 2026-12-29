@@ -1,4 +1,4 @@
-import { BellRing, Square } from 'lucide-react';
+import { BellRing, Square, Trash2 } from 'lucide-react';
 import { convertToPrimary, cx, formatAmount, primaryToCurrency } from '../../core/format';
 import type { PricedListing } from '../../core/pricing';
 import { useApp } from '../../state/AppContext';
@@ -13,6 +13,7 @@ export function OverlayAlertsPane({
   onStopWatch,
   onGoToPrice,
   onWhisper,
+  onClearAlerts,
 }: {
   watches: WatchUi[];
   watchMessage: string;
@@ -20,10 +21,28 @@ export function OverlayAlertsPane({
   onStopWatch: (id: string) => void;
   onGoToPrice: () => void;
   onWhisper: (listing: PricedListing) => void;
+  onClearAlerts: () => void;
 }) {
   const app = useApp();
+  const hasActiveWatches = watches.some((watch) => !watch.error);
+  const canClear = hits.length > 0 || watches.some((watch) => Boolean(watch.error));
   return (
     <div className="hud-pane">
+      {canClear && (
+        <div className="hud-alerts-toolbar">
+          <span className="hud-alerts-toolbar__summary">
+            {hits.length > 0 ? `${hits.length} alert${hits.length === 1 ? '' : 's'}` : 'Stopped watches'}
+          </span>
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm hud-alerts-toolbar__clear"
+            onClick={onClearAlerts}
+            title="Clear alert listings and stopped watches"
+          >
+            <Trash2 size={12} /> Clear alerts
+          </button>
+        </div>
+      )}
       {watches.length === 0 ? (
         <EmptyState
           className="empty-state--compact"
@@ -72,10 +91,16 @@ export function OverlayAlertsPane({
           </div>
           {watchMessage && <div className="hud-muted">{watchMessage}</div>}
           {hits.length === 0 ? (
-            <div className="hud-waiting">
-              <span className="live-dot" /> Waiting for a new listing… you can keep playing, a chime will play when one
-              arrives.
-            </div>
+            hasActiveWatches ? (
+              <div className="hud-waiting">
+                <span className="live-dot" /> Waiting for a new listing… You can keep playing; a chime will play when
+                one arrives.
+              </div>
+            ) : (
+              <div className="hud-waiting">
+                No active watches. Start a new one from the <strong>Price</strong> tab.
+              </div>
+            )
           ) : (
             <div className="hud-listings">
               {hits.map((hit) => {

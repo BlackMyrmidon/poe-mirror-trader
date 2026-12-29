@@ -412,6 +412,40 @@ await page.route('**/api/trade/fetch', async (route) => {
     body: JSON.stringify({ listings: [lastListing] }),
   });
 });
+const liveWatch = { stopped: 0 };
+await page.route('**/api/live/**', async (route) => {
+  const url = new URL(route.request().url());
+  if (url.pathname === '/api/live/start') {
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 'live_test',
+        game: 'poe2',
+        league: 'Conquerors of Wraeclast',
+        total: 2,
+        queryId: 'live-query',
+        createdAt: Date.now(),
+        status: 'watching',
+      }),
+    });
+  }
+  if (url.pathname === '/api/live/live_test/events') {
+    const listing = { ...mockListing(false), id: 'live-listing-1' };
+    return route.fulfill({
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' },
+      body:
+        `event: hello\ndata: ${JSON.stringify({ type: 'hello', sessionId: 'live_test', message: 'Live watch ready.' })}\n\n` +
+        `event: listings\ndata: ${JSON.stringify({ type: 'listings', sessionId: 'live_test', listings: [listing], total: 2 })}\n\n`,
+    });
+  }
+  if (url.pathname === '/api/live/live_test') {
+    liveWatch.stopped += 1;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
+  }
+  return route.continue();
+});
 
 try {
   console.log('Price Check: pseudo DPS auto-search and trade link');
@@ -1218,6 +1252,48 @@ try {
     'held lookup number keys do not repeatedly launch browser tabs while the chooser stays open',
   );
   await page.keyboard.press('Escape');
+  await page.waitForTimeout(120);
+
+  console.log('Overlay Alerts clear');
+  await page
+    .locator('.hud-item__actions')
+    .getByRole('button', { name: /^Watch$/ })
+    .click();
+  await page.waitForTimeout(700);
+  const alertsPopulated = await page.evaluate(() => ({
+    hits: document.querySelectorAll('.hud-hit').length,
+    watches: [...document.querySelectorAll('.hud-watch')].map(
+      (el) => el.textContent?.replace(/\s+/g, ' ').trim() || '',
+    ),
+  }));
+  assert(
+    alertsPopulated.hits === 1 && alertsPopulated.watches.some((text) => /1 new/.test(text)),
+    'starting a live watch populates the Alerts tab with new listings',
+  );
+  await page.locator('.hud-watch button[title="Stop watching"]').click();
+  await page.waitForTimeout(350);
+  const stoppedAlerts = await page.evaluate(() => ({
+    stopped: [...document.querySelectorAll('.hud-watch')].some((el) => /stopped/i.test(el.textContent || '')),
+    hits: document.querySelectorAll('.hud-hit').length,
+    clearVisible: Boolean(document.querySelector('.hud-alerts-toolbar__clear')),
+  }));
+  assert(
+    stoppedAlerts.stopped && stoppedAlerts.hits === 1 && stoppedAlerts.clearVisible && liveWatch.stopped === 1,
+    'stopping a watch keeps its alerts visible with a small Clear alerts button',
+  );
+  await page.getByRole('button', { name: /Clear alerts/ }).click();
+  await page.waitForTimeout(200);
+  const clearedAlerts = await page.evaluate(() => ({
+    hits: document.querySelectorAll('.hud-hit').length,
+    watches: document.querySelectorAll('.hud-watch').length,
+    clearButton: Boolean(document.querySelector('.hud-alerts-toolbar__clear')),
+    empty: Boolean(document.querySelector('.empty-state')),
+  }));
+  assert(
+    clearedAlerts.hits === 0 && clearedAlerts.watches === 0 && !clearedAlerts.clearButton && clearedAlerts.empty,
+    'Clear alerts removes hit listings and stopped watches, returning Alerts to its empty state',
+  );
+  await page.locator('.hud__tab').filter({ hasText: 'Price' }).click();
   await page.waitForTimeout(120);
 
   console.log('Overlay collapse and expand');

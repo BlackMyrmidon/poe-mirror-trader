@@ -24,6 +24,10 @@ const STATS: TradeStat[] = [
   { id: 'explicit.stat_cold_res', text: '+#% to Cold Resistance', type: 'explicit' },
   { id: 'explicit.stat_light_res', text: '+#% to Lightning Resistance', type: 'explicit' },
   { id: 'implicit.stat_cold_res', text: '+#% to Cold Resistance', type: 'implicit' },
+  { id: 'explicit.stat_energy_shield', text: '# to maximum Energy Shield', type: 'explicit' },
+  { id: 'explicit.stat_energy_shield_local', text: '# to maximum Energy Shield (Local)', type: 'explicit' },
+  { id: 'explicit.stat_armour', text: '# to Armour', type: 'explicit' },
+  { id: 'explicit.stat_armour_local', text: '# to Armour (Local)', type: 'explicit' },
   { id: 'explicit.stat_as_local', text: '#% increased Attack Speed (Local)', type: 'explicit' },
   { id: 'explicit.stat_as', text: '#% increased Attack Speed', type: 'explicit' },
   { id: 'explicit.stat_cast_speed', text: '#% increased Cast Speed', type: 'explicit' },
@@ -71,11 +75,48 @@ describe('resolveStat', () => {
     expect(resolveStat('+5 to Strength', 'rune', index)?.id).toBe('rune.stat_strength');
   });
 
-  it('only prefers (Local) modifiers on weapons', () => {
+  it('prefers (Local) modifiers on weapons and armour but not accessories', () => {
     const weapon = { category: 'weapon' as const };
+    const armour = { category: 'armour' as const };
     const ring = { category: 'accessory' as const };
     expect(resolveStat('18% increased Attack Speed', 'explicit', index, weapon)?.id).toBe('explicit.stat_as_local');
     expect(resolveStat('18% increased Attack Speed', 'explicit', index, ring)?.id).toBe('explicit.stat_as');
+    expect(resolveStat('+27 to maximum Energy Shield', 'explicit', index, armour)?.id).toBe(
+      'explicit.stat_energy_shield_local',
+    );
+    expect(resolveStat('+27 to maximum Energy Shield', 'explicit', index, ring)?.id).toBe(
+      'explicit.stat_energy_shield',
+    );
+    expect(resolveStat('+100 to Armour', 'explicit', index, armour)?.id).toBe('explicit.stat_armour_local');
+    expect(resolveStat('+100 to Armour', 'explicit', index, ring)?.id).toBe('explicit.stat_armour');
+  });
+
+  it('uses the local Energy Shield stat for Doedre’s Tenure gloves', () => {
+    const gloves = parseItem(`Item Class: Gloves
+Rarity: Unique
+Doedre's Tenure
+Stitched Gloves
+--------
+Energy Shield: 45 (augmented)
+--------
+Requires: Level 16, 22 Int
+--------
+Item Level: 79
+--------
+{ Unique Modifier — Energy Shield }
++27(20-30) to maximum Energy Shield
+{ Unique Modifier — Damage, Caster }
+100% increased Spell Damage
+{ Unique Modifier — Attribute }
++11(10-15) to Intelligence`);
+    expect(gloves.category).toBe('armour');
+    const built = buildStatFilters(gloves, STATS, 'quick');
+    const energyShield = built.filters.find((f) => f.canonical === '# to maximum energy shield');
+    expect(energyShield?.statId).toBe('explicit.stat_energy_shield_local');
+    expect(built.filters.some((f) => f.statId === 'explicit.stat_energy_shield')).toBe(false);
+    const query = buildTradeQuery(gloves, built.filters, { profile: 'quick', listingType: 'available' });
+    expect(query.query.stats[0].filters.map((f) => f.id)).toContain('explicit.stat_energy_shield_local');
+    expect(query.query.stats[0].filters.map((f) => f.id)).not.toContain('explicit.stat_energy_shield');
   });
 
   it('returns undefined for unknown modifiers', () => {

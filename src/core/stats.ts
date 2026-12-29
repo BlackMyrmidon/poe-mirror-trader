@@ -104,10 +104,15 @@ export function resolveStat(
   const filtered = candidates.filter((c) => c.type !== 'pseudo');
   if (!filtered.length) return undefined;
 
-  const isWeapon = item?.category === 'weapon';
+  // Local defence/offence rolls on weapons and armour use the `(Local)` trade
+  // stat (for example "+27 to maximum Energy Shield" on gloves is
+  // `# to maximum Energy Shield (Local)`, while the same line on a ring is the
+  // global stat). Prefer local candidates on weapons and armour, and global
+  // ones elsewhere.
+  const prefersLocal = item?.category === 'weapon' || item?.category === 'armour';
   const localAware = filtered.filter((c) => {
     const local = /\(local\)/i.test(c.text);
-    return isWeapon ? local : !local;
+    return prefersLocal ? local : !local;
   });
   const pool = localAware.length ? localAware : filtered;
 

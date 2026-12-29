@@ -88,7 +88,7 @@ Bodies are capped at 1 MiB. Inputs are validated (game, league length, category 
 
 - `canonicalStatText()` strips tags/ranges/parentheses/signs, converts numbers to `#`, lowercases and normalizes whitespace. Both trade stats and item lines go through it.
 - `buildStatsIndex()` caches indexes per stats array (WeakMap).
-- `resolveStat()` prefers the modifier domain matching the source (`implicit`, `explicit`, `crafted`, `fractured`, `rune`, `enchant`, `desecrated`, …), then other real domains, never `pseudo`. `(Local)` candidates are preferred on weapons and avoided elsewhere.
+- `resolveStat()` prefers the modifier domain matching the source (`implicit`, `explicit`, `crafted`, `fractured`, `rune`, `enchant`, `desecrated`, …), then other real domains, never `pseudo`. `(Local)` candidates are preferred on weapons and armour (for example `+# to maximum Energy Shield` on gloves resolves to `# to maximum Energy Shield (Local)`, while the same line on a ring stays global) and avoided on other categories.
 - Explicit-like kinds (`explicit`, `crafted`, `fractured`, `desecrated`) contribute to pseudo rules. Implicits and runes are not summed into pseudo thresholds because the trade site’s pseudo stats do not count them the same way.
 - Pseudo rules: total elemental resistance, total resistance (when chaos is present and replaces total elemental), all elemental resistances, total chaos resistance, total life/mana/energy shield, total attributes, individual attributes, total strength/dexterity/intelligence.
 - Weighting heuristics decide the **default enabled set**:

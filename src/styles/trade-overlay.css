@@ -25,13 +25,17 @@ html.trade-overlay-window--desktop .trade-overlay-root {
   padding: 0;
   align-items: center;
   justify-content: center;
+  background: transparent !important;
 }
 
 .trade-overlay__dot {
+  appearance: none;
+  -webkit-appearance: none;
   width: 30px;
   height: 30px;
   padding: 0;
   border-radius: 50%;
+  outline: none;
   border: 1px solid rgba(132, 238, 178, 0.5);
   background: radial-gradient(
     circle,
@@ -58,6 +62,14 @@ html.trade-overlay-window--desktop .trade-overlay-root {
   opacity: 0.98;
   filter: brightness(1.12);
   box-shadow:
+    0 0 15px rgba(103, 223, 160, 0.4),
+    inset 0 0 11px rgba(123, 238, 180, 0.24);
+}
+
+.trade-overlay__dot:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px rgba(132, 238, 178, 0.35),
     0 0 15px rgba(103, 223, 160, 0.4),
     inset 0 0 11px rgba(123, 238, 180, 0.24);
 }
@@ -246,6 +258,37 @@ html.trade-overlay-window--desktop .trade-overlay-root {
 
 .trade-request--completed {
   background: rgba(88, 209, 155, 0.045);
+}
+
+.trade-request--sample {
+  position: relative;
+  overflow: hidden;
+}
+
+.trade-request--sample > * {
+  position: relative;
+  z-index: 1;
+}
+
+.trade-request--sample::after {
+  content: 'SAMPLE';
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 0;
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(228, 179, 90, 0.1);
+  transform: rotate(-8deg);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.trade-request__meta .sample-badge {
+  font-size: 0.55rem;
 }
 
 .trade-request.is-stale {

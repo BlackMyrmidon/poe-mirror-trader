@@ -345,6 +345,22 @@
   color: var(--gold-2);
 }
 
+.sample-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(228, 179, 90, 0.36);
+  background: rgba(228, 179, 90, 0.13);
+  color: var(--gold-2);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 .mini-badge {
   display: inline-flex;
   align-items: center;

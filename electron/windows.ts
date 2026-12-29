@@ -265,6 +265,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
         backgroundThrottling: false,
       },
     });
+    tradeOverlayWindow.setBackgroundColor('#00000000');
     tradeOverlayWindow.setAlwaysOnTop(true, 'screen-saver');
     tradeOverlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     tradeOverlayWindow.setMenu(null);

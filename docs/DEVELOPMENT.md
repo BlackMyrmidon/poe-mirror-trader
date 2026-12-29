@@ -256,7 +256,7 @@ npm run typecheck
 npm run format:check
 
 npm run build            # required first: E2E suites run the built app
-npm run test:e2e         # mocked browser UI (138 assertions)
+npm run test:e2e         # mocked browser UI (139 assertions)
 npm run test:e2e:electron # desktop shell (28 assertions)
 npm run test:e2e:all     # both suites
 npm run ci               # format check + typecheck + 166 unit tests + build + mocked browser E2E

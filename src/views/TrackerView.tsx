@@ -121,13 +121,14 @@ export function TrackerView() {
     };
   }, []);
 
-  const intakeLineRef = useRef<(line: string, lineGame?: GameId) => void>(() => undefined);
-  intakeLineRef.current = (line: string, lineGame?: GameId) => {
+  const intakeLineRef = useRef<(line: string, lineGame?: GameId, sample?: boolean) => void>(() => undefined);
+  intakeLineRef.current = (line: string, lineGame?: GameId, sample = false) => {
     const parsed = parseWhisperLine(line);
     if (!parsed) return;
     if (!parsed.item || parsed.priceAmount == null || !parsed.priceCurrency) return;
     const offer = offerFromWhisper(parsed, lineGame ?? game, app.leagueFor(lineGame ?? game));
     if (!offer) return;
+    if (sample) offer.sample = true;
     const before = loadOffers().length;
     addOffer(offer);
     const after = loadOffers();
@@ -137,7 +138,7 @@ export function TrackerView() {
       pushToast(
         `${offer.buyer}: ${offer.item} · ${formatAmount(offer.priceAmount)} ${shortCurrency(offer.priceCurrency)}`,
         'success',
-        'New trade whisper',
+        sample ? 'Sample trade whisper' : 'New trade whisper',
       );
     }
   };
@@ -258,7 +259,7 @@ export function TrackerView() {
     const list = DEMO_WHISPERS[game];
     const line = list[demoCounter.current % list.length];
     demoCounter.current++;
-    intakeLineRef.current(line, game);
+    intakeLineRef.current(line, game, true);
     if (tab !== 'active') setTab('active');
   }
 
@@ -503,13 +504,21 @@ export function TrackerView() {
                     ? primaryToCurrency(offer.costPrimary, displayCurrency, activeOverview)
                     : null;
                 return (
-                  <article key={offer.id} className={cx('offer-card', `offer-card--${offer.status}`)}>
+                  <article
+                    key={offer.id}
+                    className={cx('offer-card', `offer-card--${offer.status}`, Boolean(offer.sample) && 'is-sample')}
+                  >
                     <div className="offer-card__head">
                       <div className="offer-card__who">
                         <span className={cx('direction-badge', isIncoming ? 'is-in' : 'is-out')}>
                           {isIncoming ? <ArrowDownLeft size={13} /> : <ArrowUpRight size={13} />}
                           {isIncoming ? 'Buyer' : 'You whispered'}
                         </span>
+                        {offer.sample && (
+                          <span className="sample-badge" title="Generated sample request">
+                            SAMPLE
+                          </span>
+                        )}
                         <strong>{offer.buyer}</strong>
                         <span className="offer-card__time">
                           <Clock3 size={12} /> {formatDateTime(offer.receivedAt)}

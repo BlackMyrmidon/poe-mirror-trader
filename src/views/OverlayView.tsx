@@ -746,6 +746,17 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     void searchItemInternal(item, nextFilters, token, quick.profile, percent);
   }
 
+  function clearQuickAffixes() {
+    const snapshot = quickRef.current;
+    if (checkingCurrency || busy) return;
+    if (!snapshot.filters.some((filter) => filter.enabled)) return;
+    const filters = snapshot.filters.map((filter) => (filter.enabled ? { ...filter, enabled: false } : filter));
+    toleranceRef.current = null;
+    const nextState: QuickState = { ...snapshot, filters, isDirty: true, tolerance: null };
+    quickRef.current = nextState;
+    setQuick(nextState);
+  }
+
   function applyQuickRanges() {
     const item = parsed;
     if (!item || checkingCurrency || busy || !quick.filters.length) return;
@@ -1321,6 +1332,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                           busy={busy}
                           onTolerance={applyQuickTolerance}
                           onUpdate={updateQuickFilter}
+                          onClear={clearQuickAffixes}
                           onApply={applyQuickRanges}
                         />
                       )}

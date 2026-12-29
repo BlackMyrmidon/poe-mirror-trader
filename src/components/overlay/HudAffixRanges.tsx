@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronRight, Search, SlidersHorizontal } from 'lucide-react';
 import { KIND_LABEL } from '../../core/constants';
 import { formatDerivedValue } from '../../core/equipmentFilters';
 import { cx } from '../../core/format';
@@ -82,6 +82,17 @@ export function HudAffixRanges({
               {pct}%
             </button>
           ))}
+          {hasFilters && (
+            <button
+              type="button"
+              className="hud-affixes__clear"
+              onClick={onClear}
+              disabled={enabledCount === 0 || busy}
+              title="Unselect every affix; click Apply & search to run the search without affix filters"
+            >
+              Clear
+            </button>
+          )}
         </div>
       </div>
 
@@ -263,28 +274,16 @@ export function HudAffixRanges({
                 'Edit min / max, tick affixes to include them. Blank means any value.'
               )}
             </span>
-            <div className="hud-affixes__actions">
-              <button
-                type="button"
-                className="btn btn--gray btn--sm hud-affixes__clear"
-                onClick={onClear}
-                disabled={enabledCount === 0 || busy}
-                title="Unselect every affix; click Apply & search to run the search without affix filters"
-              >
-                <X size={13} />
-                Clear
-              </button>
-              <button
-                type="button"
-                className="btn btn--gold btn--sm hud-affixes__apply"
-                onClick={onApply}
-                disabled={!isDirty || busy}
-                title="Run the search again with the edited affix ranges"
-              >
-                {busy ? <Spinner size={12} /> : <Search size={13} />}
-                Apply &amp; search
-              </button>
-            </div>
+            <button
+              type="button"
+              className="btn btn--gold btn--sm hud-affixes__apply"
+              onClick={onApply}
+              disabled={!isDirty || busy}
+              title="Run the search again with the edited affix ranges"
+            >
+              {busy ? <Spinner size={12} /> : <Search size={13} />}
+              Apply &amp; search
+            </button>
           </div>
         </>
       )}

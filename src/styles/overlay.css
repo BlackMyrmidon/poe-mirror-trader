@@ -595,6 +595,29 @@ html.overlay-window #root {
   font-variant-numeric: tabular-nums;
 }
 
+.hud-affixes__clear {
+  margin-left: 2px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: linear-gradient(180deg, #d7dae0, #adb2bb);
+  color: #14161a;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.35;
+  transition:
+    filter 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.hud-affixes__clear:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.hud-affixes__clear:disabled {
+  opacity: 0.45;
+}
+
 .hud-affixes__quick {
   display: flex;
   align-items: center;
@@ -862,15 +885,6 @@ html.overlay-window #root {
   font-size: 0.67rem;
 }
 
-.hud-affixes__actions {
-  display: flex;
-  align-items: center;
-  flex: none;
-  gap: 6px;
-  margin-left: auto;
-}
-
-.hud-affixes__clear,
 .hud-affixes__apply {
   flex: none;
 }

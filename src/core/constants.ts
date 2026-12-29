@@ -327,6 +327,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   overlayOpacity: 1,
   overlayScale: 1,
   overlayStartCollapsed: false,
+  tradeOverlayOpacity: 1,
+  tradeOverlayLocked: false,
   showTrialBanner: false,
 };
 

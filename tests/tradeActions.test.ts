@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+import {
+  offerVisibleInTradeOverlay,
+  tradeActionCommand,
+  tradeActionPatch,
+  tradeRequestActions,
+  visibleTradeOffers,
+} from '../src/core/tradeActions';
+import type { TradeOffer } from '../src/core/types';
+
+function offer(patch: Partial<TradeOffer> = {}): TradeOffer {
+  return {
+    id: 'offer-1',
+    game: 'poe2',
+    league: 'Conquerors of Wraeclast',
+    direction: 'in',
+    buyer: 'BuyerOne',
+    item: 'Doom Loop Sapphire Ring',
+    priceAmount: 12,
+    priceCurrency: 'divine',
+    message: '@From BuyerOne: Hi, I would like to buy your Doom Loop Sapphire Ring listed for 12 divine',
+    receivedAt: 1_000,
+    status: 'new',
+    source: 'log',
+    ...patch,
+  };
+}
+
+describe('trade request overlay actions', () => {
+  it('offers the standard incoming-seller pipeline', () => {
+    expect(tradeRequestActions(offer()).map((action) => action.id)).toEqual([
+      'invite',
+      'hideout',
+      'still-interested',
+      'decline',
+    ]);
+    expect(tradeRequestActions(offer({ status: 'invited' })).map((action) => action.id)).toEqual([
+      'trade',
+      'hideout',
+      'still-interested',
+      'complete',
+      'decline',
+    ]);
+    expect(tradeRequestActions(offer({ status: 'trading' })).map((action) => action.id)).toEqual([
+      'complete',
+      'decline',
+    ]);
+  });
+
+  it('offers seller-hideout and still-interested actions for outgoing requests', () => {
+    const outgoing = offer({ direction: 'out', buyer: 'SellerTwo', status: 'invited' });
+    const actions = tradeRequestActions(outgoing);
+    expect(actions.map((action) => action.id)).toEqual([
+      'hideout',
+      'still-interested',
+      'whisper-again',
+      'trade',
+      'complete',
+      'decline',
+    ]);
+    expect(actions.find((action) => action.id === 'hideout')).toMatchObject({
+      label: 'Seller Hideout',
+      tone: 'primary',
+    });
+    expect(tradeRequestActions(outgoing).find((action) => action.id === 'hideout')?.title).toContain(
+      '/hideout SellerTwo',
+    );
+    expect(tradeRequestActions(offer({ direction: 'out', status: 'trading' })).map((a) => a.id)).toEqual([
+      'complete',
+      'hideout',
+      'decline',
+    ]);
+  });
+
+  it('shows a post-completion thank-you action until it has been sent', () => {
+    const completed = offer({ status: 'completed', completedAt: 2_000 });
+    expect(tradeRequestActions(completed)).toMatchObject([
+      { id: 'thank', label: 'Thank buyer', tone: 'primary' },
+      { id: 'dismiss', label: 'Dismiss', tone: 'ghost' },
+    ]);
+    expect(tradeRequestActions({ ...completed, thankedAt: 3_000 })).toMatchObject([
+      { id: 'thank', label: 'Thanks sent', disabled: true },
+      { id: 'dismiss', label: 'Dismiss' },
+    ]);
+    expect(tradeRequestActions({ ...completed, direction: 'out' }).find((action) => action.id === 'thank')?.label).toBe(
+      'Thank seller',
+    );
+  });
+
+  it('builds direction-aware game commands', () => {
+    const incoming = offer();
+    const outgoing = offer({
+      direction: 'out',
+      buyer: 'SellerTwo',
+      status: 'invited',
+      message: '@To SellerTwo Hi, I would like to buy your Headhunter listed for 280 divine',
+    });
+    expect(tradeActionCommand(incoming, 'invite')).toBe('/invite BuyerOne');
+    expect(tradeActionCommand(incoming, 'hideout')).toBe('/hideout');
+    expect(tradeActionCommand(outgoing, 'hideout')).toBe('/hideout SellerTwo');
+    expect(tradeActionCommand(outgoing, 'trade')).toBe('/tradewith SellerTwo');
+    expect(tradeActionCommand(incoming, 'still-interested')).toBe('@BuyerOne are you still interested?');
+    expect(tradeActionCommand(outgoing, 'whisper-again')).toBe(outgoing.message);
+    expect(tradeActionCommand(outgoing, 'thank')).toBe('@SellerTwo ty');
+    expect(tradeActionCommand(incoming, 'decline')).toBeNull();
+  });
+
+  it('returns state patches for pipeline, thank-you and dismiss actions', () => {
+    const incoming = offer();
+    expect(tradeActionPatch(incoming, 'invite')).toEqual({ status: 'invited' });
+    expect(tradeActionPatch(incoming, 'trade')).toEqual({ status: 'trading' });
+    expect(tradeActionPatch(incoming, 'still-interested', 5_000)).toEqual({ stillInterestedAt: 5_000 });
+    expect(tradeActionPatch(incoming, 'complete', 6_000)).toEqual({ status: 'completed', completedAt: 6_000 });
+    expect(tradeActionPatch(incoming, 'thank', 7_000)).toEqual({ thankedAt: 7_000 });
+    expect(tradeActionPatch({ ...incoming, thankedAt: 7_000 }, 'thank', 8_000)).toBeNull();
+    expect(tradeActionPatch(incoming, 'decline')).toEqual({ status: 'declined' });
+    expect(tradeActionPatch(incoming, 'dismiss', 9_000)).toEqual({ overlayDismissedAt: 9_000 });
+    expect(tradeActionPatch(incoming, 'hideout')).toBeNull();
+  });
+
+  it('shows active requests and newly completed ones, hiding old history and dismissed entries', () => {
+    const active = offer({ id: 'active' });
+    const newCompleted = offer({ id: 'done', status: 'completed', completedAt: 2_000, receivedAt: 2_000 });
+    const oldCompleted = offer({ id: 'old', status: 'completed' });
+    const dismissed = offer({ id: 'dismissed', status: 'completed', completedAt: 2_000, overlayDismissedAt: 3_000 });
+    const declined = offer({ id: 'declined', status: 'declined' });
+    expect(offerVisibleInTradeOverlay(active)).toBe(true);
+    expect(offerVisibleInTradeOverlay(newCompleted)).toBe(true);
+    expect(offerVisibleInTradeOverlay(oldCompleted)).toBe(false);
+    expect(offerVisibleInTradeOverlay(dismissed)).toBe(false);
+    expect(offerVisibleInTradeOverlay(declined)).toBe(false);
+    expect(visibleTradeOffers([oldCompleted, active, newCompleted, dismissed, declined]).map((o) => o.id)).toEqual([
+      'done',
+      'active',
+    ]);
+  });
+});

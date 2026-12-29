@@ -366,6 +366,14 @@ export interface TradeOffer {
   /** Optional acquisition cost, in primary currency, for profit tracking. */
   costPrimary?: number;
   source: 'log' | 'manual' | 'listing';
+  /** Last time an "Are you still interested?" whisper was sent for this request. */
+  stillInterestedAt?: number;
+  /** When the post-trade thank-you whisper was sent. */
+  thankedAt?: number;
+  /** When the trade was marked completed; completed requests from before the trade overlay are ignored. */
+  completedAt?: number;
+  /** Set when a completed request is dismissed from the separate trade overlay. */
+  overlayDismissedAt?: number;
 }
 
 export interface SaleEntry {
@@ -463,6 +471,10 @@ export interface AppSettings {
   overlayScale: number;
   /** Open the overlay as a compact header strip until expanded. */
   overlayStartCollapsed: boolean;
+  /** Transparency for the separate in-person trade requests overlay (0.4-1). */
+  tradeOverlayOpacity: number;
+  /** Lock the trade requests overlay so it cannot be dragged. */
+  tradeOverlayLocked: boolean;
   showTrialBanner: boolean;
 }
 

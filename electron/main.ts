@@ -24,6 +24,7 @@ interface HostConfig {
   clientLogPath: string;
   autoDetectLog: boolean;
   closeOverlayOnBlur: boolean;
+  tradeOverlayBounds?: { x: number; y: number };
 }
 
 const DEFAULT_CONFIG: HostConfig = {
@@ -121,6 +122,11 @@ const windows = createWindowManager({
     quitting = true;
     app.quit();
   },
+  getTradeOverlayBounds: () => hostConfig.tradeOverlayBounds ?? null,
+  saveTradeOverlayBounds: (bounds) => {
+    hostConfig.tradeOverlayBounds = { x: Math.round(bounds.x), y: Math.round(bounds.y) };
+    saveConfig();
+  },
 });
 
 const input = createInputService({
@@ -128,6 +134,9 @@ const input = createInputService({
   isOverlayVisible: () => windows.isOverlayVisible(),
   isOverlayShownOverGame: () => windows.isOverlayShownOverGame(),
   hideOverlay: () => windows.hideOverlay(),
+  isTradeOverlayVisible: () => windows.isTradeOverlayVisible(),
+  hideTradeOverlay: () => windows.hideTradeOverlay(),
+  showTradeOverlayInactive: () => windows.showTradeOverlayInactive(),
   onMacroTrigger: (id, text) => {
     try {
       windows.getMainWindow()?.webContents.send('macro:trigger', { id, text });
@@ -208,6 +217,11 @@ function sendToAll(channel: string, payload: unknown): void {
   } catch {
     // ignore destroyed window
   }
+  try {
+    windows.getTradeOverlayWindow()?.webContents.send(channel, payload);
+  } catch {
+    // ignore destroyed window
+  }
 }
 
 function setupIpc(): void {
@@ -230,6 +244,26 @@ function setupIpc(): void {
   });
   ipcMain.handle('overlay:lock', (_event, locked: unknown) => {
     windows.setOverlayLocked(Boolean(locked));
+    return true;
+  });
+  ipcMain.handle('trade-overlay:show', () => {
+    windows.showTradeOverlay();
+    return true;
+  });
+  ipcMain.handle('trade-overlay:hide', () => {
+    windows.hideTradeOverlay();
+    return true;
+  });
+  ipcMain.handle('trade-overlay:toggle', () => {
+    windows.toggleTradeOverlay();
+    return true;
+  });
+  ipcMain.handle('trade-overlay:lock', (_event, locked: unknown) => {
+    windows.setTradeOverlayLocked(Boolean(locked));
+    return true;
+  });
+  ipcMain.handle('trade-overlay:resize', (_event, height: unknown) => {
+    windows.resizeTradeOverlay(Number(height));
     return true;
   });
   ipcMain.handle('dashboard:show', () => {
@@ -328,6 +362,7 @@ if (!gotLock) {
     windows.createMainWindow();
     windows.createTray();
     windows.createOverlayWindow();
+    windows.createTradeOverlayWindow();
 
     // Restore a previously signed-in pathofexile.com session (if any).
     void tradeAuth.refresh(true);

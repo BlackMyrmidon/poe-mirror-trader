@@ -4,6 +4,9 @@ import path from 'node:path';
 
 /** Width of the transparent overlay strip on the right edge of the display. */
 const OVERLAY_WIDTH = 620;
+/** Width of the separate, movable in-person trade requests overlay. */
+const TRADE_OVERLAY_WIDTH = 392;
+const TRADE_OVERLAY_DEFAULT_HEIGHT = 360;
 
 export interface WindowManagerDeps {
   /** Base URL of the local UI (Vite dev server or embedded server). */
@@ -14,6 +17,10 @@ export interface WindowManagerDeps {
   broadcast: (channel: string, payload: unknown) => void;
   onShortcutsChanged: () => void;
   onQuitRequested: () => void;
+  /** Previously saved x/y position for the trade requests overlay. */
+  getTradeOverlayBounds?: () => { x: number; y: number } | null;
+  /** Persist the trade requests overlay position after the user drags it. */
+  saveTradeOverlayBounds?: (bounds: { x: number; y: number }) => void;
 }
 
 export interface WindowManager {
@@ -31,11 +38,20 @@ export interface WindowManager {
   isOverlayVisible: () => boolean;
   isOverlayShownOverGame: () => boolean;
   isOverlayLoaded: () => boolean;
+  createTradeOverlayWindow: () => void;
+  showTradeOverlay: () => void;
+  showTradeOverlayInactive: () => void;
+  hideTradeOverlay: () => void;
+  toggleTradeOverlay: () => void;
+  setTradeOverlayLocked: (locked: boolean) => void;
+  resizeTradeOverlay: (height: number) => void;
+  getTradeOverlayWindow: () => BrowserWindow | null;
+  isTradeOverlayVisible: () => boolean;
   hasTray: () => boolean;
   destroyTray: () => void;
 }
 
-/** Owns the dashboard window, transparent overlay strip and system tray. */
+/** Owns the dashboard window, transparent overlays and system tray. */
 export function createWindowManager(deps: WindowManagerDeps): WindowManager {
   let mainWindow: BrowserWindow | null = null;
   let tray: Tray | null = null;
@@ -44,9 +60,15 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
   let overlayShownOverGame = false;
   let overlayLoaded = false;
   let overlayLocked = false;
+  let tradeOverlayWindow: BrowserWindow | null = null;
+  let tradeOverlayVisible = false;
 
   function overlayUrl(): string {
     return `${deps.baseUrl().replace(/\/+$/, '')}/?overlay=1`;
+  }
+
+  function tradeOverlayUrl(): string {
+    return `${deps.baseUrl().replace(/\/+$/, '')}/?tradeOverlay=1`;
   }
 
   function dashboardUrl(): string {
@@ -179,6 +201,145 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     else showOverlay();
   }
 
+  function defaultTradeOverlayBounds(): { x: number; y: number; width: number; height: number } {
+    const area = screen.getPrimaryDisplay().workArea;
+    const width = Math.min(TRADE_OVERLAY_WIDTH, area.width - 16);
+    const height = Math.min(TRADE_OVERLAY_DEFAULT_HEIGHT, area.height - 32);
+    return {
+      x: area.x + area.width - width - 24,
+      y: area.y + Math.max(24, Math.round((area.height - height) / 2) - 60),
+      width,
+      height,
+    };
+  }
+
+  function initialTradeOverlayBounds(): { x: number; y: number; width: number; height: number } {
+    const saved = deps.getTradeOverlayBounds?.();
+    if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+      const width = TRADE_OVERLAY_WIDTH;
+      const height = TRADE_OVERLAY_DEFAULT_HEIGHT;
+      const display = screen.getDisplayMatching({ x: saved.x, y: saved.y, width, height });
+      const area = display.workArea;
+      const onScreen =
+        saved.x + width > area.x + 40 &&
+        saved.x < area.x + area.width - 40 &&
+        saved.y + 36 > area.y &&
+        saved.y < area.y + area.height - 36;
+      if (onScreen) {
+        return {
+          x: Math.min(Math.max(saved.x, area.x), area.x + Math.max(0, area.width - width)),
+          y: Math.min(Math.max(saved.y, area.y), area.y + Math.max(0, area.height - height)),
+          width,
+          height,
+        };
+      }
+    }
+    return defaultTradeOverlayBounds();
+  }
+
+  function createTradeOverlayWindow(): void {
+    if (tradeOverlayWindow && !tradeOverlayWindow.isDestroyed()) return;
+    const bounds = initialTradeOverlayBounds();
+    tradeOverlayWindow = new BrowserWindow({
+      ...bounds,
+      show: false,
+      frame: false,
+      transparent: true,
+      backgroundColor: '#00000000',
+      resizable: false,
+      movable: true,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      skipTaskbar: true,
+      alwaysOnTop: true,
+      focusable: true,
+      hasShadow: false,
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.cjs'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        spellcheck: false,
+        backgroundThrottling: false,
+      },
+    });
+    tradeOverlayWindow.setAlwaysOnTop(true, 'screen-saver');
+    tradeOverlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    tradeOverlayWindow.setMenu(null);
+    tradeOverlayWindow.webContents.setWindowOpenHandler(({ url }) => {
+      void shell.openExternal(url);
+      return { action: 'deny' };
+    });
+    tradeOverlayWindow.on('moved', () => {
+      if (!tradeOverlayWindow || tradeOverlayWindow.isDestroyed()) return;
+      const [x, y] = tradeOverlayWindow.getPosition();
+      deps.saveTradeOverlayBounds?.({ x, y });
+    });
+    tradeOverlayWindow.on('close', (event) => {
+      if (!deps.isQuitting()) {
+        event.preventDefault();
+        hideTradeOverlay();
+      }
+    });
+    tradeOverlayWindow.on('closed', () => {
+      tradeOverlayWindow = null;
+      tradeOverlayVisible = false;
+    });
+    void tradeOverlayWindow.loadURL(tradeOverlayUrl());
+  }
+
+  function showTradeOverlay(): void {
+    if (!tradeOverlayWindow || tradeOverlayWindow.isDestroyed()) createTradeOverlayWindow();
+    if (!tradeOverlayWindow) return;
+    tradeOverlayVisible = true;
+    tradeOverlayWindow.show();
+    tradeOverlayWindow.focus();
+    deps.broadcast('trade-overlay:visibility', true);
+  }
+
+  function showTradeOverlayInactive(): void {
+    if (!tradeOverlayWindow || tradeOverlayWindow.isDestroyed()) createTradeOverlayWindow();
+    if (!tradeOverlayWindow) return;
+    tradeOverlayVisible = true;
+    tradeOverlayWindow.showInactive();
+    deps.broadcast('trade-overlay:visibility', true);
+  }
+
+  function hideTradeOverlay(): void {
+    if (!tradeOverlayWindow || tradeOverlayWindow.isDestroyed()) return;
+    tradeOverlayWindow.hide();
+    tradeOverlayVisible = false;
+    deps.broadcast('trade-overlay:visibility', false);
+  }
+
+  function toggleTradeOverlay(): void {
+    if (tradeOverlayVisible) hideTradeOverlay();
+    else showTradeOverlay();
+  }
+
+  function setTradeOverlayLocked(locked: boolean): void {
+    try {
+      tradeOverlayWindow?.setMovable(!locked);
+    } catch {
+      // ignore destroyed window
+    }
+    deps.broadcast('trade-overlay:locked', locked);
+  }
+
+  function resizeTradeOverlay(height: number): void {
+    if (!tradeOverlayWindow || tradeOverlayWindow.isDestroyed() || !Number.isFinite(height)) return;
+    const bounds = tradeOverlayWindow.getBounds();
+    const display = screen.getDisplayMatching(bounds);
+    const area = display.workArea;
+    const maxHeight = Math.max(120, area.height - 16);
+    const nextHeight = Math.max(120, Math.min(maxHeight, Math.round(height)));
+    if (bounds.height === nextHeight) return;
+    const maxY = area.y + area.height - nextHeight;
+    const nextY = Math.max(area.y, Math.min(bounds.y, maxY));
+    tradeOverlayWindow.setBounds({ ...bounds, y: nextY, height: nextHeight }, false);
+  }
+
   function resolveIconPath(): string | undefined {
     const candidates = [
       process.resourcesPath ? path.join(process.resourcesPath, 'icon.png') : '',
@@ -282,6 +443,10 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
           label: 'Toggle overlay',
           click: () => toggleOverlay(),
         },
+        {
+          label: 'Toggle trade overlay',
+          click: () => toggleTradeOverlay(),
+        },
         { type: 'separator' },
         {
           label: 'Quit PoE Mirror Trader',
@@ -321,6 +486,15 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     isOverlayVisible: () => overlayVisible,
     isOverlayShownOverGame: () => overlayShownOverGame,
     isOverlayLoaded: () => overlayLoaded,
+    createTradeOverlayWindow,
+    showTradeOverlay,
+    showTradeOverlayInactive,
+    hideTradeOverlay,
+    toggleTradeOverlay,
+    setTradeOverlayLocked,
+    resizeTradeOverlay,
+    getTradeOverlayWindow: () => tradeOverlayWindow,
+    isTradeOverlayVisible: () => tradeOverlayVisible,
     hasTray: () => Boolean(tray),
     destroyTray,
   };

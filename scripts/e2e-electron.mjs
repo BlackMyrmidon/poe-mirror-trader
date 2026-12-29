@@ -170,6 +170,47 @@ try {
   }
   await dash.evaluate(() => window.poeMirrorTrader.hideOverlay());
 
+  await dash.evaluate(() => window.poeMirrorTrader.openTradeOverlay());
+  await dash.waitForTimeout(600);
+  const tradePage = app.windows().find((p) => p.url().includes('tradeOverlay=1'));
+  assert(Boolean(tradePage), 'trade overlay window is created and available');
+  if (tradePage) {
+    await tradePage.waitForLoadState('domcontentloaded').catch(() => undefined);
+    await tradePage.waitForTimeout(500);
+    const tradeVisible = await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('tradeOverlay=1'));
+      return Boolean(win?.isVisible());
+    });
+    assert(tradeVisible, 'trade overlay window opens from the desktop bridge');
+    await tradePage.getByRole('button', { name: 'Lock trade overlay position' }).click();
+    await dash.waitForTimeout(350);
+    const tradeLocked = await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('tradeOverlay=1'));
+      return { movable: win?.isMovable(), visible: win?.isVisible() };
+    });
+    const tradeLockSetting = await tradePage.evaluate(
+      () => JSON.parse(localStorage.getItem('exileTrader.v1.settings') || '{}').tradeOverlayLocked,
+    );
+    assert(
+      tradeLocked.visible && tradeLocked.movable === false && tradeLockSetting === true,
+      'locking the trade overlay prevents moving the window while keeping it visible',
+    );
+    await tradePage.getByRole('button', { name: 'Unlock trade overlay position' }).click();
+    await dash.waitForTimeout(350);
+    const tradeUnlocked = await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('tradeOverlay=1'));
+      return win?.isMovable();
+    });
+    assert(tradeUnlocked === true, 'unlocking the trade overlay re-enables window movement');
+    await dash.evaluate(() => window.poeMirrorTrader.hideTradeOverlay());
+    await dash.waitForTimeout(300);
+    const tradeHidden = await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('tradeOverlay=1'));
+      return Boolean(win?.isVisible());
+    });
+    assert(tradeHidden === false, 'hideTradeOverlay hides the trade overlay window');
+  }
+
   const appLogPrefix = /^\[(?:tray|hotkeys|server|trade-auth|game-watcher|config|keys|renderer)\]/i;
   const stderrLines = stderr.flatMap((chunk) =>
     chunk

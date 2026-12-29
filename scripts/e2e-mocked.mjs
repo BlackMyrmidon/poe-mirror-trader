@@ -997,7 +997,7 @@ try {
     savedSettings.overlayKey === 'Ctrl+Shift+F8',
     'Apply hotkeys persists the custom overlay hotkey in browser preview',
   );
-  const opacitySlider = page.getByLabel('Overlay opacity');
+  const opacitySlider = page.getByLabel('Overlay opacity', { exact: true });
   await opacitySlider.focus();
   await page.keyboard.press('Home');
   await page.keyboard.press('ArrowRight');
@@ -1008,6 +1008,25 @@ try {
     JSON.parse(localStorage.getItem('exileTrader.v1.settings') || '{}'),
   );
   assert(savedWithOpacity.overlayOpacity === 0.75, 'overlay opacity slider persists the chosen opacity');
+  const tradeOpacitySlider = page.getByLabel('Trade overlay opacity', { exact: true });
+  await tradeOpacitySlider.focus();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(150);
+  const savedWithTradeOpacity = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('exileTrader.v1.settings') || '{}'),
+  );
+  assert(
+    savedWithTradeOpacity.tradeOverlayOpacity === 0.5 && savedWithTradeOpacity.overlayOpacity === 0.75,
+    'trade overlay opacity is stored separately from the price-check overlay opacity',
+  );
+  await page.getByLabel('Lock trade overlay position').check();
+  await page.waitForTimeout(150);
+  const savedWithTradeLock = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('exileTrader.v1.settings') || '{}'),
+  );
+  assert(savedWithTradeLock.tradeOverlayLocked === true, 'Lock trade overlay position persists in settings');
   const scaleSlider = page.getByLabel('Overlay scale');
   await scaleSlider.focus();
   await page.keyboard.press('Home');
@@ -1025,6 +1044,234 @@ try {
   assert(
     /Data, cache & privacy/.test(dataTabText) && /PoE Mirror Trader/.test(dataTabText),
     'Data & about tab shows the privacy and about panels',
+  );
+
+  console.log('Separate trade requests overlay');
+  await page.goto(`${server.url}/?tradeOverlay=1`, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(350);
+  const tradeNow = Date.now();
+  const tradeOffersSeed = [
+    {
+      id: 'in-new',
+      game: 'poe2',
+      league: 'Conquerors of Wraeclast',
+      direction: 'in',
+      buyer: 'BuyerOne',
+      item: 'Doom Loop Sapphire Ring',
+      priceAmount: 12,
+      priceCurrency: 'divine',
+      message:
+        '@From BuyerOne: Hi, I would like to buy your Doom Loop Sapphire Ring listed for 12 divine in Conquerors of Wraeclast',
+      receivedAt: tradeNow - 60_000,
+      status: 'new',
+      source: 'log',
+    },
+    {
+      id: 'out-inv',
+      game: 'poe2',
+      league: 'Conquerors of Wraeclast',
+      direction: 'out',
+      buyer: 'SellerTwo',
+      item: 'Headhunter Heavy Belt',
+      priceAmount: 280,
+      priceCurrency: 'divine',
+      message:
+        '@To SellerTwo Hi, I would like to buy your Headhunter Heavy Belt listed for 280 divine in Conquerors of Wraeclast',
+      receivedAt: tradeNow - 120_000,
+      status: 'invited',
+      source: 'log',
+    },
+    {
+      id: 'in-done',
+      game: 'poe2',
+      league: 'Conquerors of Wraeclast',
+      direction: 'in',
+      buyer: 'BuyerDone',
+      item: 'Divine Orb',
+      priceAmount: 1,
+      priceCurrency: 'divine',
+      message: '@From BuyerDone: Hi, I would like to buy your Divine Orb listed for 1 divine',
+      receivedAt: tradeNow - 180_000,
+      status: 'completed',
+      completedAt: tradeNow - 30_000,
+      source: 'log',
+    },
+    {
+      id: 'old-done',
+      game: 'poe2',
+      league: 'Conquerors of Wraeclast',
+      direction: 'in',
+      buyer: 'OldHistory',
+      item: 'Old Item',
+      priceAmount: 1,
+      priceCurrency: 'divine',
+      message: '@From OldHistory: old completed offer without completedAt',
+      receivedAt: tradeNow - 500_000,
+      status: 'completed',
+      source: 'log',
+    },
+  ];
+  await page.evaluate((offers) => {
+    localStorage.setItem('exileTrader.v1.tracker.offers', JSON.stringify(offers));
+  }, tradeOffersSeed);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(800);
+
+  const tradeOverlayState = await page.evaluate(() => {
+    const root = document.querySelector('.trade-overlay-root');
+    const card = document.querySelector('.trade-overlay__card');
+    return {
+      rootLocked: Boolean(root?.classList.contains('is-locked')),
+      rootDraggable: Boolean(root?.querySelector('.trade-overlay__head.is-draggable')),
+      opacity: card ? getComputedStyle(card).opacity : '',
+      cards: [...document.querySelectorAll('.trade-request')].map((cardEl) =>
+        cardEl.textContent?.replace(/\s+/g, ' ').trim(),
+      ),
+    };
+  });
+  assert(
+    tradeOverlayState.rootLocked &&
+      !tradeOverlayState.rootDraggable &&
+      tradeOverlayState.opacity === '0.5' &&
+      tradeOverlayState.cards.length === 3 &&
+      !tradeOverlayState.cards.some((text) => text?.includes('OldHistory')),
+    'trade overlay uses its own opacity and lock settings, and hides old completed history',
+  );
+  assert(
+    tradeOverlayState.cards.some((text) => /Buyer\s*BuyerOne/.test(text || '')) &&
+      tradeOverlayState.cards.some((text) => /You whispered\s*SellerTwo/.test(text || '')),
+    'trade overlay shows both incoming and outgoing in-person requests',
+  );
+  await page.getByRole('button', { name: 'Unlock trade overlay position' }).click();
+  await page.waitForTimeout(150);
+  assert(
+    (await page.locator('.trade-overlay__head.is-draggable').count()) === 1 &&
+      (await page.evaluate(
+        () => JSON.parse(localStorage.getItem('exileTrader.v1.settings') || '{}').tradeOverlayLocked,
+      )) === false,
+    'trade overlay lock button unlocks dragging and updates the shared setting',
+  );
+
+  const tradeCard = (buyer) => page.locator('.trade-request').filter({ hasText: buyer });
+  const inNewCard = tradeCard('BuyerOne');
+  const outInvCard = tradeCard('SellerTwo');
+  const inDoneCard = tradeCard('BuyerDone');
+  const clipboardText = () => page.evaluate(() => navigator.clipboard.readText());
+  const storedOffer = (id) =>
+    page.evaluate((offerId) => {
+      const offers = JSON.parse(localStorage.getItem('exileTrader.v1.tracker.offers') || '[]');
+      return offers.find((offer) => offer.id === offerId);
+    }, id);
+
+  const incomingLabels = (await inNewCard.locator('button').allInnerTexts()).map((t) => t.trim());
+  const outgoingLabels = (await outInvCard.locator('button').allInnerTexts()).map((t) => t.trim());
+  assert(
+    ['Invite', 'My Hideout', 'Still interested?', 'Decline'].every((label) => incomingLabels.includes(label)) &&
+      !incomingLabels.includes('Seller Hideout') &&
+      !incomingLabels.includes('Thank buyer'),
+    'incoming seller actions include Invite, My Hideout, Still interested? and Decline',
+  );
+  assert(
+    ['Seller Hideout', 'Still interested?', 'Whisper again', 'Trade', 'Mark bought', 'Cancel'].every((label) =>
+      outgoingLabels.includes(label),
+    ),
+    'outgoing buyer actions include Seller Hideout, Still interested?, Whisper again, Trade and Mark bought',
+  );
+
+  await inNewCard.getByRole('button', { name: /Still interested\?/ }).click();
+  await page.waitForTimeout(200);
+  assert(
+    (await clipboardText()) === '@BuyerOne are you still interested?' &&
+      typeof (await storedOffer('in-new')).stillInterestedAt === 'number',
+    'Still interested? sends the follow-up whisper and records when it was asked',
+  );
+  await inNewCard.getByRole('button', { name: /My Hideout/ }).click();
+  await page.waitForTimeout(200);
+  assert((await clipboardText()) === '/hideout', 'My Hideout uses your own /hideout command');
+  await inNewCard.getByRole('button', { name: /^Invite$/ }).click();
+  await page.waitForTimeout(250);
+  assert(
+    (await clipboardText()) === '/invite BuyerOne' && (await storedOffer('in-new')).status === 'invited',
+    'Invite sends /invite and advances the incoming request to invited',
+  );
+  assert(
+    (await inNewCard.getByRole('button', { name: /^Trade$/ }).count()) === 1,
+    'invited incoming request shows the Trade action',
+  );
+  await inNewCard.getByRole('button', { name: /^Trade$/ }).click();
+  await page.waitForTimeout(250);
+  assert(
+    (await clipboardText()) === '/tradewith BuyerOne' &&
+      (await storedOffer('in-new')).status === 'trading' &&
+      (await inNewCard.getByRole('button', { name: /Mark sold/ }).count()) === 1,
+    'Trade sends /tradewith and advances the request to trading with Mark sold',
+  );
+  await inNewCard.getByRole('button', { name: /Mark sold/ }).click();
+  await page.waitForTimeout(350);
+  const saleEntries = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('exileTrader.v1.tracker.sales') || '[]'),
+  );
+  assert(
+    (await storedOffer('in-new')).status === 'completed' &&
+      typeof (await storedOffer('in-new')).completedAt === 'number' &&
+      saleEntries.some((sale) => sale.item === 'Doom Loop Sapphire Ring' && sale.revenuePrimary > 0) &&
+      (await inNewCard.getByRole('button', { name: /Thank buyer/ }).count()) === 1,
+    'Mark sold records the sale, completes the request and offers Thank buyer',
+  );
+
+  await outInvCard.getByRole('button', { name: /Seller Hideout/ }).click();
+  await page.waitForTimeout(200);
+  assert((await clipboardText()) === '/hideout SellerTwo', 'Seller Hideout sends /hideout to the seller');
+  await outInvCard.getByRole('button', { name: /Still interested\?/ }).click();
+  await page.waitForTimeout(200);
+  assert(
+    (await clipboardText()) === '@SellerTwo are you still interested?',
+    'Still interested? works for outgoing requests too',
+  );
+  await outInvCard.getByRole('button', { name: /Whisper again/ }).click();
+  await page.waitForTimeout(200);
+  assert(
+    (await clipboardText()) === tradeOffersSeed[1].message,
+    'Whisper again resends the original outgoing trade whisper',
+  );
+  await outInvCard.getByRole('button', { name: /^Trade$/ }).click();
+  await page.waitForTimeout(250);
+  assert(
+    (await outInvCard.getByRole('button', { name: /^Mark bought$/ }).count()) === 1 &&
+      (await outInvCard.getByRole('button', { name: /^Cancel$/ }).count()) === 1 &&
+      (await storedOffer('out-inv')).status === 'trading',
+    'outgoing Trade advances to trading with Mark bought and Cancel',
+  );
+  await outInvCard.getByRole('button', { name: /^Mark bought$/ }).click();
+  await page.waitForTimeout(250);
+  assert(
+    (await storedOffer('out-inv')).status === 'completed' &&
+      typeof (await storedOffer('out-inv')).completedAt === 'number',
+    'Mark bought completes the outgoing request',
+  );
+  await outInvCard.getByRole('button', { name: /Thank seller/ }).click();
+  await page.waitForTimeout(250);
+  assert(
+    (await clipboardText()) === '@SellerTwo ty' &&
+      typeof (await storedOffer('out-inv')).thankedAt === 'number' &&
+      (await outInvCard.getByRole('button', { name: /Thanks sent/ }).isDisabled()),
+    'completed outgoing request can send a thank-you once',
+  );
+
+  await inDoneCard.getByRole('button', { name: /Thank buyer/ }).click();
+  await page.waitForTimeout(250);
+  assert(
+    (await clipboardText()) === '@BuyerDone ty' &&
+      typeof (await storedOffer('in-done')).thankedAt === 'number' &&
+      (await inDoneCard.getByRole('button', { name: /Thanks sent/ }).isDisabled()),
+    'completed purchase from a buyer sends @buyer ty and disables the thank-you button',
+  );
+  await inDoneCard.getByRole('button', { name: /Dismiss/ }).click();
+  await page.waitForTimeout(200);
+  assert(
+    (await tradeCard('BuyerDone').count()) === 0 &&
+      typeof (await storedOffer('in-done')).overlayDismissedAt === 'number',
+    'Dismiss hides a completed request without deleting tracker history',
   );
 
   console.log('Toolbox: crafting cost calculator');

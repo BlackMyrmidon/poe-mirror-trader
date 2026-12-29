@@ -76,6 +76,10 @@ export interface InputDeps {
   isOverlayVisible: () => boolean;
   isOverlayShownOverGame: () => boolean;
   hideOverlay: () => void;
+  /** Separate movable trade-requests overlay. */
+  isTradeOverlayVisible: () => boolean;
+  hideTradeOverlay: () => void;
+  showTradeOverlayInactive: () => void;
   onMacroTrigger: (id: string, text: string) => void;
 }
 
@@ -157,10 +161,18 @@ export function createInputService(deps: InputDeps): InputService {
     opts?: { fromHotkey?: boolean; macroId?: string },
   ): Promise<'sent' | 'copied' | 'failed'> {
     const run = async (): Promise<'sent' | 'copied' | 'failed'> => {
+      let restoreTradeOverlay = false;
       try {
         let needFocusCheck = false;
         const state = deps.getGameState();
-        if (deps.isOverlayVisible()) {
+        if (deps.isTradeOverlayVisible() && state.gameRunning) {
+          // The trade overlay stays on screen while playing. Hide it just long
+          // enough for focus to return to the game, then show it again without
+          // stealing focus back from the game.
+          deps.hideTradeOverlay();
+          restoreTradeOverlay = true;
+          needFocusCheck = true;
+        } else if (deps.isOverlayVisible()) {
           // Only hide the overlay and type into the game when the overlay was
           // opened on top of the game. If it was opened from the dashboard or a
           // browser, copying to the clipboard is the only safe action.
@@ -210,6 +222,8 @@ export function createInputService(deps: InputDeps): InputService {
         } catch {
           return 'failed';
         }
+      } finally {
+        if (restoreTradeOverlay) deps.showTradeOverlayInactive();
       }
     };
     const next = chatQueue.then(run, run);

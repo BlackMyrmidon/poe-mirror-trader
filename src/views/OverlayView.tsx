@@ -979,7 +979,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     if (action === 'sold') {
       if (offer.direction === 'out') {
         // You whispered a seller: completing this is a purchase, not a sale.
-        updateOffer(offer.id, { status: 'completed' });
+        updateOffer(offer.id, { status: 'completed', completedAt: Date.now() });
         setOffers(loadOffers());
         pushToast('Marked as bought.', 'success');
         return;
@@ -990,7 +990,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         pushToast('Exchange rates are still loading.', 'warning');
         return;
       }
-      updateOffer(offer.id, { status: 'completed' });
+      updateOffer(offer.id, { status: 'completed', completedAt: Date.now() });
       addSale({
         game: offer.game,
         league: offer.league,

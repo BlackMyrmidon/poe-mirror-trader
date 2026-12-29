@@ -606,6 +606,33 @@ export function SettingsView() {
               </div>
               <div className="settings-row">
                 <div className="settings-row__text">
+                  <strong>Trade overlay opacity</strong>
+                  <span>
+                    Let the game show through the separate in-person trade requests overlay. This transparency is
+                    managed independently from the price-check overlay above.
+                  </span>
+                </div>
+                <div className="settings-row__control settings-row__control--range">
+                  <input
+                    type="range"
+                    min={40}
+                    max={100}
+                    step={5}
+                    value={Math.round((settings.tradeOverlayOpacity ?? 1) * 100)}
+                    onChange={(e) => patch({ tradeOverlayOpacity: Number(e.target.value) / 100 })}
+                    aria-label="Trade overlay opacity"
+                  />
+                  <span>{Math.round((settings.tradeOverlayOpacity ?? 1) * 100)}%</span>
+                </div>
+              </div>
+              <ToggleRow
+                label="Lock trade overlay position"
+                hint="Prevent the separate trade requests overlay from being dragged. You can also toggle this lock from the overlay header."
+                checked={Boolean(settings.tradeOverlayLocked)}
+                onChange={(v) => patch({ tradeOverlayLocked: v })}
+              />
+              <div className="settings-row">
+                <div className="settings-row__text">
                   <strong>Overlay scale</strong>
                   <span>Make the overlay HUD smaller or larger. Applies to the open overlay immediately.</span>
                 </div>

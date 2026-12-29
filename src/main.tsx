@@ -13,10 +13,16 @@ import './styles/layout.css';
 import './styles/components.css';
 import './styles/views.css';
 import './styles/overlay.css';
+import './styles/trade-overlay.css';
 import App from './App';
 
-if (new URLSearchParams(window.location.search).get('overlay') === '1') {
+const params = new URLSearchParams(window.location.search);
+if (params.get('overlay') === '1') {
   document.documentElement.classList.add('overlay-window');
+}
+if (params.get('tradeOverlay') === '1') {
+  document.documentElement.classList.add('trade-overlay-window');
+  if (window.poeMirrorTrader) document.documentElement.classList.add('trade-overlay-window--desktop');
 }
 
 createRoot(document.getElementById('root')!).render(

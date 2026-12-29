@@ -14,6 +14,7 @@ import { SettingsView } from './views/SettingsView';
 import { StashView } from './views/StashView';
 import { ToolboxView } from './views/ToolboxView';
 import { TrackerView } from './views/TrackerView';
+import { TradeOverlayView } from './views/TradeOverlayView';
 import { desktop } from './lib/desktop';
 import { readStored } from './lib/storage';
 import { AppProvider, useApp, type ViewId } from './state/AppContext';
@@ -132,14 +133,25 @@ function AppProviders({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
-  const overlayParam =
-    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('overlay') === '1';
+  const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+  const overlayParam = params?.get('overlay') === '1';
+  const tradeOverlayParam = params?.get('tradeOverlay') === '1';
 
   if (overlayParam) {
     return (
       <AppProviders>
         <AppProvider>
           <OverlayView mode="desktop" />
+        </AppProvider>
+      </AppProviders>
+    );
+  }
+
+  if (tradeOverlayParam) {
+    return (
+      <AppProviders>
+        <AppProvider>
+          <TradeOverlayView />
         </AppProvider>
       </AppProviders>
     );

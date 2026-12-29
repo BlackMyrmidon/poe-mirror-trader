@@ -48,6 +48,11 @@ try {
 
   const auth = await dash.evaluate(() => window.poeMirrorTrader.getTradeAuth());
   assert(auth.loggedIn === false, 'fresh profile starts signed out');
+  const desktopCsp = await dash.evaluate(async () => (await fetch('/')).headers.get('content-security-policy'));
+  assert(
+    Boolean(desktopCsp && desktopCsp.includes("script-src 'self'") && desktopCsp.includes("frame-ancestors 'none'")),
+    'desktop UI is served with the hardened Content Security Policy header',
+  );
 
   const travel = await dash.evaluate(() => window.poeMirrorTrader.travelToHideout('poe2', 'listing-x'));
   assert(

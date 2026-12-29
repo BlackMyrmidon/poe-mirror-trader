@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { handleApi, type ApiRuntimeOptions } from './api';
+import { CONTENT_SECURITY_POLICY } from './csp';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -85,6 +86,7 @@ export function createPoeMirrorTraderServer(options: ServerOptions): http.Server
       'Content-Type': MIME[ext] ?? 'application/octet-stream',
       'Content-Length': stat.size,
       'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
+      ...(ext === '.html' ? { 'Content-Security-Policy': CONTENT_SECURITY_POLICY } : {}),
     });
     if (req.method?.toUpperCase() === 'HEAD') {
       res.end();

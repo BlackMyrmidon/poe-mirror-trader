@@ -275,7 +275,14 @@ const context = await browser.newContext({
 });
 const page = await context.newPage();
 const pageErrors = [];
+const cspViolations = [];
 page.on('pageerror', (e) => pageErrors.push(e.message));
+page.on('console', (msg) => {
+  const text = msg.text();
+  if (/violates the following Content Security Policy|Refused to (?:load|execute|apply|connect|frame)/i.test(text)) {
+    cspViolations.push(text);
+  }
+});
 
 const searches = [];
 let seq = 0;
@@ -451,6 +458,16 @@ try {
   console.log('Price Check: pseudo DPS auto-search and trade link');
   await page.goto(`${server.url}/?view=price-check`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(900);
+  const productionCsp = await page.evaluate(async () => (await fetch('/')).headers.get('content-security-policy'));
+  assert(
+    Boolean(
+      productionCsp &&
+      productionCsp.includes("script-src 'self'") &&
+      productionCsp.includes("object-src 'none'") &&
+      productionCsp.includes("frame-ancestors 'none'"),
+    ),
+    'production server sends the hardened Content Security Policy header',
+  );
   await page.getByRole('button', { name: /Edit text/ }).click();
   await page.locator('.paste-box textarea').fill(SOUL_SKEWER);
   await page.getByRole('button', { name: /^Check item$/ }).click();
@@ -2048,6 +2065,10 @@ try {
     'a league refresh detects a new challenge league and auto-selects it',
   );
 
+  assert(
+    cspViolations.length === 0,
+    `no Content Security Policy violations${cspViolations.length ? `: ${cspViolations.join(' | ')}` : ''}`,
+  );
   assert(pageErrors.length === 0, 'no uncaught page errors');
   console.log(`\nMocked E2E: ${passed} assertions passed.`);
 } catch (error) {

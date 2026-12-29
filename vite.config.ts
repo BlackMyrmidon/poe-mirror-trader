@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { CONTENT_SECURITY_POLICY } from './server/csp';
 import { apiMiddleware } from './server/middleware';
 
 function poeMirrorTraderApi(): Plugin {
@@ -29,6 +30,9 @@ export default defineConfig({
     port: 4173,
     strictPort: true,
     host: '127.0.0.1',
+    headers: {
+      'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+    },
   },
   build: {
     outDir: 'dist',

@@ -97,7 +97,7 @@ Live exchange overview for both games: 7-day trends and sparklines, currency con
 
 ### Trade Tracker
 
-Incoming buyer whispers become a pipeline: **New → Invited → Trading → Completed/Declined**. One-click Invite, Hideout, Trade and thank-you actions; optional cost basis; sales ledger with revenue, cost, profit and margin. On desktop, `Client.txt` is read automatically to capture whispers. **Simulate whisper** cycles through both incoming buyer requests and outgoing seller whispers; simulated requests are marked with a **SAMPLE** badge and faint diagonal watermark in Trade Tracker and the trade overlay so they are never confused with real requests.
+Incoming buyer whispers become a pipeline: **New → Invited → Trading → Completed/Declined**. One-click Invite, Hideout, Trade and thank-you actions; optional cost basis; sales ledger with revenue, cost, profit and margin. On desktop, `Client.txt` is read automatically to capture whispers. A new whisper for the other game or league automatically switches the active game and league so the request appears in Trade Tracker and the trade overlay right away. **Simulate whisper** cycles through both incoming buyer requests and outgoing seller whispers; simulated requests are marked with a **SAMPLE** badge and faint diagonal watermark in Trade Tracker and the trade overlay so they are never confused with real requests.
 
 ### Stash Tracker
 

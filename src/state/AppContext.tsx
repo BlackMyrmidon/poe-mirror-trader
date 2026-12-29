@@ -13,6 +13,8 @@ interface AppContextValue {
   setView: (view: ViewId) => void;
   game: GameId;
   setGame: (game: GameId) => void;
+  /** Switch game (and optionally that game's league) in one update, e.g. when a trade whisper arrives. */
+  switchToGame: (game: GameId, league?: string) => void;
   league: string;
   setLeague: (league: string) => void;
   leagueFor: (game: GameId) => string;
@@ -81,6 +83,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setLeagueByGame((prev) => ({ ...prev, [game]: next }));
     },
     [game, setLeagueByGame],
+  );
+  const switchToGame = useCallback(
+    (nextGame: GameId, nextLeague?: string) => {
+      if (nextGame !== 'poe1' && nextGame !== 'poe2') return;
+      setGameState(nextGame);
+      const cleaned = nextLeague?.trim();
+      if (cleaned) {
+        setLeagueByGame((prev) => (prev[nextGame] === cleaned ? prev : { ...prev, [nextGame]: cleaned }));
+      }
+    },
+    [setGameState, setLeagueByGame],
   );
   const leagueFor = useCallback((g: GameId) => leagueByGame[g] || GAMES[g].defaultLeague, [leagueByGame]);
 
@@ -162,19 +175,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   // The dashboard and overlay are separate renderer windows sharing localStorage.
-  // Sync settings across windows so overlay opacity/behaviour changes apply live.
+  // Sync settings, game and league across windows so overlay behaviour and
+  // workspace switches (for example from an incoming trade whisper) apply live.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== 'exileTrader.v1.settings' || !event.newValue) return;
+      if (!event.newValue) return;
       try {
-        setRawSettings(JSON.parse(event.newValue) as AppSettings);
+        if (event.key === 'exileTrader.v1.settings') {
+          setRawSettings(JSON.parse(event.newValue) as AppSettings);
+        } else if (event.key === 'exileTrader.v1.game') {
+          const next = JSON.parse(event.newValue);
+          if (next === 'poe1' || next === 'poe2') setGameState(next);
+        } else if (event.key === 'exileTrader.v1.leagueByGame') {
+          const next = JSON.parse(event.newValue) as Record<GameId, string> | null;
+          if (next && typeof next === 'object') {
+            setLeagueByGame((prev) => {
+              const merged = { ...prev, ...next };
+              return JSON.stringify(merged) === JSON.stringify(prev) ? prev : merged;
+            });
+          }
+        }
       } catch {
         // ignore malformed storage events
       }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, [setRawSettings]);
+  }, [setRawSettings, setGameState, setLeagueByGame]);
 
   const displayCurrencyFor = useCallback(
     (g: GameId) => {
@@ -254,6 +281,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setView,
       game,
       setGame,
+      switchToGame,
       league,
       setLeague,
       leagueFor,
@@ -280,6 +308,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setView,
       game,
       setGame,
+      switchToGame,
       league,
       setLeague,
       leagueFor,

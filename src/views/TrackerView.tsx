@@ -129,11 +129,12 @@ export function TrackerView() {
     const offer = offerFromWhisper(parsed, lineGame ?? game, app.leagueFor(lineGame ?? game));
     if (!offer) return;
     if (sample) offer.sample = true;
-    const before = loadOffers().length;
-    addOffer(offer);
+    const before = new Set(loadOffers().map((o) => o.id));
+    const saved = addOffer(offer);
     const after = loadOffers();
-    if (after.length !== before) {
+    if (!before.has(saved.id)) {
       setOffers(after);
+      if (saved.game !== game || saved.league !== league) app.switchToGame(saved.game, saved.league);
       if (app.settings.soundAlerts) playAlertTone();
       pushToast(
         `${offer.buyer}: ${offer.item} · ${formatAmount(offer.priceAmount)} ${shortCurrency(offer.priceCurrency)}`,

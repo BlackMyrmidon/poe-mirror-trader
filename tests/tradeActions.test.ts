@@ -190,18 +190,20 @@ describe('trade request overlay actions', () => {
     ]);
   });
 
-  it('fades requests over 5 minutes except the latest and expires requests over 20 minutes', () => {
+  it('fades non-latest requests after 5 minutes and the newest after 10 minutes, expiring after 20', () => {
     const now = 60 * 60_000;
-    const latest = offer({ id: 'latest', receivedAt: now - 10 * 60_000 });
+    const latestYoung = offer({ id: 'latest-young', receivedAt: now - 8 * 60_000 });
+    const latestOld = offer({ id: 'latest-old', receivedAt: now - 11 * 60_000 });
     const older = offer({ id: 'older', receivedAt: now - 6 * 60_000 });
     const recent = offer({ id: 'recent', receivedAt: now - 4 * 60_000 });
     const expired = offer({ id: 'expired', receivedAt: now - 21 * 60_000 });
-    expect(isStaleTradeOffer(latest, latest.id, now)).toBe(false);
-    expect(isStaleTradeOffer(older, latest.id, now)).toBe(true);
-    expect(isStaleTradeOffer(recent, latest.id, now)).toBe(false);
-    expect(isStaleTradeOffer(expired, latest.id, now)).toBe(true);
+    expect(isStaleTradeOffer(latestYoung, latestYoung.id, now)).toBe(false);
+    expect(isStaleTradeOffer(latestOld, latestOld.id, now)).toBe(true);
+    expect(isStaleTradeOffer(older, latestOld.id, now)).toBe(true);
+    expect(isStaleTradeOffer(recent, latestOld.id, now)).toBe(false);
+    expect(isStaleTradeOffer(expired, latestOld.id, now)).toBe(true);
     expect(isExpiredTradeOffer(expired, now)).toBe(true);
-    expect(isExpiredTradeOffer(latest, now)).toBe(false);
+    expect(isExpiredTradeOffer(latestYoung, now)).toBe(false);
     expect(isExpiredTradeOffer(older, now)).toBe(false);
     expect(isExpiredTradeOffer(offer({ id: 'declined', status: 'declined', receivedAt: now - 30 * 60_000 }), now)).toBe(
       false,

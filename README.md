@@ -84,7 +84,7 @@ A separate compact overlay for manual in-person trade requests, both incoming bu
 - **Outgoing buyer requests:** Seller Hideout (`/hideout seller`), **Still available?** (`@seller is the {item} still for sale?`), Whisper again, Trade, Mark bought, Thank seller once completed, Cancel/Dismiss.
 - **Custom messages:** Settings → **Trade message templates** lets you edit the default chat line for Invite, My Hideout, Seller Hideout, Trade, Still interested?, Still available?, Thank buyer, Thank seller and Whisper again, using `{player}`, `{item}`, `{price}`, `{league}` and `{original}` placeholders.
 - **Decline / Cancel** closes the request locally without sending or copying any message.
-- **Opacity rules:** when unfocused with no requests the overlay fades very low (15% effective); requests older than 5 minutes fade except the newest one; any visible request older than 20 minutes is auto-dismissed.
+- **Opacity rules:** when unfocused with no requests the overlay fades very low (15% effective); non-latest requests older than 5 minutes fade to 30% opacity, and even the newest request fades to 30% after 10 minutes; any visible request older than 20 minutes is auto-dismissed.
 - Completed requests stay visible with a one-time thank-you button until dismissed; old tracker history stays out of the overlay.
 
 ### Market & Live Watch

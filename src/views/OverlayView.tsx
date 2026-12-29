@@ -485,7 +485,6 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       if (!visible) {
         lookupSeq.current += 1;
         setLookup(EMPTY_LOOKUP);
-        setOverlayLocked(false);
       } else {
         setCollapsed(Boolean(settingsRef.current.overlayStartCollapsed));
       }

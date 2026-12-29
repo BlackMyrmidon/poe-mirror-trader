@@ -163,6 +163,14 @@ try {
       return Boolean(win?.isVisible());
     });
     assert(lockedVisible, 'a locked overlay stays visible when focus moves to another window');
+    await dash.evaluate(() => window.poeMirrorTrader.hideOverlay());
+    await dash.waitForTimeout(250);
+    await dash.evaluate(() => window.poeMirrorTrader.openOverlay());
+    await dash.waitForTimeout(500);
+    assert(
+      (await overlayPage.locator('.hud-locked').count()) === 1,
+      'locking the overlay is remembered across hide and reopen',
+    );
     await overlayPage.getByRole('button', { name: 'Unlock overlay' }).click();
     await dash.waitForTimeout(200);
     assert(

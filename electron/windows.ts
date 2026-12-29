@@ -22,6 +22,9 @@ export interface WindowManagerDeps {
   getTradeOverlayBounds?: () => { x: number; y: number } | null;
   /** Persist the trade requests overlay position after the user drags it. */
   saveTradeOverlayBounds?: (bounds: { x: number; y: number }) => void;
+  /** Persisted lock-open state for the main overlay. */
+  getOverlayLocked?: () => boolean;
+  saveOverlayLocked?: (locked: boolean) => void;
 }
 
 export interface WindowManager {
@@ -37,6 +40,8 @@ export interface WindowManager {
   toggleOverlay: () => void;
   /** Hide an unfocused overlay after the foreground game loses focus (respects lock and settings). */
   handleGameFocusLost: () => void;
+  /** Hide an unfocused overlay when the user clicks or presses a key in the game. */
+  handleGameInput: () => void;
   /** Toggle click-through for the transparent parts of the overlay strip. */
   setOverlayClickThrough: (clickThrough: boolean) => void;
   setOverlayLocked: (locked: boolean) => void;
@@ -110,6 +115,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
   }
 
   function createOverlayWindow(): void {
+    overlayLocked = Boolean(deps.getOverlayLocked?.());
     overlayWindow = new BrowserWindow({
       width: OVERLAY_WIDTH,
       height: 800,
@@ -170,6 +176,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
   function setOverlayLocked(locked: boolean): void {
     if (overlayLocked === locked) return;
     applyOverlayLock(locked);
+    deps.saveOverlayLocked?.(locked);
   }
 
   function hideOverlayIfUnfocused(): void {
@@ -209,7 +216,6 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     overlayVisible = true;
     // Start click-through until the renderer reports the pointer over the HUD.
     applyOverlayClickThrough(true);
-    if (overlayLocked) applyOverlayLock(false);
     if (options.activate === false) {
       // Price checks triggered from the game must leave keyboard/mouse focus in
       // the game so Ctrl+click vendor/item interactions work immediately.
@@ -219,6 +225,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
       overlayWindow.focus();
     }
     deps.broadcast('overlay:visibility', true);
+    deps.broadcast('overlay:locked', overlayLocked);
     deps.onShortcutsChanged();
   }
 
@@ -232,7 +239,6 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     overlayWindow.hide();
     overlayVisible = false;
     overlayShownOverGame = false;
-    if (overlayLocked) applyOverlayLock(false);
     deps.broadcast('overlay:visibility', false);
     deps.onShortcutsChanged();
   }
@@ -539,6 +545,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     hideOverlay,
     toggleOverlay,
     handleGameFocusLost: hideOverlayIfUnfocused,
+    handleGameInput: hideOverlayIfUnfocused,
     setOverlayClickThrough,
     setOverlayLocked,
     waitForOverlayReady: awaitOverlayReady,

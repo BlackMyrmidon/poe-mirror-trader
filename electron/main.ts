@@ -153,7 +153,9 @@ const gameWatcher = createGameWatcher({
   onChange: (state) => {
     gameRunning = state.gameRunning;
     if (gameActive !== state.gameActive) {
+      const lostGameFocus = gameActive && !state.gameActive;
       gameActive = state.gameActive;
+      if (lostGameFocus) windows.handleGameFocusLost();
       shortcuts?.sync();
     }
   },
@@ -173,9 +175,11 @@ shortcuts = createShortcutManager({
 
 async function priceCheckHotkey(): Promise<void> {
   // Copy the hovered item (advanced Ctrl+Alt+C) while the game still has
-  // focus, then show the overlay.
-  const text = gameActive ? await input.copyHoveredItemText() : await readClipboardSafe();
-  windows.showOverlay();
+  // focus, then show the overlay without taking focus away from the game.
+  // The user can keep looting/selling with Ctrl+click while the result is open.
+  const fromGame = gameActive;
+  const text = fromGame ? await input.copyHoveredItemText() : await readClipboardSafe();
+  windows.showOverlay({ activate: !fromGame });
   await windows.waitForOverlayReady(2500);
   windows.getOverlayWindow()?.webContents.send('overlay:clipboard-item', { text, pinned: true, at: Date.now() });
 }
@@ -190,6 +194,7 @@ async function lookupHotkey(): Promise<void> {
   const fromGame = gameActive && !overlayWasVisible;
   const text = fromGame ? await input.copyHoveredItemText() : await readClipboardSafe();
   if (!overlayWasVisible) windows.showOverlay();
+  else if (gameActive) windows.focusOverlay();
   await windows.waitForOverlayReady(2500);
   windows.getOverlayWindow()?.webContents.send('overlay:lookup-item', {
     text,
@@ -234,8 +239,8 @@ function setupIpc(): void {
     logFound: logStatus.found,
   }));
 
-  ipcMain.handle('overlay:show', () => {
-    windows.showOverlay();
+  ipcMain.handle('overlay:show', (_event, options: { activate?: boolean } | undefined) => {
+    windows.showOverlay({ activate: options?.activate !== false });
     return true;
   });
   ipcMain.handle('overlay:hide', () => {
@@ -244,6 +249,10 @@ function setupIpc(): void {
   });
   ipcMain.handle('overlay:lock', (_event, locked: unknown) => {
     windows.setOverlayLocked(Boolean(locked));
+    return true;
+  });
+  ipcMain.handle('overlay:set-click-through', (_event, clickThrough: unknown) => {
+    windows.setOverlayClickThrough(Boolean(clickThrough));
     return true;
   });
   ipcMain.handle('trade-overlay:show', () => {

@@ -29,9 +29,16 @@ export interface WindowManager {
   showMainWindow: () => void;
   createTray: () => void;
   createOverlayWindow: () => void;
-  showOverlay: () => void;
+  /** Show the main overlay; `activate: false` displays it without taking focus. */
+  showOverlay: (options?: { activate?: boolean }) => void;
+  /** Focus the visible overlay, e.g. when opening the keyboard-driven lookup chooser. */
+  focusOverlay: () => void;
   hideOverlay: () => void;
   toggleOverlay: () => void;
+  /** Hide an unfocused overlay after the foreground game loses focus (respects lock and settings). */
+  handleGameFocusLost: () => void;
+  /** Toggle click-through for the transparent parts of the overlay strip. */
+  setOverlayClickThrough: (clickThrough: boolean) => void;
   setOverlayLocked: (locked: boolean) => void;
   waitForOverlayReady: (timeoutMs: number) => Promise<void>;
   getMainWindow: () => BrowserWindow | null;
@@ -61,6 +68,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
   let overlayShownOverGame = false;
   let overlayLoaded = false;
   let overlayLocked = false;
+  let overlayClickThrough = true;
   let tradeOverlayWindow: BrowserWindow | null = null;
   let tradeOverlayVisible = false;
 
@@ -130,6 +138,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     overlayWindow.setAlwaysOnTop(true, 'screen-saver');
     overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     overlayWindow.setMenu(null);
+    applyOverlayClickThrough(true);
     overlayWindow.webContents.setWindowOpenHandler(({ url }) => {
       void shell.openExternal(url);
       return { action: 'deny' };
@@ -137,20 +146,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     overlayWindow.webContents.on('did-finish-load', () => {
       overlayLoaded = true;
     });
-    overlayWindow.on('blur', () => {
-      if (!overlayVisible) return;
-      setTimeout(() => {
-        if (
-          overlayVisible &&
-          !overlayLocked &&
-          overlayWindow &&
-          !overlayWindow.isFocused() &&
-          deps.shouldHideOverlayOnBlur()
-        ) {
-          hideOverlay();
-        }
-      }, 160);
-    });
+    overlayWindow.on('blur', hideOverlayIfUnfocused);
     overlayWindow.on('close', (event) => {
       if (!deps.isQuitting()) {
         event.preventDefault();
@@ -161,6 +157,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
       overlayWindow = null;
       overlayLoaded = false;
       overlayLocked = false;
+      overlayClickThrough = true;
     });
     void overlayWindow.loadURL(overlayUrl());
   }
@@ -175,16 +172,59 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     applyOverlayLock(locked);
   }
 
-  function showOverlay(): void {
+  function hideOverlayIfUnfocused(): void {
+    setTimeout(() => {
+      if (
+        overlayVisible &&
+        !overlayLocked &&
+        overlayWindow &&
+        !overlayWindow.isDestroyed() &&
+        !overlayWindow.isFocused() &&
+        deps.shouldHideOverlayOnBlur()
+      ) {
+        hideOverlay();
+      }
+    }, 160);
+  }
+
+  function applyOverlayClickThrough(clickThrough: boolean): void {
+    overlayClickThrough = clickThrough;
+    if (!overlayWindow || overlayWindow.isDestroyed()) return;
+    try {
+      overlayWindow.setIgnoreMouseEvents(clickThrough, clickThrough ? { forward: true } : undefined);
+    } catch {
+      // Ignore platforms/windows where the click-through flag cannot be toggled.
+    }
+  }
+
+  function setOverlayClickThrough(clickThrough: boolean): void {
+    if (overlayClickThrough === clickThrough) return;
+    applyOverlayClickThrough(clickThrough);
+  }
+
+  function showOverlay(options: { activate?: boolean } = {}): void {
     if (!overlayWindow) return;
     overlayShownOverGame = deps.getGameState().gameActive;
     positionOverlay();
     overlayVisible = true;
+    // Start click-through until the renderer reports the pointer over the HUD.
+    applyOverlayClickThrough(true);
     if (overlayLocked) applyOverlayLock(false);
-    overlayWindow.show();
-    overlayWindow.focus();
+    if (options.activate === false) {
+      // Price checks triggered from the game must leave keyboard/mouse focus in
+      // the game so Ctrl+click vendor/item interactions work immediately.
+      overlayWindow.showInactive();
+    } else {
+      overlayWindow.show();
+      overlayWindow.focus();
+    }
     deps.broadcast('overlay:visibility', true);
     deps.onShortcutsChanged();
+  }
+
+  function focusOverlay(): void {
+    if (!overlayWindow || overlayWindow.isDestroyed() || !overlayVisible) return;
+    overlayWindow.focus();
   }
 
   function hideOverlay(): void {
@@ -495,8 +535,11 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     createTray,
     createOverlayWindow,
     showOverlay,
+    focusOverlay,
     hideOverlay,
     toggleOverlay,
+    handleGameFocusLost: hideOverlayIfUnfocused,
+    setOverlayClickThrough,
     setOverlayLocked,
     waitForOverlayReady: awaitOverlayReady,
     getMainWindow: () => mainWindow,

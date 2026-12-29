@@ -17,6 +17,8 @@ Get the latest version from **[Releases](https://github.com/BlackMyrmidon/poe-mi
 
 Live prices need an internet connection. Your settings and data stay on your PC.
 
+> These builds are currently unsigned, so Windows SmartScreen may show a warning on first launch. Choose **More info → Run anyway** if you downloaded the release from this repository.
+
 ---
 
 ## Quick start
@@ -45,7 +47,9 @@ Live prices need an internet connection. Your settings and data stay on your PC.
 
 ---
 
-## Default hotkeys
+## Hotkeys
+
+These are the default desktop shortcuts:
 
 | Shortcut | Action |
 | --- | --- |
@@ -55,7 +59,14 @@ Live prices need an internet connection. Your settings and data stay on your PC.
 | `F5` | Travel to your hideout |
 | `F9` | Exit to login (default macro) |
 
-All hotkeys can be changed in **Settings → General → Hotkeys**. The lookup chooser and overlay listing navigation use the arrow keys, number keys and `Enter`.
+### Customizing hotkeys
+
+1. Open **Settings → General → Hotkeys**.
+2. Click the hotkey field you want to change (**Overlay toggle**, **Price check**, **Item lookup** or **Hideout teleport**).
+3. Press the key combination you want — `Esc` cancels recording.
+4. Click **Apply hotkeys**. **Reset defaults** restores the original bindings.
+
+Duplicate bindings and reserved keys (`Ctrl+C`, `Ctrl+V`, `Enter`, `Esc`, arrows, `Alt+F4`, etc.) are rejected. Macro hotkeys are edited in **Toolbox**. The lookup chooser and overlay listing navigation also use number keys, arrow keys and `Enter`.
 
 ---
 

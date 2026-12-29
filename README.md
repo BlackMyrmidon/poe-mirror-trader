@@ -6,6 +6,8 @@ PoE Mirror Trader is a free Windows companion for Path of Exile 1 and 2. Check p
 
 > Unofficial fan project. Not affiliated with or endorsed by Grinding Gear Games.
 
+![PoE Mirror Trader Price Check dashboard](docs/screenshots/price-check.png)
+
 ---
 
 ## Download
@@ -23,10 +25,11 @@ Live prices need an internet connection. Your settings and data stay on your PC.
 
 ## Quick start
 
-1. **Open PoE Mirror Trader** and choose your game and league.
-2. **Hover an item in Path of Exile and press `Ctrl + D`**.
-3. **Read the price estimate and listings**. Use **Whisper** to message a seller, **Travel** for Instant Buyout (optional sign-in), or **Seller** to open the trade site.
-4. **`Shift + Space`** shows or hides the overlay. Closing the dashboard keeps the app in the system tray.
+1. **Open PoE Mirror Trader** and choose your game and league in the top bar.
+2. **Hover an item in Path of Exile and press `Ctrl + D`**. The overlay opens with the price check.
+   - You can also copy an item with `Ctrl + C` and click **Paste clipboard**, or paste text into **Price Check → Edit text**. Use **Preview overlay** in the top bar to explore without launching the game.
+3. **Read the estimate and listings**. Use **Whisper** to message a seller, **Travel** for Instant Buyout (optional sign-in), or **Seller** to open the seller on the official trade site.
+4. **`Shift + Space`** shows or hides the overlay. Clicking back into the game hides it. Use the lock icon to pin the HUD open, or close the dashboard to keep the app in the system tray.
 
 > Use **Windowed Fullscreen** or **Windowed** in Path of Exile so the overlay can show over the game. If the game runs as administrator, run PoE Mirror Trader the same way.
 
@@ -37,13 +40,37 @@ Live prices need an internet connection. Your settings and data stay on your PC.
 - **Price Check:** paste or copy items, compare live listings, adjust seller/age/price filters and affix ranges, use optional DPS/defence filters, copy to Craft of Exile, look up Wiki/PoEDB pages and open trade searches. PoE 2 items search their general item class by default, and implicits start unticked so you choose whether to narrow the search.
 - **Leagues:** updates automatically on launch, game switch and focus. A new challenge league is selected when it launches; manually chosen Standard/Hardcore/Ruthless stays selected.
 - **Price History:** save past checks, star items, compare repeated checks and re-check with one click.
-- **Overlay:** price check, live alerts, trade actions and tools in a compact HUD. Use arrow keys to highlight a listing and Enter for its main action. The lock icon pins the HUD open when you click away; hiding the overlay resets the pin. After stopping a live watch, **Clear alerts** removes its alerts and stopped watch.
-- **Trade Requests:** a separate movable overlay for buyer and seller whispers. It opens without pulling focus from the game, shrinks to a small dot when idle, expands for active trades and scrolls when many requests arrive. Drag the header to move it and use the lock to pin its position. Decline/Cancel only clears the request locally; older requests fade and clear automatically. Customize messages in Settings.
+- **Overlay:** price check, live alerts, trade actions and tools in a compact HUD. Use arrow keys to highlight a listing and Enter for its main action. After stopping a live watch, **Clear alerts** removes its alerts and stopped watch.
+- **Trade Requests:** a separate movable overlay for buyer and seller whispers. It opens without pulling focus from the game, shrinks to a small dot when idle, expands for active trades and scrolls when many requests arrive. Decline/Cancel only clears the request locally; older requests fade and clear automatically. Customize messages in Settings.
 - **Trade Tracker:** follow requests from new to completed, invite/trade in one click, and track sales, costs and profit. A whisper from your other game or league switches over automatically.
 - **Market & Exchange:** save searches, watch for new listings, view currency rates and trends, convert currencies and send bulk exchange offers.
 - **Stash & Toolbox:** track stash value, use chat macros and stash regex presets, estimate crafting costs, and keep notes and a stopwatch.
 - **Guides:** campaign routes and rewards for both games, plus map and waystone checks with stash regex copy.
 - **Personal setup:** optional Path of Exile sign-in for direct hideout travel, compact settings sections and editable hotkeys.
+
+---
+
+## A closer look
+
+### Overlay HUD
+
+![PoE Mirror Trader overlay HUD](docs/screenshots/overlay.png)
+
+Press `Ctrl + D` in game for a price check, or use the overlay tabs for **Price**, **Alerts**, **Trades** and **Tools**. Edit affix ranges, start a live watch, whisper sellers and pin the HUD open when you want it to stay visible.
+
+### Trade requests overlay
+
+<p align="center">
+  <img src="docs/screenshots/trade-requests.png" alt="PoE Mirror Trader trade requests overlay" width="430">
+</p>
+
+When a buyer or seller whispers you, the trade requests overlay opens without taking focus from the game. Drag the header to move it and use the lock to pin its position. Each button sends the matching chat command; **Decline** and **Cancel** only clear the request locally.
+
+### Trade Tracker
+
+![PoE Mirror Trader Trade Tracker](docs/screenshots/tracker.png)
+
+Track buyer and seller whispers from new to completed, invite or trade with one click, and log sales to see revenue, cost, profit and margin. Use **Simulate whisper** to try the flow with sample requests.
 
 ---
 
@@ -73,7 +100,7 @@ Duplicate bindings and reserved keys (`Ctrl+C`, `Ctrl+V`, `Enter`, `Esc`, arrows
 ## Tips
 
 - **Overlay behind the game?** Switch Path of Exile to Windowed Fullscreen or Windowed.
-- **Hotkeys not working?** Run PoE Mirror Trader with the same administrator level as the game.
+- **Ctrl+D not opening the overlay?** Make sure Path of Exile is focused and run PoE Mirror Trader with the same administrator level as the game. You can still click **Paste clipboard** or **Preview overlay**.
 - **Trade whispers not appearing?** Check the game log path in **Settings → General → Overlay and Client.txt log**.
 - **Need a fresh start?** **Settings → Data & about → Clear data…** resets local settings and saved data.
 

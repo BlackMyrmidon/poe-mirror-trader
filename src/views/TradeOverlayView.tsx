@@ -29,10 +29,11 @@ import {
   type TradeRequestActionTone,
 } from '../core/tradeActions';
 import type { ExchangeOverview, OfferStatus, TradeOffer } from '../core/types';
+import { offerFromWhisper, parseWhisperLine } from '../core/whisper';
 import { api } from '../lib/api';
 import { sendToGame } from '../lib/clipboard';
 import { desktop } from '../lib/desktop';
-import { addSale, loadOffers, updateOffer } from '../lib/tracker';
+import { addOffer, addSale, loadOffers, updateOffer } from '../lib/tracker';
 import { useApp } from '../state/AppContext';
 import { useToast } from '../state/ToastContext';
 
@@ -105,6 +106,18 @@ export function TradeOverlayView() {
       window.clearInterval(ticker);
     };
   }, []);
+
+  useEffect(() => {
+    if (!bridge) return;
+    const off = bridge.onWhisperLine((payload) => {
+      const parsed = parseWhisperLine(payload.line);
+      if (!parsed?.item || parsed.priceAmount == null || !parsed.priceCurrency) return;
+      const lineGame = payload.game ?? app.game;
+      const offer = offerFromWhisper(parsed, lineGame, app.leagueFor(lineGame));
+      if (offer) addOffer(offer);
+    });
+    return () => off();
+  }, [bridge, app.game, app.leagueFor]);
 
   useEffect(() => {
     if (bridge?.onTradeOverlayFocus) {

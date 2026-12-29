@@ -209,6 +209,28 @@ try {
       return Boolean(win?.isVisible());
     });
     assert(tradeHidden === false, 'hideTradeOverlay hides the trade overlay window');
+
+    await app.evaluate(({ BrowserWindow }) => {
+      const line =
+        '2026/12/29 10:00:00 [INFO Client 1] @To SellerDirect: Hi, I would like to buy your Doom Loop Sapphire Ring listed for 12 divine in Conquerors of Wraeclast';
+      for (const win of BrowserWindow.getAllWindows()) {
+        win.webContents.send('log:whisper', { line, game: 'poe2', at: Date.now() });
+      }
+    });
+    await dash.waitForTimeout(900);
+    const autoShown = await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('tradeOverlay=1'));
+      return Boolean(win?.isVisible());
+    });
+    const outgoingVisible = await tradePage
+      .locator('.trade-request')
+      .filter({ hasText: 'SellerDirect' })
+      .count()
+      .catch(() => 0);
+    assert(
+      autoShown && outgoingVisible === 1,
+      'a new outgoing trade whisper auto-opens the trade overlay with the outgoing request',
+    );
   }
 
   const appLogPrefix = /^\[(?:tray|hotkeys|server|trade-auth|game-watcher|config|keys|renderer)\]/i;

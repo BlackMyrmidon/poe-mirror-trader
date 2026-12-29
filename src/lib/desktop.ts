@@ -30,6 +30,7 @@ export interface DesktopBridge {
   setOverlayLocked: (locked: boolean) => Promise<boolean>;
   openOverlay: () => void;
   openTradeOverlay: () => Promise<boolean>;
+  showTradeOverlayInactive: () => Promise<boolean>;
   hideTradeOverlay: () => Promise<boolean>;
   toggleTradeOverlay: () => Promise<boolean>;
   setTradeOverlayLocked: (locked: boolean) => Promise<boolean>;

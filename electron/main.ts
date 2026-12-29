@@ -250,6 +250,10 @@ function setupIpc(): void {
     windows.showTradeOverlay();
     return true;
   });
+  ipcMain.handle('trade-overlay:show-inactive', () => {
+    windows.showTradeOverlayInactive();
+    return true;
+  });
   ipcMain.handle('trade-overlay:hide', () => {
     windows.hideTradeOverlay();
     return true;

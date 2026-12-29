@@ -90,9 +90,12 @@ export function buildTradeQuery(item: ParsedItem, filters: StatFilter[], opts: B
   if (useItemClassCategory && itemClassCategory) {
     typeFilters.category = { option: itemClassCategory };
   } else if (!isUnique && !isRare && !isMagic && !isNormal) {
-    const category = CATEGORY_TO_TRADE_OPTION[item.game][item.category];
+    const category =
+      item.category === 'currency' && item.itemClass && /^wombgifts?$/i.test(item.itemClass.trim())
+        ? 'wombgift'
+        : CATEGORY_TO_TRADE_OPTION[item.game][item.category];
     if (category) typeFilters.category = { option: category };
-    if (item.category === 'currency') typeFilters.rarity = undefined;
+    if (item.category === 'currency' && category === 'currency') typeFilters.rarity = undefined;
   }
 
   // Item level constraints. Item quality (including the quality already baked

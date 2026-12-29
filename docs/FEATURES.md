@@ -62,7 +62,7 @@ This page describes what each part of PoE Mirror Trader does and where the delib
 
 ### Currency items
 
-Currency and stackable exchange items skip trade search. The estimate shows the live exchange value multiplied by stack size, the 7-day change, a sparkline, direct conversions (e.g. `1 div = 21.18 chaos`) and an **Open in Exchange** shortcut. The core Currency feed is checked first, then non-orb families are routed to their poe.ninja exchange category - for example `Perfect Essence of Battle` loads the PoE 2 **Essences** feed, while Runes, Fragments, Omens, Soul Cores, Uncut Gems, Lineage Gems and the other Exchange categories are searched too before reporting no rate found. If an obscure currency is not on the exchange, the panel says so instead of showing a misleading trade search.
+Currency and stackable exchange items skip trade search. The estimate shows the live exchange value multiplied by stack size, the 7-day change, a sparkline, direct conversions (e.g. `1 div = 21.18 chaos`) and an **Open in Exchange** shortcut. The core Currency feed is checked first, then non-orb families are routed to their poe.ninja exchange category - for example `Perfect Essence of Battle` loads the PoE 2 **Essences** feed, while Runes, Fragments, Omens, Soul Cores, Uncut Gems, Lineage Gems and the other Exchange categories are searched too before reporting no rate found. PoE 2 **Wombgifts** (for example `Lavish Wombgift`) have Currency rarity but no poe.ninja exchange feed, so they are priced from normal trade listings using their exact type (`Lavish Wombgift`) and the `wombgift` trade category instead of showing an exchange-rate error. If an obscure currency is not on the exchange, the panel says so instead of showing a misleading trade search.
 
 ## Market
 

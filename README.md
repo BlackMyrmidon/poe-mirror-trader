@@ -93,7 +93,7 @@ Search by name, base type, category, rarity, item level, quality and price. Save
 
 ### Currency Exchange
 
-Live exchange overview for both games: 7-day trends and sparklines, currency converter, market gainers/losers, unique and item price tables, and official bulk exchange offers you can whisper. Price Check and the overlay also route non-orb stackable currency items to their matching poe.ninja exchange feed — for example `Perfect Essence of Battle` loads the **Essences** overview instead of showing "No exchange rate found".
+Live exchange overview for both games: 7-day trends and sparklines, currency converter, market gainers/losers, unique and item price tables, and official bulk exchange offers you can whisper. Price Check and the overlay also route non-orb stackable currency items to their matching poe.ninja exchange feed — for example `Perfect Essence of Battle` loads the **Essences** overview instead of showing "No exchange rate found". PoE 2 **Wombgifts** such as `Lavish Wombgift` use normal trade listings with the `wombgift` category since they are not on the exchange.
 
 ### Trade Tracker
 

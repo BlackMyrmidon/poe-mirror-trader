@@ -33,6 +33,7 @@ import { offerFromListingForOverlay } from '../components/overlay/overlayUtils';
 import type { OfferAction, WatchHit, WatchUi } from '../components/overlay/types';
 import { Sparkline } from '../components/Sparkline';
 import { EMPTY_TRADE_BASE_TYPE_CATALOG, withResolvedBaseType } from '../core/baseTypes';
+import { isExchangeCurrencyItem } from '../core/currency';
 import {
   DEFAULT_LISTING_AGE,
   GAMES,
@@ -271,7 +272,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       listings: TradeListing[],
       totalCount: number,
     ) => {
-      if (item.rarity === 'currency' || item.category === 'currency') return;
+      if (isExchangeCurrencyItem(item)) return;
       const currentApp = appRef.current;
       const ov = currentApp.overview && currentApp.overview.game === item.game ? currentApp.overview : null;
       const disp = currentApp.displayCurrencyFor(item.game);
@@ -426,7 +427,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         profile,
         tolerance: carriedTolerance,
       });
-      if (item.rarity === 'currency' || item.category === 'currency') {
+      if (isExchangeCurrencyItem(item)) {
         setQuick({
           ...emptyQuick(),
           parsed: item,
@@ -539,7 +540,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       const snapshot = quickRef.current;
       const item = snapshot.parsed;
       if (!item || !snapshot.rawText) return;
-      if (item.rarity === 'currency' || item.category === 'currency') return;
+      if (isExchangeCurrencyItem(item)) return;
       if (snapshot.stage === 'parsing' || snapshot.stage === 'searching' || snapshot.stage === 'fetching') return;
       if (!snapshot.filters.length) {
         void checkItem(snapshot.rawText, snapshot.profile);
@@ -567,13 +568,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         if (state.loggedIn) {
           const snapshot = quickRef.current;
           const item = snapshot.parsed;
-          if (
-            item &&
-            snapshot.rawText &&
-            item.rarity !== 'currency' &&
-            item.category !== 'currency' &&
-            snapshot.filters.length
-          ) {
+          if (item && snapshot.rawText && !isExchangeCurrencyItem(item) && snapshot.filters.length) {
             const token = ++runToken.current;
             void searchItemInternal(item, snapshot.filters, token, snapshot.profile, snapshot.tolerance);
           }
@@ -630,7 +625,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   const sellerRarity = parsed ? tradeRarityOption(parsed) : null;
   const baseOverviewFor = parsed && app.overview && app.overview.game === parsed.game ? app.overview : null;
   const displayCurrency = parsed ? app.displayCurrencyFor(parsed.game) : app.displayCurrency;
-  const checkingCurrency = Boolean(parsed && (parsed.rarity === 'currency' || parsed.category === 'currency'));
+  const checkingCurrency = Boolean(parsed && isExchangeCurrencyItem(parsed));
   const currencyKey =
     parsed && checkingCurrency ? `${parsed.game}:${app.leagueFor(parsed.game)}:${parsed.rawText}` : null;
   const extraForItem = extraExchange && extraExchange.key === currencyKey ? extraExchange : null;
@@ -807,7 +802,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     if (derivedToggle) {
       const item = prev.parsed;
       if (!item || !prev.rawText) return;
-      if (item.rarity === 'currency' || item.category === 'currency') return;
+      if (isExchangeCurrencyItem(item)) return;
       if (prev.stage === 'parsing' || prev.stage === 'searching' || prev.stage === 'fetching') return;
       const token = ++runToken.current;
       void searchItemInternal(item, filters, token, prev.profile, prev.tolerance);
@@ -857,7 +852,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     const snapshot = quickRef.current;
     const item = snapshot.parsed;
     if (!item || !snapshot.rawText) return;
-    if (item.rarity === 'currency' || item.category === 'currency') return;
+    if (isExchangeCurrencyItem(item)) return;
     if (snapshot.stage === 'parsing' || snapshot.stage === 'searching' || snapshot.stage === 'fetching') return;
     if (!snapshot.filters.length) {
       void checkItem(snapshot.rawText, snapshot.profile);

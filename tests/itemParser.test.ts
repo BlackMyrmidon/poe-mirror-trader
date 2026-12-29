@@ -110,6 +110,21 @@ Item Level: 83
     expect(item.mods.map((m) => m.text)).toEqual(['162% increased Physical Damage']);
   });
 
+  it('keeps explicit affixes like "Runed" explicit while marking real Rune Modifiers as rune', () => {
+    const item = parseItem(`Item Class: Wands
+Rarity: Rare
+Doom Bane
+Withered Wand
+--------
+{ Prefix Modifier "Runed" (Tier: 1) — Gem }
++2 to Level of all Spell Skills
+--------
+{ Rune Modifier }
++5 to Strength (rune)`);
+    expect(item.mods[0]).toMatchObject({ text: '+2 to Level of all Spell Skills', kind: 'explicit', affix: 'Runed' });
+    expect(item.mods[1]).toMatchObject({ text: '+5 to Strength', kind: 'rune' });
+  });
+
   it('strips the PoE 2 Unscalable Value display annotation from modifier text', () => {
     const item = parseItem(`Item Class: Coin
 Rarity: Magic

@@ -229,8 +229,8 @@ function kindFromMetadata(meta: string): { kind?: ModKind; tier?: string; affix?
   else if (lower.includes('desecrat')) kind = 'desecrated';
   else if (lower.includes('scourge')) kind = 'scourge';
   else if (lower.includes('veiled')) kind = 'veiled';
-  else if (lower.includes('rune') || lower.includes('augment') || lower.includes('soul core')) kind = 'rune';
-  else if (lower.includes('crafted')) kind = 'crafted';
+  else if (/\b(?:rune|augment|soul core)\b/.test(lower)) kind = 'rune';
+  else if (/\bcrafted\b/.test(lower)) kind = 'crafted';
   else if (/(prefix|suffix|unique|explicit) modifier/.test(lower)) kind = 'explicit';
 
   let tier: string | undefined;

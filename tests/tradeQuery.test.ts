@@ -137,6 +137,35 @@ describe('buildTradeQuery — item price checks', () => {
     });
   });
 
+  it('merges duplicate stat filters that resolve to the same trade stat id', () => {
+    const filters: StatFilter[] = [
+      {
+        key: 'spell-1',
+        statId: 'explicit.stat_2886964002',
+        text: '24% more Spell Damage',
+        canonical: '#% more spell damage',
+        kind: 'explicit',
+        value: 24,
+        min: 20,
+        enabled: true,
+        weight: 20,
+      },
+      {
+        key: 'spell-2',
+        statId: 'explicit.stat_2886964002',
+        text: '52% more Spell Damage',
+        canonical: '#% more spell damage',
+        kind: 'explicit',
+        value: 52,
+        min: 44,
+        enabled: true,
+        weight: 20,
+      },
+    ];
+    const query = buildTradeQuery(item, filters, { profile: 'quick', listingType: 'available' });
+    expect(query.query.stats[0].filters).toEqual([{ id: 'explicit.stat_2886964002', value: { min: 44 } }]);
+  });
+
   it('supports optional min/max price bounds and the Orb Equivalent option', () => {
     const minOnly = buildTradeQuery(item, [], {
       profile: 'quick',

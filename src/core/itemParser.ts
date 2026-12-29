@@ -150,11 +150,12 @@ function parseRequires(lines: string[]): ParsedItem['requirements'] {
   const reqs: ParsedItem['requirements'] = {};
   const level = text.match(/Level:?\s*(\d+)/i);
   if (level) reqs.level = Number(level[1]);
-  const str = text.match(/(\d+)\s*Str\b/i);
+  // Attribute values can include a trailing annotation such as "51 (augmented) Int".
+  const str = text.match(/(\d+)\s*(?:\([^)]*\)\s*)?Str\b/i);
   if (str) reqs.str = Number(str[1]);
-  const dex = text.match(/(\d+)\s*Dex\b/i);
+  const dex = text.match(/(\d+)\s*(?:\([^)]*\)\s*)?Dex\b/i);
   if (dex) reqs.dex = Number(dex[1]);
-  const int = text.match(/(\d+)\s*Int\b/i);
+  const int = text.match(/(\d+)\s*(?:\([^)]*\)\s*)?Int\b/i);
   if (int) reqs.int = Number(int[1]);
   return Object.keys(reqs).length ? reqs : undefined;
 }
@@ -604,8 +605,9 @@ export function parseItem(rawInput: string, opts?: { game?: GameId }): ParsedIte
       if (!mod.text) continue;
       sectionMods.push(mod);
       parsedAny = true;
-      // Metadata applies to the next line only in advanced descriptions.
-      pending = undefined;
+      // Keep metadata for continuation lines belonging to the same affix
+      // (for example a hybrid prefix with two numeric stat lines); the next
+      // { ... } metadata block overwrites it for the next modifier.
     }
     if (localFlags.length) parseFlagLines(localFlags, item);
     if (!parsedAny) {

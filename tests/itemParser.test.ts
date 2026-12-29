@@ -125,6 +125,25 @@ Withered Wand
     expect(item.mods[1]).toMatchObject({ text: '+5 to Strength', kind: 'rune' });
   });
 
+  it('parses annotated Int requirements and carries affix metadata to hybrid continuation lines', () => {
+    const item = parseItem(`Item Class: Staves
+Rarity: Rare
+Rage Chant
+Reaping Staff
+--------
+Requires: Level 38, 51 (augmented) Int
+--------
+Item Level: 78
+--------
+{ Prefix Modifier "Warlock's" (Tier: 4) }
+24(22-25)% more Spell Damage
++64(57-66) to maximum Mana`);
+    expect(item.requirements).toEqual({ level: 38, int: 51 });
+    expect(item.mods).toHaveLength(2);
+    expect(item.mods[0]).toMatchObject({ text: '24% more Spell Damage', tier: 'T4', affix: "Warlock's" });
+    expect(item.mods[1]).toMatchObject({ text: '+64 to maximum Mana', tier: 'T4', affix: "Warlock's" });
+  });
+
   it('strips the PoE 2 Unscalable Value display annotation from modifier text', () => {
     const item = parseItem(`Item Class: Coin
 Rarity: Magic

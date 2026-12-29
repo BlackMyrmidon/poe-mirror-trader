@@ -11,6 +11,7 @@ import {
   resolveStat,
   toleranceMinimum,
 } from '../src/core/stats';
+import { buildTradeQuery } from '../src/core/tradeQuery';
 import type { StatFilter, TradeStat } from '../src/core/types';
 
 const STATS: TradeStat[] = [
@@ -36,6 +37,7 @@ const STATS: TradeStat[] = [
   { id: 'explicit.stat_3863309166', text: 'Gain # Tailwind when you enter Stealth', type: 'explicit' },
   { id: 'explicit.stat_1303248024', text: '#% increased Magnitude of Ailments you inflict', type: 'explicit' },
   { id: 'explicit.stat_1658498488', text: 'Corrupted Blood cannot be inflicted on you', type: 'explicit' },
+  { id: 'explicit.stat_3639275092', text: '#% increased Attribute Requirements', type: 'explicit' },
   { id: 'explicit.stat_1509134228', text: '#% increased Physical Damage', type: 'explicit' },
   { id: 'explicit.stat_709508406', text: 'Adds # to # Fire Damage', type: 'explicit' },
   { id: 'crafted.stat_1940865751', text: 'Adds # to # Physical Damage', type: 'crafted' },
@@ -153,6 +155,37 @@ describe('buildStatFilters', () => {
     const attrs = filters.find((f) => f.statId === 'pseudo.pseudo_total_attributes');
     expect(attrs?.value).toBe(28 + 31);
     expect(filters.some((f) => f.statId === 'pseudo.pseudo_total_all_attributes')).toBe(false);
+  });
+
+  it('maps reduced modifiers to increased trade stats with negative bounds', () => {
+    const ring = parseItem(`Item Class: Rings
+Rarity: Rare
+Doom Loop
+Sapphire Ring
+--------
+{ Suffix Modifier "of the Talented" (Tier: 3) }
+25% reduced Attribute Requirements`);
+    const quick = buildStatFilters(ring, STATS, 'quick');
+    const filter = quick.filters.find((f) => f.statId === 'explicit.stat_3639275092');
+    expect(filter).toMatchObject({
+      text: '25% reduced Attribute Requirements',
+      reducedAsNegative: true,
+      value: 25,
+      max: -21,
+      enabled: true,
+      highValue: false,
+    });
+    expect(filter?.min).toBeUndefined();
+    const query = buildTradeQuery(ring, [filter!], { profile: 'quick', listingType: 'available' });
+    expect(query.query.stats[0].filters).toEqual([{ id: 'explicit.stat_3639275092', value: { max: -21 } }]);
+
+    const exact = buildStatFilters(ring, STATS, 'exact').filters.find((f) => f.statId === 'explicit.stat_3639275092');
+    expect(exact?.max).toBe(-25);
+    const scaled = applyTolerance([filter!], 100)[0];
+    expect(scaled.min).toBeUndefined();
+    expect(scaled.max).toBe(-25);
+    const broad = buildStatFilters(ring, STATS, 'broad').filters.find((f) => f.statId === 'explicit.stat_3639275092');
+    expect(broad?.max).toBe(-16);
   });
 
   it('does not let the rune crafted-modifier slot push a weapon flat physical craft out of Quick', () => {

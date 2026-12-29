@@ -131,6 +131,12 @@ export interface StatFilter {
   openAffix?: 'prefix' | 'suffix';
   /** Marks a rolled affix whose heuristic weight puts it in the high-value tier. */
   highValue?: boolean;
+  /**
+   * True when the item says "reduced X" but the official trade stat is
+   * "increased X" with negative values. Bounds are inverted: use `max` with a
+   * negative number instead of `min`.
+   */
+  reducedAsNegative?: boolean;
   /** Trade filter group and id used instead of stats for derived equipment filters. */
   tradeGroup?: 'equipment_filters' | 'weapon_filters' | 'armour_filters';
   tradeFilterId?: 'dps' | 'pdps' | 'edps' | 'ar' | 'ev' | 'es' | 'ward' | 'spirit' | 'block';

@@ -1912,3 +1912,13 @@
   width: 23px;
   height: 23px;
 }
+
+.brand-mark {
+  display: block;
+  flex: none;
+  border-radius: 9px;
+  object-fit: cover;
+  box-shadow:
+    0 0 0 1px rgba(228, 179, 90, 0.26),
+    0 2px 8px rgba(0, 0, 0, 0.35);
+}

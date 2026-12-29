@@ -176,6 +176,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   settingsRef.current = app.settings;
   const quickRef = useRef(quick);
   quickRef.current = quick;
+  const toleranceRef = useRef<number | null>(null);
   const appRef = useRef(app);
   appRef.current = app;
   const lookupRef = useRef<LookupState>(EMPTY_LOOKUP);
@@ -383,7 +384,9 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       const preferred = profileOverride ?? (settingsRef.current.defaultProfile as ProfileId) ?? 'quick';
       // The overlay always needs affix filters so the HUD can show roll ranges.
       const profile: ProfileId = preferred === 'crafting' ? 'quick' : preferred;
-      setQuick({ ...emptyQuick(), rawText: text, stage: 'parsing' });
+      // Keep a selected Within % across lookups until changed manually or reset.
+      const carriedTolerance = toleranceRef.current;
+      setQuick({ ...emptyQuick(), rawText: text, stage: 'parsing', tolerance: carriedTolerance });
       let item: ParsedItem;
       try {
         item = parseItem(text, { game: app.game });
@@ -391,6 +394,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         setQuick({
           ...emptyQuick(),
           rawText: text,
+          tolerance: carriedTolerance,
           error: err instanceof Error ? err.message : 'Could not read the item.',
         });
         return;
@@ -401,9 +405,23 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         priceCurrencyRef.current = nextPriceCurrency;
         setPriceCurrency(nextPriceCurrency);
       }
-      setQuick({ ...emptyQuick(), parsed: item, rawText: text, stage: 'parsing', profile });
+      setQuick({
+        ...emptyQuick(),
+        parsed: item,
+        rawText: text,
+        stage: 'parsing',
+        profile,
+        tolerance: carriedTolerance,
+      });
       if (item.rarity === 'currency' || item.category === 'currency') {
-        setQuick({ ...emptyQuick(), parsed: item, rawText: text, stage: 'done', profile });
+        setQuick({
+          ...emptyQuick(),
+          parsed: item,
+          rawText: text,
+          stage: 'done',
+          profile,
+          tolerance: carriedTolerance,
+        });
         return;
       }
       try {
@@ -414,7 +432,8 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         if (token !== runToken.current) return;
         item = withResolvedBaseType(item, baseTypes);
         const built = buildStatFilters(item, stats, profile);
-        await searchItemInternal(item, built.filters, token, profile, null, recordHistory);
+        const nextFilters = carriedTolerance != null ? applyTolerance(built.filters, carriedTolerance) : built.filters;
+        await searchItemInternal(item, nextFilters, token, profile, carriedTolerance, recordHistory);
       } catch (err) {
         if (token !== runToken.current) return;
         setQuick((prev) => ({
@@ -699,6 +718,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       return merged;
     });
     const derivedToggle = Boolean((target?.derived || target?.openAffix) && typeof patch.enabled === 'boolean');
+    if (!derivedToggle) toleranceRef.current = null;
     const nextState: QuickState = derivedToggle
       ? { ...prev, filters, isDirty: false }
       : { ...prev, filters, isDirty: true, tolerance: null };
@@ -721,6 +741,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     const item = parsed;
     if (!item || checkingCurrency || busy || !quick.filters.length) return;
     const nextFilters = applyTolerance(quick.filters, percent);
+    toleranceRef.current = percent;
     const token = ++runToken.current;
     void searchItemInternal(item, nextFilters, token, quick.profile, percent);
   }

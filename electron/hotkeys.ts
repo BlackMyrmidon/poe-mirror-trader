@@ -100,7 +100,14 @@ export interface InputService {
  * was opened on top of the game); otherwise text only goes to the clipboard.
  */
 export function createInputService(deps: InputDeps): InputService {
-  let chatQueue: Promise<unknown> = Promise.resolve();
+  // All synthetic key sequences share one queue so Ctrl+D / Ctrl+Q copies and
+  // chat macros never interleave modifier down/up events.
+  let inputQueue: Promise<unknown> = Promise.resolve();
+  function enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const next = inputQueue.then(task, task);
+    inputQueue = next.catch(() => undefined);
+    return next;
+  }
 
   function releaseModifiers(includeCtrl = true): void {
     try {
@@ -133,6 +140,11 @@ export function createInputService(deps: InputDeps): InputService {
       console.warn('[keys] Could not simulate Ctrl+Alt+C:', error);
     } finally {
       try {
+        uIOhook.keyToggle(UiohookKey.C, 'up');
+      } catch {
+        // ignore cleanup failures
+      }
+      try {
         uIOhook.keyToggle(UiohookKey.Alt, 'up');
         uIOhook.keyToggle(UiohookKey.Ctrl, 'up');
       } catch {
@@ -142,9 +154,11 @@ export function createInputService(deps: InputDeps): InputService {
   }
 
   async function copyHoveredItemText(): Promise<string> {
-    await simulateCopyItem();
-    await sleep(180);
-    return readClipboardSafe();
+    return enqueue(async () => {
+      await simulateCopyItem();
+      await sleep(180);
+      return readClipboardSafe();
+    });
   }
 
   async function waitForGameFocus(timeoutMs: number): Promise<boolean> {
@@ -223,12 +237,27 @@ export function createInputService(deps: InputDeps): InputService {
           return 'failed';
         }
       } finally {
+        // Always clear keys we synthesised, even if the sequence threw midway;
+        // a stuck Ctrl/V/Enter would otherwise affect the whole desktop.
+        try {
+          uIOhook.keyToggle(UiohookKey.Enter, 'up');
+        } catch {
+          // ignore cleanup failures
+        }
+        try {
+          uIOhook.keyToggle(UiohookKey.V, 'up');
+        } catch {
+          // ignore cleanup failures
+        }
+        try {
+          uIOhook.keyToggle(UiohookKey.Ctrl, 'up');
+        } catch {
+          // ignore cleanup failures
+        }
         if (restoreTradeOverlay) deps.showTradeOverlayInactive();
       }
     };
-    const next = chatQueue.then(run, run);
-    chatQueue = next.catch(() => undefined);
-    return next;
+    return enqueue(run);
   }
 
   return { releaseModifiers, simulateCopyItem, copyHoveredItemText, waitForGameFocus, sendChatText };
@@ -259,53 +288,85 @@ export interface ShortcutManager {
 
 /** Registers overlay/price-check/lookup/hideout/macro hotkeys via globalShortcut. */
 export function createShortcutManager(hooks: ShortcutHooks): ShortcutManager {
-  let registered: string[] = [];
+  let registered = new Map<string, { signature: string }>();
+  const lastTriggered = new Map<string, number>();
+  const COOLDOWN_MS = 250;
 
   function unregisterAll(): void {
-    for (const accelerator of registered) {
+    for (const accelerator of [...registered.keys()]) {
       try {
         globalShortcut.unregister(accelerator);
       } catch {
         // ignore
       }
     }
-    registered = [];
+    registered.clear();
   }
 
   function sync(): void {
-    unregisterAll();
-    if (!hooks.shouldRegister()) return;
+    const desired = new Map<string, { signature: string; callback: () => void; label: string }>();
+    if (hooks.shouldRegister()) {
+      const config = hooks.getConfig();
+      const add = (accelerator: string | null, callback: () => void, label: string, signature: string) => {
+        if (!accelerator || desired.has(accelerator)) return;
+        if (isReservedHotkey(accelerator)) {
+          console.warn(`[hotkeys] "${label}" uses reserved key ${accelerator}; skipped.`);
+          return;
+        }
+        desired.set(accelerator, { signature, callback, label });
+      };
 
-    const config = hooks.getConfig();
-    const seen = new Set<string>();
-    const register = (accelerator: string | null, callback: () => void, label: string) => {
-      if (!accelerator || seen.has(accelerator)) return;
-      if (isReservedHotkey(accelerator)) {
-        console.warn(`[hotkeys] "${label}" uses reserved key ${accelerator}; skipped.`);
-        return;
+      add(toAccelerator(config.overlayKey), hooks.toggleOverlay, 'overlay toggle', 'builtin:overlay');
+      add(toAccelerator(config.priceCheckKey), hooks.priceCheck, 'price check', 'builtin:price-check');
+      add(toAccelerator(config.lookupKey), hooks.lookup, 'item lookup', 'builtin:lookup');
+      add(toAccelerator(config.hideoutKey), hooks.hideout, 'hideout teleport', 'builtin:hideout');
+      for (const macro of config.macros) {
+        if (!macro.hotkey || !macro.text) continue;
+        const accelerator = toAccelerator(macro.hotkey);
+        if (!accelerator) continue;
+        // Macro hotkeys are free-text in Toolbox. Require a modifier combo or
+        // function key like the built-ins so a bare key or paste shortcut can
+        // never loop back into synthetic input.
+        const isFunctionKey = /^f([1-9]|1\d|2[0-4])$/.test(accelerator.toLowerCase());
+        if (!accelerator.includes('+') && !isFunctionKey) {
+          console.warn(
+            `[hotkeys] macro ${macro.id} hotkey "${macro.hotkey}" needs a modifier or function key; skipped.`,
+          );
+          continue;
+        }
+        add(accelerator, () => hooks.sendMacro(macro), `macro ${macro.id}`, `macro:${macro.id}:${macro.text}`);
       }
+    }
+
+    // Reconcile registrations by diff. Showing/hiding the overlay while the
+    // game is active therefore keeps the existing global shortcuts registered
+    // instead of unregistering and re-registering every binding mid-hotkey.
+    for (const [accelerator, entry] of [...registered]) {
+      if (desired.get(accelerator)?.signature === entry.signature) continue;
+      try {
+        globalShortcut.unregister(accelerator);
+      } catch {
+        // ignore
+      }
+      registered.delete(accelerator);
+    }
+    for (const [accelerator, entry] of desired) {
+      if (registered.has(accelerator)) continue;
       try {
         const ok = globalShortcut.register(accelerator, () => {
-          void Promise.resolve(callback()).catch((error) => console.error(`[hotkeys] ${label} failed`, error));
+          const now = Date.now();
+          const previous = lastTriggered.get(accelerator) ?? 0;
+          if (now - previous < COOLDOWN_MS) return;
+          lastTriggered.set(accelerator, now);
+          void Promise.resolve(entry.callback()).catch((error) =>
+            console.error(`[hotkeys] ${entry.label} failed`, error),
+          );
         });
-        if (ok) {
-          registered.push(accelerator);
-          seen.add(accelerator);
-        } else {
-          console.warn(`[hotkeys] Could not register ${accelerator} for ${label} (already in use).`);
-        }
+        if (ok) registered.set(accelerator, { signature: entry.signature });
+        else console.warn(`[hotkeys] Could not register ${accelerator} for ${entry.label} (already in use).`);
       } catch (error) {
-        console.warn(`[hotkeys] Invalid accelerator for ${label}: ${accelerator}`, error);
+        console.warn(`[hotkeys] Invalid accelerator for ${entry.label}: ${accelerator}`, error);
       }
-    };
-
-    register(toAccelerator(config.overlayKey), hooks.toggleOverlay, 'overlay toggle');
-    register(toAccelerator(config.priceCheckKey), hooks.priceCheck, 'price check');
-    register(toAccelerator(config.lookupKey), hooks.lookup, 'item lookup');
-    register(toAccelerator(config.hideoutKey), hooks.hideout, 'hideout teleport');
-    for (const macro of config.macros) {
-      if (!macro.hotkey || !macro.text) continue;
-      register(toAccelerator(macro.hotkey), () => hooks.sendMacro(macro), `macro ${macro.id}`);
     }
   }
 

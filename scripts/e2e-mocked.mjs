@@ -1181,6 +1181,45 @@ try {
     'ArrowDown highlights a listing and shows the keyboard hint',
   );
 
+  console.log('Overlay lookup key-repeat guard');
+  await page.evaluate(() => {
+    window.__openedLookups = 0;
+    window.__originalOpen = window.open;
+    window.open = () => {
+      window.__openedLookups += 1;
+      return null;
+    };
+  });
+  await page
+    .locator('.hud-item__actions')
+    .getByRole('button', { name: /Lookup/ })
+    .click();
+  await page.waitForTimeout(150);
+  await page.evaluate(() => {
+    const repeated = new KeyboardEvent('keydown', { key: '1', bubbles: true, cancelable: true });
+    Object.defineProperty(repeated, 'repeat', { value: true });
+    window.dispatchEvent(repeated);
+  });
+  await page.waitForTimeout(120);
+  const afterRepeatedLookupKey = await page.evaluate(() => window.__openedLookups);
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true, cancelable: true }));
+  });
+  await page.waitForTimeout(120);
+  const lookupRepeatState = await page.evaluate(() => ({
+    opened: window.__openedLookups,
+    stillOpen: Boolean(document.querySelector('.lookup-card')),
+  }));
+  await page.evaluate(() => {
+    window.open = window.__originalOpen;
+  });
+  assert(
+    afterRepeatedLookupKey === 0 && lookupRepeatState.opened === 1 && lookupRepeatState.stillOpen,
+    'held lookup number keys do not repeatedly launch browser tabs while the chooser stays open',
+  );
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(120);
+
   console.log('Overlay collapse and expand');
   await page.getByRole('button', { name: 'Collapse overlay' }).click();
   await page.waitForTimeout(150);

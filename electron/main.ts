@@ -122,6 +122,13 @@ const windows = createWindowManager({
     quitting = true;
     app.quit();
   },
+  onSessionEnd: () => {
+    if (quitting) return;
+    // Windows logoff/shutdown does not emit before-quit first. Mark quitting
+    // and close normally so close-to-tray handlers cannot stall the session.
+    quitting = true;
+    app.quit();
+  },
   getTradeOverlayBounds: () => hostConfig.tradeOverlayBounds ?? null,
   saveTradeOverlayBounds: (bounds) => {
     hostConfig.tradeOverlayBounds = { x: Math.round(bounds.x), y: Math.round(bounds.y) };
@@ -171,13 +178,20 @@ shortcuts = createShortcutManager({
 
 // ───────────────────────────── Hotkey actions ─────────────────────────────
 
+let priceCheckBusy = false;
 async function priceCheckHotkey(): Promise<void> {
-  // Copy the hovered item (advanced Ctrl+Alt+C) while the game still has
-  // focus, then show the overlay.
-  const text = gameActive ? await input.copyHoveredItemText() : await readClipboardSafe();
-  windows.showOverlay();
-  await windows.waitForOverlayReady(2500);
-  windows.getOverlayWindow()?.webContents.send('overlay:clipboard-item', { text, pinned: true, at: Date.now() });
+  if (priceCheckBusy) return;
+  priceCheckBusy = true;
+  try {
+    // Copy the hovered item (advanced Ctrl+Alt+C) while the game still has
+    // focus, then show the overlay.
+    const text = gameActive ? await input.copyHoveredItemText() : await readClipboardSafe();
+    windows.showOverlay();
+    await windows.waitForOverlayReady(2500);
+    windows.getOverlayWindow()?.webContents.send('overlay:clipboard-item', { text, pinned: true, at: Date.now() });
+  } finally {
+    priceCheckBusy = false;
+  }
 }
 
 /**
@@ -185,18 +199,25 @@ async function priceCheckHotkey(): Promise<void> {
  * type. When the game is focused the hovered item is copied first, exactly like
  * the price-check hotkey, but no trade search is started.
  */
+let lookupBusy = false;
 async function lookupHotkey(): Promise<void> {
-  const overlayWasVisible = windows.isOverlayVisible();
-  const fromGame = gameActive && !overlayWasVisible;
-  const text = fromGame ? await input.copyHoveredItemText() : await readClipboardSafe();
-  if (!overlayWasVisible) windows.showOverlay();
-  await windows.waitForOverlayReady(2500);
-  windows.getOverlayWindow()?.webContents.send('overlay:lookup-item', {
-    text,
-    fromGame,
-    overlayWasVisible,
-    at: Date.now(),
-  });
+  if (lookupBusy) return;
+  lookupBusy = true;
+  try {
+    const overlayWasVisible = windows.isOverlayVisible();
+    const fromGame = gameActive && !overlayWasVisible;
+    const text = fromGame ? await input.copyHoveredItemText() : await readClipboardSafe();
+    if (!overlayWasVisible) windows.showOverlay();
+    await windows.waitForOverlayReady(2500);
+    windows.getOverlayWindow()?.webContents.send('overlay:lookup-item', {
+      text,
+      fromGame,
+      overlayWasVisible,
+      at: Date.now(),
+    });
+  } finally {
+    lookupBusy = false;
+  }
 }
 
 /** Built-in hideout teleport (/hideout) — does not depend on Toolbox macros. */

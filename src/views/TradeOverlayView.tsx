@@ -372,6 +372,7 @@ export function TradeOverlayView() {
                     `trade-request--${offer.direction}`,
                     `trade-request--${offer.status}`,
                     stale && 'is-stale',
+                    Boolean(offer.sample) && 'trade-request--sample',
                   )}
                 >
                   <div className="trade-request__head">
@@ -388,6 +389,11 @@ export function TradeOverlayView() {
                     {offer.item}
                   </div>
                   <div className="trade-request__meta">
+                    {offer.sample && (
+                      <span className="sample-badge" title="Generated sample request">
+                        SAMPLE
+                      </span>
+                    )}
                     <span className={cx('status-pill', `status-pill--${offer.status}`)}>
                       {STATUS_LABEL[offer.status]}
                     </span>

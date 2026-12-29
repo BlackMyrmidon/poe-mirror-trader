@@ -646,8 +646,9 @@ try {
   assert(
     stormQuery?.type === undefined &&
       stormFilters?.category?.option === 'weapon.dagger' &&
-      stormFilters?.rarity?.option === 'rare',
-    'Storm Dagger lookup searches all Rare Daggers through the general Daggers Item Class instead of only Storm Daggers',
+      stormFilters?.rarity?.option === 'rare' &&
+      stormFilters?.quality === undefined,
+    'Storm Dagger lookup searches all Rare Daggers through the general Daggers Item Class and leaves quality out of the query',
   );
   const stormImplicitRow = page
     .locator('.filter-row')
@@ -1593,8 +1594,20 @@ try {
   );
   assert(
     simulatedOffers.some((offer) => offer.direction === 'in') &&
-      simulatedOffers.some((offer) => offer.direction === 'out'),
-    'Simulate whisper cycles through both incoming and outgoing trade requests',
+      simulatedOffers.some((offer) => offer.direction === 'out') &&
+      simulatedOffers.every((offer) => offer.sample === true) &&
+      (await page.locator('.offer-card.is-sample .sample-badge').count()) > 0,
+    'Simulate whisper cycles through incoming and outgoing trade requests marked as SAMPLE',
+  );
+  await page.goto(`${server.url}/?tradeOverlay=1`, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(800);
+  const sampleWatermark = await page
+    .locator('.trade-request--sample')
+    .first()
+    .evaluate((el) => getComputedStyle(el, '::after').content);
+  assert(
+    (await page.locator('.trade-request--sample .sample-badge').count()) > 0 && /SAMPLE/.test(sampleWatermark),
+    'sample trade requests show a SAMPLE badge and watermark in the trade overlay',
   );
 
   console.log('Toolbox: crafting cost calculator');

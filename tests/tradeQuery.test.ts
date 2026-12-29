@@ -204,6 +204,35 @@ Adds 2(1-4) to 70(63-82) Lightning Damage
     expect((poe1Query.query.filters as any).type_filters.filters.category).toBeUndefined();
   });
 
+  it('never sends item quality in the lookup query or trade-site link', () => {
+    const stormDagger = parseItem(`Item Class: Daggers
+Rarity: Rare
+Rapture Needle
+Storm Dagger
+--------
+Quality: +20% (augmented)
+Physical Damage: 119-368 (augmented)
+Critical Hit Chance: 15.00%
+Attacks per Second: 1.70
+--------
+Item Level: 80`);
+    for (const profile of ['quick', 'exact', 'broad', 'crafting'] as const) {
+      const query = buildTradeQuery(stormDagger, [], { profile, listingType: 'available' });
+      const filters = query.query.filters as any;
+      expect(filters.type_filters.filters.quality, profile).toBeUndefined();
+    }
+    const gem = parseItem(`Item Class: Skill Gems
+Rarity: Gem
+Spark
+--------
+Quality: +20% (augmented)
+Level: 20
+--------
+Item Level: 80`);
+    const gemQuery = buildTradeQuery(gem, [], { profile: 'quick', listingType: 'available' });
+    expect((gemQuery.query.filters as any).type_filters.filters.quality).toBeUndefined();
+  });
+
   it('supports optional min/max price bounds and the Orb Equivalent option', () => {
     const minOnly = buildTradeQuery(item, [], {
       profile: 'quick',

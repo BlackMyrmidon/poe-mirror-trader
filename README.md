@@ -41,7 +41,7 @@ Windows 10/11 is the primary desktop target. Live trade prices and exchange rate
 - **Sellers:** In Person (`Whisper`), Instant Buyout (`Travel` when signed in, otherwise `Seller`), **Both** (default) or **Any**.
 - **Listed age:** show only recent posts - `1h`, `3h`, `12h` (default), `1d`, `3d`, `7d` or **Any**. Changing it re-runs the search immediately.
 - **Buyout price range:** optional **min** and **max** fields with the official trade-site price currencies (Divine, Exalted, Chaos, Regal, Vaal, Mirror, etc., plus **Orb Equivalent**). Leave either bound blank for no floor/ceiling; press **Enter** or **Set** to apply, or **Clear** to remove the range.
-- **Broad item-class matching:** PoE 2 copies with an `Item Class:` line search that general class (for example a Storm Dagger searches all Rare **Daggers**, not only Storm Daggers). Implicit modifiers start unchecked so they don't narrow the initial search; tick the base-specific implicit to narrow it when wanted.
+- **Broad item-class matching:** PoE 2 copies with an `Item Class:` line search that general class (for example a Storm Dagger searches all Rare **Daggers**, not only Storm Daggers). Implicit modifiers start unchecked so they don't narrow the initial search; tick the base-specific implicit to narrow it when wanted. Item quality is used only for displayed DPS/armour calculations and is never sent with the lookup or trade-site link.
 - **Affix ranges:** tick or untick modifiers, edit min/max values, use **Within 75% / 80% / 85% / 90% / 100%** shortcuts, and click the small arrow on any affix to see its metadata (type, tier, affix name, roll range, pseudo contributors or derived formula).
 - **Optional PSEUDO thresholds:** Physical DPS, Elemental DPS, Armour, Evasion Rating, Energy Shield, Runic Ward (PoE 2), Spirit (PoE 2) and Chance to Block. They start off; ticking one fills its calculated value into the min box and searches immediately.
 - **Open prefix / open suffix:** optional **Empty Prefix Modifiers** and **Empty Suffix Modifiers** filters at the bottom of the modifier list, off by default. Tick one to search immediately for listings with at least `1` empty prefix/suffix slot; edit the min box to require `2` or `3`.
@@ -97,7 +97,7 @@ Live exchange overview for both games: 7-day trends and sparklines, currency con
 
 ### Trade Tracker
 
-Incoming buyer whispers become a pipeline: **New → Invited → Trading → Completed/Declined**. One-click Invite, Hideout, Trade and thank-you actions; optional cost basis; sales ledger with revenue, cost, profit and margin. On desktop, `Client.txt` is read automatically to capture whispers. **Simulate whisper** cycles through both incoming buyer requests and outgoing seller whispers.
+Incoming buyer whispers become a pipeline: **New → Invited → Trading → Completed/Declined**. One-click Invite, Hideout, Trade and thank-you actions; optional cost basis; sales ledger with revenue, cost, profit and margin. On desktop, `Client.txt` is read automatically to capture whispers. **Simulate whisper** cycles through both incoming buyer requests and outgoing seller whispers; simulated requests are marked with a **SAMPLE** badge and faint diagonal watermark in Trade Tracker and the trade overlay so they are never confused with real requests.
 
 ### Stash Tracker
 

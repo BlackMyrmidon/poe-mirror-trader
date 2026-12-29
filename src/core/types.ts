@@ -366,6 +366,8 @@ export interface TradeOffer {
   /** Optional acquisition cost, in primary currency, for profit tracking. */
   costPrimary?: number;
   source: 'log' | 'manual' | 'listing';
+  /** True for generated Simulate whisper samples; shown with a SAMPLE watermark/badge. */
+  sample?: boolean;
   /** Last time an "Are you still interested?" whisper was sent for this request. */
   stillInterestedAt?: number;
   /** When the post-trade thank-you whisper was sent. */

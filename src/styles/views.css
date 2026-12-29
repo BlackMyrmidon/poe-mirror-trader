@@ -2055,6 +2055,33 @@
   background: linear-gradient(180deg, rgba(228, 179, 90, 0.065), rgba(255, 255, 255, 0.02));
 }
 
+.offer-card.is-sample {
+  position: relative;
+  overflow: hidden;
+}
+
+.offer-card.is-sample > * {
+  position: relative;
+  z-index: 1;
+}
+
+.offer-card.is-sample::after {
+  content: 'SAMPLE';
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  z-index: 0;
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(228, 179, 90, 0.09);
+  transform: rotate(-8deg);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+
 .offer-card--completed {
   opacity: 0.86;
 }

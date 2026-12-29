@@ -47,7 +47,7 @@ This page describes what each part of PoE Mirror Trader does and where the delib
 6. Edit any `min`/`max` value directly; right-click a box to clear it. The **Apply changes & search** button appears when edits are pending.
 7. **Profiles**
    - *Quick Price* — high-impact mods at ~85% of their rolls; no item-level constraint; uses pseudo sums.
-   - *Exact Match* — every matched mod at its exact roll, item level, quality and corruption state.
+   - *Exact Match* - every matched mod at its exact roll, item level and corruption state. Item quality is left out of every trade query/trade-site link; it is only used for displayed DPS/armour calculations.
    - *Broad* — top two mods at ~65%; ignores item level.
    - *Crafting Base* — base type only. PoE 1 searches `nonunique` bases with item level; PoE 2 keeps the item’s current rarity (normal/magic/rare) and item level.
 8. The **estimate panel** shows the trimmed median, a 20th–80th percentile range, confidence, sample count and *what moves the price*. A factor above 1 means listings with that modifier were more expensive among the fetched listings; it is an observed association, not a guarantee.
@@ -83,7 +83,7 @@ Currency and stackable exchange items skip trade search. The estimate shows the 
 
 - On desktop, appended `Client.txt` lines containing `@From` / `@To` are parsed. Standard trade whispers and bulk exchange whispers are supported; ordinary chat is ignored. Only newly appended lines after launch are read.
 - **Standalone and Steam, both games at once:** every existing `logs\Client.txt` for Path of Exile 1 and Path of Exile 2 is watched simultaneously — standalone defaults, Steam’s default library and any custom Steam library listed in `libraryfolders.vdf`. On a machine with both standalone and Steam installations, all four logs are tailed, so whispers are captured no matter which client launched. Logs created later are picked up within ~5 seconds. A custom path in Settings replaces auto-detection with that single file.
-- Browser preview: use **Simulate whisper**, **Paste whisper**, or send a whisper from a listing to populate the tracker. **Simulate whisper** cycles through both incoming buyer whispers (`@From`) and outgoing seller requests (`@To`).
+- Browser preview: use **Simulate whisper**, **Paste whisper**, or send a whisper from a listing to populate the tracker. **Simulate whisper** cycles through both incoming buyer whispers (`@From`) and outgoing seller requests (`@To`); generated offers carry `sample: true` and display a **SAMPLE** badge plus a faint diagonal watermark in Trade Tracker and the trade overlay so test requests are distinguishable from real whispers.
 - Pipeline actions send exactly one chat command per click/keypress:
   - `New` → **Invite** (`/invite buyer`) or **Hideout** (`/hideout buyer`)
   - `Invited` → **Trade** (`/tradewith buyer`) or **Hideout**

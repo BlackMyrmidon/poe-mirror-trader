@@ -95,19 +95,14 @@ export function buildTradeQuery(item: ParsedItem, filters: StatFilter[], opts: B
     if (item.category === 'currency') typeFilters.rarity = undefined;
   }
 
-  // Item level / quality (not for currency/cards; gems use quality only).
+  // Item level constraints. Item quality (including the quality already baked
+  // into displayed DPS / armour values) is only used for those calculations
+  // and is intentionally left out of the trade query and trade-site link.
   if (!opts.relaxItemFilters) {
     // Item level matters for crafting bases and exact matches, but requiring it
     // on ordinary rare price checks removes too many comparable listings.
     if (item.itemLevel != null && isEquipment && (profile === 'exact' || profile === 'crafting')) {
       typeFilters.ilvl = { ...(typeFilters.ilvl ?? {}), min: item.itemLevel };
-    }
-    if (item.quality != null && item.quality > 0) {
-      if (item.category === 'gem') {
-        typeFilters.quality = { min: item.quality };
-      } else if (isEquipment && (profile === 'exact' || (profile === 'quick' && item.quality >= 15))) {
-        typeFilters.quality = { min: item.quality };
-      }
     }
   }
   if (Object.keys(typeFilters).length) {

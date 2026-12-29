@@ -851,6 +851,51 @@ try {
     'manual range edits clear the Within chip highlight and mark ranges dirty',
   );
 
+  console.log('Overlay Clear affixes');
+  const clearAffixes = page.locator('.hud-affixes__clear');
+  const applyAffixes = page.locator('.hud-affixes__apply');
+  const clearState = await clearAffixes.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return {
+      text: el.textContent?.replace(/\s+/g, ' ').trim(),
+      backgroundImage: style.backgroundImage,
+      color: style.color,
+      sameRowAsApply: el.parentElement === document.querySelector('.hud-affixes__apply')?.parentElement,
+      disabled: el.disabled,
+    };
+  });
+  assert(
+    clearState.text === 'Clear' &&
+      !clearState.disabled &&
+      clearState.sameRowAsApply &&
+      clearState.backgroundImage.includes('linear-gradient') &&
+      clearState.color === 'rgb(20, 22, 26)',
+    'Clear is a gray, black-text button in the same row as Apply & search',
+  );
+  const searchesBeforeClear = searches.length;
+  await clearAffixes.click();
+  await page.waitForTimeout(150);
+  assert(
+    (await page.locator('.hud-affix input[type=checkbox]:checked').count()) === 0 &&
+      (await page.locator('.hud-affixes__count').innerText()).startsWith('0/'),
+    'Clear unselects every selected affix',
+  );
+  assert(
+    searches.length === searchesBeforeClear &&
+      (await page.locator('.hud-affixes__hint').innerText()).includes('Ranges edited') &&
+      !(await applyAffixes.isDisabled()) &&
+      (await clearAffixes.isDisabled()),
+    'Clear only unselects affixes (marks ranges dirty, leaves Apply & search enabled, disables Clear)',
+  );
+  await applyAffixes.click();
+  await page.waitForTimeout(500);
+  assert(
+    searches.length === searchesBeforeClear + 1 &&
+      searches.at(-1)?.body?.query?.query?.stats?.[0]?.filters?.length === 0 &&
+      !(await page.locator('.hud-affixes__hint').innerText()).includes('Ranges edited'),
+    'Apply & search after Clear runs the search using only base type and rarity',
+  );
+
   console.log('Overlay affix metadata flyout');
   const arrowCounts = await page.evaluate(() => ({
     rows: document.querySelectorAll('.hud-affix').length,

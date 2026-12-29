@@ -862,6 +862,15 @@ html.overlay-window #root {
   font-size: 0.67rem;
 }
 
+.hud-affixes__actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.hud-affixes__clear,
 .hud-affixes__apply {
   flex: none;
 }

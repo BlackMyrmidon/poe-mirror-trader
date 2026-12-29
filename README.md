@@ -17,6 +17,8 @@ Get the latest version from **[Releases](https://github.com/BlackMyrmidon/poe-mi
 
 Live prices need an internet connection. Your settings and data stay on your PC.
 
+> These builds are currently unsigned, so Windows SmartScreen may show a warning on first launch. Choose **More info → Run anyway** if you downloaded the release from this repository.
+
 ---
 
 ## Quick start

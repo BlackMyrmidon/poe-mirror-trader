@@ -195,5 +195,5 @@ Plain data for ten PoE 1 acts and six PoE 2 acts. Steps carry optional boss, rew
 - No remote code execution, eval, or dynamic HTML injection; React escapes all displayed item/user text.
 - Markdown/markup in trade item lines is reduced to visible text; images load from GGG/poe.ninja CDNs.
 - `POESESSID` is only accepted by `POST /api/stash/poe1`, validated for length and header-breaking characters, used in one HTTPS request, and never cached or echoed.
-- Content Security Policy is not yet set in the Vite HTML (development HMR and external item icons make that a separate hardening step); it is on the roadmap before signing release builds.
+- Content Security Policy is not yet set in the Vite HTML (development HMR and external item icons make that a separate hardening step); review before release builds.
 - The overlay strip can intercept clicks over its 620 px region while visible; losing focus hides it when “Hide overlay when the game loses focus” is enabled (default). Set the option off only if you keep the overlay on a second monitor.

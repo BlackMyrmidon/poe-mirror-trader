@@ -4,7 +4,7 @@ This page describes what each part of PoE Mirror Trader does and where the delib
 
 ## Feature overview
 
-| Capability | What PoE Mirror Trader 0.3 provides |
+| Capability | What PoE Mirror Trader 1.0 provides |
 | --- | --- |
 | PoE 1 & PoE 2 price checking | **Both games in one app**, with automatic game detection, standalone and Steam installs |
 | Clipboard parser (advanced descriptions) | **Roll ranges, tiers, affix names, pseudo sums** |
@@ -13,7 +13,9 @@ This page describes what each part of PoE Mirror Trader does and where the delib
 | Modifier impact | **Observed with/without listing comparison** |
 | Trade-market live search | **Live Watch (15 s polling, chime + inline feed)** |
 | Saved searches | **Per game + league** |
-| Currency Exchange + 7-day trend | **Converter, market pulse and sparklines** |
+| Currency Exchange + 7-day trend | **Converter, market pulse and sparklines; currency families route to matching exchange feeds** |
+| Price history | **Saved checks, stars, snapshots, trend sparkline and re-check** |
+| League selection | **Automatic refresh and new challenge-league selection while preserving manual choices** |
 | Official bulk exchange offers | **Live offers + whisper** |
 | Unique / item price tables | **poe.ninja stash overviews for both games** |
 | Trade tracker / whisper tools | **Pipeline + chat actions + profit ledger** |
@@ -26,7 +28,7 @@ This page describes what each part of PoE Mirror Trader does and where the delib
 | Pseudo DPS / defence thresholds | **Grayed-out opt-in Physical DPS, Elemental DPS, Armour, Evasion Rating, Energy Shield and intrinsic Chance to Block filters derived from the item** |
 | Seller modes | **In Person, Instant Buyout, Both and Any searches; Instant listings get Travel (with sign-in) or a Seller link to the seller's same-category/same-rarity listings** |
 | In-game overlay | **Compact 4-tab HUD with editable affix ranges, quick 75-100% similar-item searches, `Ctrl + Q` Wiki/PoE2DB lookup and trade-site links** |
-| Trade requests overlay | **Separate movable, lockable overlay for incoming and outgoing in-person requests with hideout travel, still-interested, thank-you, trade and completion actions plus independent opacity** |
+| Trade requests overlay | **Separate movable, lockable overlay for incoming and outgoing requests with dot mode, custom messages, scrolling queue, hideout travel, trade/completion actions and independent opacity** |
 | Ads / telemetry / upsells | **None** |
 | Price-history charts | **7-day sparkline from poe.ninja; longer history not included** |
 | OCR-based scanning (Well of Souls, Ritual, Logbooks) | **Not included (see limitations)** |
@@ -184,9 +186,9 @@ A separate always-on-top overlay window handles manual in-person trade requests 
 - Typical errors shown in a toast: character must be online / in the league, listing or seller gone, expired token or session (sign in again and refresh), trade-site rate limit, or no answer in time (check in game before clicking again).
 - The game client must be running and logged in; the Seller fallback link is always available on Instant Buyout cards.
 
-## Deliberate boundaries & limitations in 0.4
+## Deliberate boundaries & limitations in 1.0
 
-| Topic | PoE Mirror Trader 0.4 | Why / what would be needed |
+| Topic | PoE Mirror Trader 1.0 | Why / what would be needed |
 | --- | --- | --- |
 | Instant rare pricing | Live-listing median + observed modifier factors | No public historical-sale dataset; the UI shows its evidence instead of hiding it behind an opaque model. |
 | OCR / screenshot scanning | Not included | Needs robust capture + per-patch icon models; this is a separate image-recognition feature. |
@@ -195,4 +197,4 @@ A separate always-on-top overlay window handles manual in-person trade requests 
 | PoE 2 stash import | Manual / Price Check tracking | GGG does not expose a public PoE 2 stash API. |
 | Multi-language parsing | English only | The parser is text-pattern based and can be extended with per-language section labels and stat tables. |
 | Price history beyond 7 days | 7-day sparkline | poe.ninja overview endpoints expose the 7-day sparkline; longer history needs a local snapshot recorder. |
-| Login-required features | Not included | Private leagues can still be queried when the league ID is entered/selected; trade-site login cookies are intentionally not handled. |
+| Login-required trade features | Optional sign-in is used only for Travel to Hideout | Private leagues can still be queried by selecting the league; other account-only site features stay on pathofexile.com. |

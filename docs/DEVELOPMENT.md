@@ -263,13 +263,13 @@ npm run ci               # format check + typecheck + 177 unit tests + build + m
 ```
 
 - `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes; deterministic and offline-safe. Uses Edge/Chrome locally or Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).
-- `scripts/e2e-electron.mjs` launches the built Electron app with a temporary profile and checks desktop-only account/login-window, hotkeys and lock-open behaviour.
+- `scripts/e2e-electron.mjs` launches the built Electron app with a temporary profile and checks desktop-only account/login-window, hotkeys and pin-open behaviour.
 - GitHub Actions `.github/workflows/ci.yml` runs format/typecheck/tests/build/mocked E2E on Ubuntu plus Electron E2E on Windows for PRs to `master`, pushes to `master` and manual runs.
 - `.github/workflows/release.yml` validates a `v*` tag with the same CI, verifies it matches `package.json`, packages Windows artifacts and publishes/updates the GitHub Release. See [RELEASING.md](RELEASING.md).
 
 ## Status & roadmap
 
-Version **0.6.0-rc.1** builds on 0.5.4 with the **PoE Mirror Trader** rename, **Price history**, **Listed** age filter (default 12h; 1h / 3h / 12h / 1d / 3d / 7d / Any), Settings **Hotkeys & shortcuts** with editable bindings/validation, overlay **opacity/scale/collapse/lock-open**, Settings **General / Data & about** tabs, **affix metadata flyouts**, **crafting cost calculator**, derived **Spirit / Runic Ward** thresholds, keyboard listing navigation, the native foreground-window helper with PowerShell fallback, and the separate movable **trade requests overlay** (incoming/outgoing in-person actions, saved position, position lock, independent opacity and post-sale thank-you flow).
+Version **1.0.0** is the first stable release. It includes PoE 1 & PoE 2 price checking, **Price history**, the **Listed** age filter (default 12h; 1h / 3h / 12h / 1d / 3d / 7d / Any), Settings **Hotkeys & shortcuts** with editable bindings/validation, overlay **opacity/scale/collapse and pin-open**, compact **General / Data & about** settings tabs, **affix metadata flyouts**, **crafting cost calculator**, derived **DPS / defence / Spirit / Runic Ward** thresholds, local `(Local)` trade-stat matching, keyboard listing navigation, automatic challenge-league selection, currency-family exchange routing (Essences, Runes, Fragments, Omens, Soul Cores, Uncut Gems) with Wombgifts priced from trade listings, the native foreground-window helper with PowerShell fallback, and the separate movable **trade requests overlay** (incoming/outgoing in-person actions, dot mode, custom message templates, saved position, position lock, independent opacity, scrolling queue, post-sale thank-you flow and toast area below the card).
 
 Honest scope notes:
 
@@ -278,5 +278,6 @@ Honest scope notes:
 - **Service Board** is not included.
 - **Live Watch uses 15-second polling** rather than the private trade-site WebSocket.
 - **PoE 2 has no public stash API**, so Stash Tracker relies on Price Check / manual entries / sample stash.
-- **Localization** is English-only in 0.6.0-rc.1.
-- Planned: multi-language item parser, saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional account login for private leagues, code-signed release binaries.
+- **Localization** is English-only in 1.0.0.
+- **Windows builds are currently unsigned**; Windows SmartScreen may warn on first launch.
+- Planned: multi-language item parser, saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional private-league account features, OCR/screenshot scanners.

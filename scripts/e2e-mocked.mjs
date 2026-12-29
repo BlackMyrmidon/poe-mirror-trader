@@ -860,17 +860,22 @@ try {
       text: el.textContent?.replace(/\s+/g, ' ').trim(),
       backgroundImage: style.backgroundImage,
       color: style.color,
-      sameRowAsApply: el.parentElement === document.querySelector('.hud-affixes__apply')?.parentElement,
+      inWithinRow: Boolean(el.closest('.hud-affixes__quick')),
+      afterWithinChips: Boolean(el.previousElementSibling?.classList.contains('tol-chip')),
+      height: el.getBoundingClientRect().height,
+      withinHeight: document.querySelector('.tol-chip')?.getBoundingClientRect().height ?? 0,
       disabled: el.disabled,
     };
   });
   assert(
     clearState.text === 'Clear' &&
       !clearState.disabled &&
-      clearState.sameRowAsApply &&
+      clearState.inWithinRow &&
+      clearState.afterWithinChips &&
+      clearState.height < clearState.withinHeight &&
       clearState.backgroundImage.includes('linear-gradient') &&
       clearState.color === 'rgb(20, 22, 26)',
-    'Clear is a gray, black-text button in the same row as Apply & search',
+    'Clear is a slim gray, black-text pill at the end of the Within row',
   );
   const searchesBeforeClear = searches.length;
   await clearAffixes.click();

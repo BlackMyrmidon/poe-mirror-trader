@@ -41,19 +41,6 @@
   filter: brightness(1.06);
 }
 
-.btn--gray {
-  background: linear-gradient(180deg, #d7dae0, #adb2bb);
-  color: #14161a;
-  border-color: rgba(255, 255, 255, 0.28);
-  box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
-}
-
-.btn--gray:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-
 .btn--outline {
   background: rgba(255, 255, 255, 0.03);
   border-color: var(--border-strong);

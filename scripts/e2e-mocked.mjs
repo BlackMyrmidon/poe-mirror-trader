@@ -82,6 +82,45 @@ Item Level: 80
 { Prefix Modifier "Virile" (Tier: 5) - Life }
 +98(90-99) to maximum Life`;
 
+const STORM_DAGGER = `Item Class: Daggers
+Rarity: Rare
+Rapture Needle
+Storm Dagger
+--------
+Quality: +20% (augmented)
+Physical Damage: 119-368 (augmented)
+Lightning Damage: 6-95 (lightning)
+Critical Hit Chance: 15.00%
+Attacks per Second: 1.70
+--------
+Requires: Level 77, 98 Dex, 78 Int
+--------
+Sockets: S
+--------
+Item Level: 80
+--------
+18% increased Physical Damage (rune)
+--------
+{ Implicit Modifier }
+Impales inflicted with this Weapon are Electrified
+--------
+Grants Skill: Level 18 Impaling Blade
+--------
+{ Fractured Prefix Modifier "Arcing" (Tier: 5) — Damage, Elemental, Lightning, Attack }
+Adds 2(1-4) to 70(63-82) Lightning Damage
+{ Prefix Modifier "Cruel" (Tier: 3) — Damage, Physical, Attack }
+149(135-154)% increased Physical Damage
+{ Prefix Modifier "Flaring" (Tier: 1) — Damage, Physical, Attack }
+Adds 27(26-39) to 55(44-66) Physical Damage
+{ Fractured Suffix Modifier "of Blood" (Tier: 1) }
+Trigger Impaling Blade when you Heavy Stun an enemy — Unscalable Value
+{ Fractured Suffix Modifier "of the Remora" (Tier: 3) — Life, Physical, Attack }
+Leeches 7.89(7-7.9)% of Physical Damage as Life
+{ Suffix Modifier "of Siphoning" (Tier: 3) — Mana }
+Gain 27(21-27) Mana per enemy killed
+--------
+Fractured Item`;
+
 let passed = 0;
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -198,6 +237,11 @@ await page.route('**/api/trade/stats*', (route) =>
         { id: 'explicit.stat_1303248024', text: '#% increased Magnitude of Ailments you inflict', type: 'explicit' },
         { id: 'explicit.stat_1658498488', text: 'Corrupted Blood cannot be inflicted on you', type: 'explicit' },
         { id: 'implicit.stat_cold_res', text: '+#% to Cold Resistance', type: 'implicit' },
+        {
+          id: 'implicit.stat_impale_electrified',
+          text: 'Impales inflicted with this Weapon are Electrified',
+          type: 'implicit',
+        },
         { id: 'explicit.stat_life', text: '+# to maximum Life', type: 'explicit' },
         { id: 'pseudo.pseudo_number_of_empty_prefix_mods', text: '# Empty Prefix Modifiers', type: 'pseudo' },
         { id: 'pseudo.pseudo_number_of_empty_suffix_mods', text: '# Empty Suffix Modifiers', type: 'pseudo' },
@@ -569,10 +613,15 @@ try {
   const archonQuery = searches.at(-1)?.body?.query?.query;
   const archonFilters = archonQuery?.filters?.type_filters?.filters;
   assert(
-    archonQuery?.type === 'Archon Crown' &&
+    archonQuery?.type === undefined &&
       archonQuery?.name === undefined &&
+      archonFilters?.category?.option === 'armour.helmet' &&
       archonFilters?.rarity?.option === 'magic',
-    'magic helmet searches by base type Archon Crown with Magic rarity instead of the gem suffix Convalescence',
+    'magic helmet searches the general Helmets category with Magic rarity instead of only Archon Crown or the gem suffix Convalescence',
+  );
+  assert(
+    archonQuery?.filters?.type_filters?.filters?.category?.option === 'armour.helmet',
+    'magic helmet lookup sends the general Item Class category',
   );
   const archonSellerHref = await page.locator('.results-panel .listing-card__seller-link').first().getAttribute('href');
   const archonSellerQuery = archonSellerHref
@@ -585,6 +634,32 @@ try {
       archonSellerQuery?.filters?.trade_filters?.filters?.account?.input === 'InstantSeller#4072' &&
       archonSellerQuery?.stats?.[0]?.filters?.length === 0,
     'Instant Buyout Seller link shows the seller’s Magic helmets (category + rarity) rather than their whole shop',
+  );
+
+  console.log('General item class lookup and unchecked implicits');
+  await page.getByRole('button', { name: /Edit text/ }).click();
+  await page.locator('.paste-box textarea').fill(STORM_DAGGER);
+  await page.getByRole('button', { name: /^Check item$/ }).click();
+  await page.waitForTimeout(900);
+  const stormQuery = searches.at(-1)?.body?.query?.query;
+  const stormFilters = stormQuery?.filters?.type_filters?.filters;
+  assert(
+    stormQuery?.type === undefined &&
+      stormFilters?.category?.option === 'weapon.dagger' &&
+      stormFilters?.rarity?.option === 'rare',
+    'Storm Dagger lookup searches all Rare Daggers through the general Daggers Item Class instead of only Storm Daggers',
+  );
+  const stormImplicitRow = page
+    .locator('.filter-row')
+    .filter({ hasText: 'Impales inflicted with this Weapon are Electrified' });
+  assert(
+    (await stormImplicitRow.count()) === 1 && !(await stormImplicitRow.locator('input[type=checkbox]').isChecked()),
+    'Storm Dagger implicit appears as an available filter but starts unchecked',
+  );
+  const stormStatIds = stormQuery?.stats?.[0]?.filters?.map((f) => f.id) || [];
+  assert(
+    !stormStatIds.includes('implicit.stat_impale_electrified'),
+    'Storm Dagger initial search does not include the unchecked implicit stat',
   );
 
   console.log('Magic Coin auto-selected suffix');
@@ -656,6 +731,19 @@ try {
     coldIndex >= 0 && lifeIndex > coldIndex && implicitDividerIndex === coldIndex + 1,
     'implicit modifiers stay on top and a divider separates them from explicit modifiers',
   );
+  const ringImplicitRow = page.locator('.filter-row').filter({ hasText: 'Cold Resistance' });
+  assert(
+    !(await ringImplicitRow.locator('input[type=checkbox]').isChecked()),
+    'implicit modifier starts unchecked by default',
+  );
+  const ringQuery = searches.at(-1)?.body?.query?.query;
+  const ringFilters = ringQuery?.filters?.type_filters?.filters;
+  assert(
+    ringQuery?.type === undefined && ringFilters?.category?.option === 'accessory.ring',
+    'PoE 2 rare ring lookup sends the general Rings category instead of the Sapphire Ring base type',
+  );
+  const ringStatIds = ringQuery?.stats?.[0]?.filters?.map((f) => f.id) || [];
+  assert(!ringStatIds.includes('implicit.stat_cold_res'), 'initial ring search omits the unchecked implicit stat');
   await page.getByRole('button', { name: 'Clear price history' }).click();
   await page.getByRole('button', { name: 'Clear all' }).click();
   await page.waitForTimeout(150);
@@ -974,6 +1062,13 @@ try {
   console.log('Settings: hotkeys reference and recorder');
   await page.goto(`${server.url}/?view=settings`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(700);
+  await page.getByRole('tab', { name: /^Hotkeys$/ }).click();
+  await page.waitForTimeout(150);
+  assert(
+    (await page.getByRole('tab', { name: /^Hotkeys$/ }).getAttribute('aria-selected')) === 'true' &&
+      !(await page.getByLabel('Overlay opacity', { exact: true }).isVisible()),
+    'General settings uses compact section tabs instead of one long column',
+  );
   const hotkeyPanelText = (await page.locator('.hotkeys-panel').textContent()) || '';
   assert(
     /Hotkeys & shortcuts/.test(hotkeyPanelText) &&
@@ -997,6 +1092,8 @@ try {
     savedSettings.overlayKey === 'Ctrl+Shift+F8',
     'Apply hotkeys persists the custom overlay hotkey in browser preview',
   );
+  await page.getByRole('tab', { name: /Overlay & messages/ }).click();
+  await page.waitForTimeout(150);
   const opacitySlider = page.getByLabel('Overlay opacity', { exact: true });
   await opacitySlider.focus();
   await page.keyboard.press('Home');
@@ -1453,6 +1550,49 @@ try {
       expiredStored?.status === 'declined' &&
       typeof expiredStored?.overlayDismissedAt === 'number',
     'requests older than 20 minutes are automatically dismissed without sending a message',
+  );
+
+  console.log('Trade overlay active auto-expand and return to toggle');
+  await page.evaluate((offer) => {
+    const settings = JSON.parse(localStorage.getItem('exileTrader.v1.settings') || '{}');
+    settings.tradeOverlayDisplay = 'dot';
+    localStorage.setItem('exileTrader.v1.settings', JSON.stringify(settings));
+    localStorage.setItem('exileTrader.v1.tracker.offers', JSON.stringify([offer]));
+  }, tradeOffersSeed[0]);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(750);
+  assert(
+    (await page.locator('.trade-overlay__card').count()) === 1 &&
+      (await page.locator('.trade-overlay__dot').count()) === 0,
+    'active trade request expands to full overlay even when the saved toggle state is Dot',
+  );
+  await page.evaluate(() => localStorage.setItem('exileTrader.v1.tracker.offers', '[]'));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(650);
+  assert(
+    (await page.locator('.trade-overlay__dot').count()) === 1 &&
+      (await page.locator('.trade-overlay__card').count()) === 0,
+    'clearing active requests returns the overlay to the saved Dot toggle state',
+  );
+
+  console.log('Trade Tracker simulated whispers include outgoing requests');
+  await page.goto(`${server.url}/?view=tracker`, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(500);
+  await page.evaluate(() => localStorage.removeItem('exileTrader.v1.tracker.offers'));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(500);
+  const simulateWhisper = page.getByRole('button', { name: /Simulate whisper/ }).first();
+  for (let i = 0; i < 5; i++) {
+    await simulateWhisper.click();
+    await page.waitForTimeout(120);
+  }
+  const simulatedOffers = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('exileTrader.v1.tracker.offers') || '[]'),
+  );
+  assert(
+    simulatedOffers.some((offer) => offer.direction === 'in') &&
+      simulatedOffers.some((offer) => offer.direction === 'out'),
+    'Simulate whisper cycles through both incoming and outgoing trade requests',
   );
 
   console.log('Toolbox: crafting cost calculator');

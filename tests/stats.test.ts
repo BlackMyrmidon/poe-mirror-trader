@@ -135,14 +135,25 @@ describe('buildStatFilters', () => {
     expect(life?.min).toBe(98);
   });
 
-  it('uses looser thresholds in broad profile while still selecting all rolled modifiers', () => {
+  it('uses looser thresholds in broad profile while still selecting all non-implicit rolled modifiers', () => {
     const { filters } = buildStatFilters(item, STATS, 'broad');
     const enabled = filters.filter((f) => f.enabled);
-    const rolled = filters.filter((f) => !f.pseudo && !f.openAffix && f.kind !== 'rune');
+    const rolled = filters.filter((f) => !f.pseudo && !f.openAffix && f.kind !== 'rune' && f.kind !== 'implicit');
     expect(rolled.length).toBeGreaterThan(0);
     expect(rolled.every((f) => f.enabled)).toBe(true);
+    expect(filters.find((f) => f.kind === 'implicit')?.enabled).toBe(false);
     const pseudo = enabled.find((f) => f.pseudo);
     expect(pseudo?.min).toBe(Math.floor(79 * 0.72));
+  });
+
+  it('leaves implicits unchecked by default in every pricing profile', () => {
+    for (const profile of ['quick', 'broad', 'exact'] as const) {
+      const { filters } = buildStatFilters(item, STATS, profile);
+      expect(filters.find((f) => f.statId === 'implicit.stat_cold_res')?.enabled, profile).toBe(false);
+    }
+    const { filters } = buildStatFilters(item, STATS, 'quick');
+    const query = buildTradeQuery(item, filters, { profile: 'quick' });
+    expect(query.query.stats[0].filters.map((f) => f.id)).not.toContain('implicit.stat_cold_res');
   });
 
   it('returns no stat filters for crafting-base profile', () => {
@@ -369,6 +380,7 @@ Item Level: 81
     const { filters } = buildStatFilters(item, STATS, 'quick');
     const implicit = filters.filter(isImplicitSlotFilter);
     expect(implicit.map((f) => f.statId)).toEqual(['implicit.stat_cold_res']);
+    expect(implicit[0]?.enabled).toBe(false);
     expect(isImplicitSlotFilter(filters[0])).toBe(true);
     expect(filters.slice(1).some(isImplicitSlotFilter)).toBe(false);
   });

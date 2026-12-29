@@ -91,6 +91,8 @@ try {
   const after = await dash.evaluate(() => window.poeMirrorTrader.getTradeAuth());
   assert(after.loggedIn === false, 'closing the login window without signing in keeps the app signed out');
 
+  await dash.getByRole('tab', { name: /^Hotkeys$/ }).click();
+  await dash.waitForTimeout(250);
   const hotkeysPanel = await dash.evaluate(() => {
     const el = [...document.querySelectorAll('.settings-panel')].find((s) =>
       /Hotkeys & shortcuts/.test(s.textContent || ''),

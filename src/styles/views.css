@@ -3815,11 +3815,69 @@
   box-shadow: 0 0 0 1px rgba(228, 179, 90, 0.25) inset;
 }
 
+.settings-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.settings-section-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.settings-section-tab:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.settings-section-tab.is-active {
+  color: var(--gold-2);
+  border-color: rgba(228, 179, 90, 0.35);
+  background: var(--gold-soft);
+}
+
 .settings-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   gap: 14px;
   align-items: start;
+}
+
+.settings-grid--general > .settings-col {
+  display: contents;
+}
+
+.settings-grid--general[data-section='trading'] .settings-panel--hotkeys,
+.settings-grid--general[data-section='trading'] .settings-panel--overlay,
+.settings-grid--general[data-section='trading'] .settings-panel--messages,
+.settings-grid--general[data-section='overlay'] .settings-panel--pricing,
+.settings-grid--general[data-section='overlay'] .settings-panel--account,
+.settings-grid--general[data-section='overlay'] .settings-panel--hotkeys,
+.settings-grid--general[data-section='controls'] .settings-panel--pricing,
+.settings-grid--general[data-section='controls'] .settings-panel--account,
+.settings-grid--general[data-section='controls'] .settings-panel--overlay,
+.settings-grid--general[data-section='controls'] .settings-panel--messages {
+  display: none;
+}
+
+.settings-grid--general[data-section='controls'] {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .settings-col {
@@ -4241,6 +4299,76 @@
   margin: 0 16px 10px;
   padding-top: 11px;
   border-top: 1px solid var(--border);
+}
+
+.settings-disclosure > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.settings-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.hotkey-reference__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 0;
+}
+
+.hotkey-reference__summary strong {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-soft);
+}
+
+.hotkey-reference__summary em {
+  display: block;
+  margin-top: 1px;
+  font-style: normal;
+  font-size: 0.7rem;
+  line-height: 1.45;
+  color: var(--faint);
+}
+
+.settings-disclosure__hint {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font-size: 0.67rem;
+  font-weight: 600;
+}
+
+.settings-disclosure[open] .settings-disclosure__hint {
+  color: var(--gold-2);
+  border-color: rgba(228, 179, 90, 0.3);
+  background: var(--gold-soft);
+}
+
+.settings-disclosure[open] .settings-disclosure__hint {
+  font-size: 0;
+}
+
+.settings-disclosure[open] .settings-disclosure__hint::after {
+  content: 'Hide';
+  font-size: 0.67rem;
+}
+
+.hotkey-reference__body {
+  margin-top: 10px;
+}
+
+.hotkey-reference__head-hint {
+  flex: 1;
+  min-width: 180px;
+  font-size: 0.69rem;
+  line-height: 1.45;
+  color: var(--faint);
 }
 
 .hotkey-reference__head {

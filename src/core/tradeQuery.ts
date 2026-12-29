@@ -1,4 +1,5 @@
 import { CATEGORY_TO_TRADE_OPTION, DEFAULT_LISTING_AGE } from './constants';
+import { tradeCategoryOption } from './tradeCategory';
 import type { ListingAge, ListingType, ParsedItem, ProfileId, StatFilter, TradeQuery } from './types';
 
 export interface BuildQueryOptions {
@@ -55,11 +56,22 @@ export function buildTradeQuery(item: ParsedItem, filters: StatFilter[], opts: B
   const isMagic = item.rarity === 'magic';
   const isNormal = item.rarity === 'normal';
 
+  // PoE 2 clipboard copies include the general Item Class (for example
+  // "Daggers" for a Storm Dagger). Search the specific general class instead
+  // of the exact base type so a lookup expands to all matching class items;
+  // the user can still opt into the base-specific implicit filter.
+  const itemClassCategory = !isUnique && profile !== 'crafting' && item.itemClass ? tradeCategoryOption(item) : null;
+  const useItemClassCategory = Boolean(
+    itemClassCategory &&
+    itemClassCategory.includes('.') &&
+    ['weapon', 'armour', 'accessory', 'jewel', 'flask', 'quiver'].includes(item.category),
+  );
+
   // Name / base type.
   if (isUnique) {
     query.name = item.name ?? item.baseType;
     if (item.baseType) query.type = item.baseType;
-  } else {
+  } else if (!useItemClassCategory) {
     query.type = item.baseType;
   }
 
@@ -75,7 +87,9 @@ export function buildTradeQuery(item: ParsedItem, filters: StatFilter[], opts: B
       typeFilters.rarity = { option: isRare ? 'rare' : isMagic ? 'magic' : 'normal' };
     }
   }
-  if (!isUnique && !isRare && !isMagic && !isNormal) {
+  if (useItemClassCategory && itemClassCategory) {
+    typeFilters.category = { option: itemClassCategory };
+  } else if (!isUnique && !isRare && !isMagic && !isNormal) {
     const category = CATEGORY_TO_TRADE_OPTION[item.game][item.category];
     if (category) typeFilters.category = { option: category };
     if (item.category === 'currency') typeFilters.rarity = undefined;

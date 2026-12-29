@@ -41,6 +41,7 @@ Windows 10/11 is the primary desktop target. Live trade prices and exchange rate
 - **Sellers:** In Person (`Whisper`), Instant Buyout (`Travel` when signed in, otherwise `Seller`), **Both** (default) or **Any**.
 - **Listed age:** show only recent posts - `1h`, `3h`, `12h` (default), `1d`, `3d`, `7d` or **Any**. Changing it re-runs the search immediately.
 - **Buyout price range:** optional **min** and **max** fields with the official trade-site price currencies (Divine, Exalted, Chaos, Regal, Vaal, Mirror, etc., plus **Orb Equivalent**). Leave either bound blank for no floor/ceiling; press **Enter** or **Set** to apply, or **Clear** to remove the range.
+- **Broad item-class matching:** PoE 2 copies with an `Item Class:` line search that general class (for example a Storm Dagger searches all Rare **Daggers**, not only Storm Daggers). Implicit modifiers start unchecked so they don't narrow the initial search; tick the base-specific implicit to narrow it when wanted.
 - **Affix ranges:** tick or untick modifiers, edit min/max values, use **Within 75% / 80% / 85% / 90% / 100%** shortcuts, and click the small arrow on any affix to see its metadata (type, tier, affix name, roll range, pseudo contributors or derived formula).
 - **Optional PSEUDO thresholds:** Physical DPS, Elemental DPS, Armour, Evasion Rating, Energy Shield, Runic Ward (PoE 2), Spirit (PoE 2) and Chance to Block. They start off; ticking one fills its calculated value into the min box and searches immediately.
 - **Open prefix / open suffix:** optional **Empty Prefix Modifiers** and **Empty Suffix Modifiers** filters at the bottom of the modifier list, off by default. Tick one to search immediately for listings with at least `1` empty prefix/suffix slot; edit the min box to require `2` or `3`.
@@ -76,7 +77,7 @@ Compact overlay with **Price / Alerts / Trades / Tools** tabs:
 
 A separate compact overlay for manual in-person trade requests, both incoming buyers and outgoing whispers to sellers. It automatically opens (without stealing game focus) when a new incoming or outgoing trade whisper is captured - including a direct whisper sent from the official trade site. You can also open it from **Trade Tracker → Trade overlay**, the main overlay's **Trades** tab, or the tray menu (**Toggle trade overlay**).
 
-- **Dot mode:** when there are no visible requests, the overlay defaults to a small transparent light-green dot with a yellow center. Click the dot to expand the full overlay; click the minimize button in the header to return to the dot. Once you switch between dot and full, that choice stays until you switch it again (or reset **Trade overlay display** in Settings to **Auto (dot when empty)**). With active requests, Auto expands to full automatically.
+- **Dot mode:** when there are no active requests, the overlay sits as a small transparent light-green dot with a yellow center. Any active incoming or outgoing request automatically expands the full overlay; once it is completed, declined, dismissed, cleared or expired, the overlay returns to your saved toggle state (**Dot** or **Full**; **Auto** defaults to the dot when idle). Click the dot to expand manually, and use the header minimize button to return to the dot when idle.
 - **Move and lock:** drag the header to move it anywhere; the overlay remembers its position. Click the lock button (or Settings → **Lock trade overlay position**) to pin it in place. It stays visible when it loses focus, so it keeps working over the game.
 - **Independent transparency:** its own **Trade overlay opacity** slider (40–100%) in Settings, separate from the price-check overlay opacity.
 - **Incoming seller requests:** Invite, My Hideout, Still interested?, Trade, Mark sold (records the sale in the ledger), Thank buyer once completed, Decline/Dismiss.
@@ -96,7 +97,7 @@ Live exchange overview for both games: 7-day trends and sparklines, currency con
 
 ### Trade Tracker
 
-Incoming buyer whispers become a pipeline: **New → Invited → Trading → Completed/Declined**. One-click Invite, Hideout, Trade and thank-you actions; optional cost basis; sales ledger with revenue, cost, profit and margin. On desktop, `Client.txt` is read automatically to capture whispers.
+Incoming buyer whispers become a pipeline: **New → Invited → Trading → Completed/Declined**. One-click Invite, Hideout, Trade and thank-you actions; optional cost basis; sales ledger with revenue, cost, profit and margin. On desktop, `Client.txt` is read automatically to capture whispers. **Simulate whisper** cycles through both incoming buyer requests and outgoing seller whispers.
 
 ### Stash Tracker
 
@@ -143,9 +144,9 @@ Open **Settings → General → Hotkeys & shortcuts** to see every shortcut and 
 
 ## Settings
 
-Settings has two tabs:
+Settings has two top-level tabs:
 
-- **General**
+- **General**, organized into compact section tabs (**Pricing & account**, **Overlay & messages**, **Hotkeys**) so no single long column needs to be scrolled. The Hotkeys tab keeps the editable bindings visible and puts the full reference list behind a collapsible **All hotkeys** summary.
   - **Pricing & display:** display currency per game, default profile, compact listings, live watch chime, reduce motion.
   - **Path of Exile account:** optional sign-in for direct **Travel to Hideout** on Instant Buyout listings, or stay signed out and use the **Seller** link.
   - **Hotkeys & shortcuts:** edit, validate and reset desktop hotkeys; reference table of all keys including Toolbox macros.

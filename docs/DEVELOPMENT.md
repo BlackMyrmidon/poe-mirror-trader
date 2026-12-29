@@ -65,9 +65,9 @@ Global hotkeys must only fire while Path of Exile (or the overlay) is focused. O
 
 - **Single instance:** a second launch shows/focuses the dashboard.
 - **Dashboard & tray:** closing the dashboard hides it to the tray instead of destroying it; the overlay window keeps the process alive. The tray exposes **Open PoE Mirror Trader**, **Toggle overlay**, **Toggle trade overlay** and **Quit PoE Mirror Trader**. `before-quit` sets `quitting = true`, destroys the tray and allows the window to close.
-- **Overlay window:** frameless, transparent, skip-taskbar, always-on-top (`screen-saver`), visible on all workspaces, positioned as a 620 px strip on the right side of the display under the cursor. The HUD itself is 570 px wide and supports 85-115% scale via CSS `zoom`, 60-100% opacity, collapse/expand and a lock-open state. Locking bypasses the hide-on-blur handler while leaving the HUD fully interactive.
+- **Overlay window:** frameless, transparent, skip-taskbar, always-on-top (`screen-saver`), visible on all workspaces, positioned as a 620 px strip on the right side of the display under the cursor. The HUD itself is 570 px wide and supports 85-115% scale via CSS `zoom`, 60-100% opacity, collapse/expand and a pin-open state (lock icon). Pinning bypasses the hide-on-blur handler while leaving the HUD fully interactive.
 - **Trade requests overlay window:** a second frameless, transparent, always-on-top window (`/?tradeOverlay=1`) for manual in-person requests. It is movable (drag header; `-webkit-app-region: drag`), locks dragging via the header lock button / `tradeOverlayLocked` setting (`BrowserWindow.setMovable(false)`), remembers its x/y position in `host-config.json`, and auto-sizes its height to the card content (392 px wide, max 680 px, `trade-overlay:resize`). It does not hide on blur and has its own `tradeOverlayOpacity` setting (`--trade-overlay-opacity`, 40-100%) independent of the price overlay. Chat actions temporarily hide the window so input can reach the game when it is running, then restore it with `showInactive()`. It is opened/toggled from Trade Tracker, the overlay Trades tab, the tray menu or the desktop bridge.
-- **Config / profile migration:** host keys/macros/log settings, main overlay `overlayLocked` and `tradeOverlayBounds` are mirrored to `userData/host-config.json`. On first launch after the Exile Trader → PoE Mirror Trader rename, `migrateLegacyUserData()` copies the old `exile-trader` profile folder into the new empty `userData` folder; custom `--user-data-dir` profiles (tests) are never migrated. Legacy `exileTrader.v1.*` localStorage keys are retained so saved data keeps working.
+- **Config / profile migration:** host keys/macros/log settings and `tradeOverlayBounds` are mirrored to `userData/host-config.json`. On first launch after the Exile Trader → PoE Mirror Trader rename, `migrateLegacyUserData()` copies the old `exile-trader` profile folder into the new empty `userData` folder; custom `--user-data-dir` profiles (tests) are never migrated. Legacy `exileTrader.v1.*` localStorage keys are retained so saved data keeps working.
 - **Shutdown:** clears global shortcuts, timers, `uiohook`, log watchers and closes the embedded HTTP server.
 
 ## How it works
@@ -158,7 +158,7 @@ In the desktop app, **Settings → Path of Exile account → Sign in** opens `ht
 - **Within 75% / 80% / 85% / 90% / 100%** sets every affix minimum to that percentage of the item's roll and re-runs immediately; `100%` is exact. Discrete affixes (`+1 to Level of all Skill Gems`) never shrink.
 - **Min / Max** boxes can be edited; blank means no bound; right-click clears. Tick boxes include/exclude affixes. **Apply & search** runs edited ranges; **Watch** is disabled while ranges are dirty.
 - Each affix has a chevron that expands a flyout with parsed metadata: type (Explicit, Implicit, Enchanted, Crafted, Fractured, Rune / Augment, etc.), tier, affix name, roll + roll range, pseudo contributor sums and derived formulas.
-- The overlay header has collapse/expand and lock-open buttons; Settings → General → Overlay and Client.txt log has opacity (60–100%), scale (85–115%) and **Start overlay collapsed**. Locking keeps the overlay visible when clicking elsewhere while leaving it interactive; click again (or hide the overlay) to unlock.
+- The overlay header has collapse/expand and pin-open (lock icon) buttons; Settings → General → Overlay and Client.txt log has opacity (60–100%), scale (85–115%) and **Start overlay collapsed**. Pinning keeps the overlay visible when clicking away while leaving it interactive; click again (or hide the overlay) to unpin.
 - Listings support `↑`/`↓` selection and `Enter` for the primary action (Whisper / Travel / Seller).
 
 ## Game & install detection — PoE 1 / PoE 2, standalone or Steam
@@ -257,7 +257,7 @@ npm run format:check
 
 npm run build            # required first: E2E suites run the built app
 npm run test:e2e         # mocked browser UI (148 assertions)
-npm run test:e2e:electron # desktop shell (32 assertions)
+npm run test:e2e:electron # desktop shell (30 assertions)
 npm run test:e2e:all     # both suites
 npm run ci               # format check + typecheck + 177 unit tests + build + mocked browser E2E
 ```

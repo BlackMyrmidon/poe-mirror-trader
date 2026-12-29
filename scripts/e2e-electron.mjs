@@ -149,10 +149,10 @@ try {
   assert(Boolean(overlayPage), 'overlay window is available for interaction');
   if (overlayPage) {
     await overlayPage.waitForLoadState('domcontentloaded').catch(() => undefined);
-    await overlayPage.getByRole('button', { name: 'Lock overlay' }).click();
+    await overlayPage.getByRole('button', { name: 'Pin overlay open' }).click();
     await dash.waitForTimeout(250);
-    assert((await overlayPage.locator('.hud-locked').count()) === 1, 'lock button shows the locked-open banner');
-    // Focusing the dashboard simulates clicking elsewhere while the overlay is locked open.
+    assert((await overlayPage.locator('.hud-locked').count()) === 1, 'pin button shows the pinned-open banner');
+    // Focusing the dashboard simulates clicking elsewhere while the overlay is pinned open.
     await app.evaluate(({ BrowserWindow }) => {
       const main = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('desktop=1'));
       main?.focus();
@@ -162,45 +162,15 @@ try {
       const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('overlay=1'));
       return Boolean(win?.isVisible());
     });
-    assert(lockedVisible, 'a locked overlay stays visible when focus moves to another window');
-    await dash.evaluate(() => window.poeMirrorTrader.hideOverlay());
-    await dash.waitForTimeout(250);
-    await dash.evaluate(() => window.poeMirrorTrader.openOverlay());
-    await dash.waitForTimeout(500);
-    assert(
-      (await overlayPage.locator('.hud-locked').count()) === 1,
-      'locking the overlay is remembered across hide and reopen',
-    );
-    await overlayPage.getByRole('button', { name: 'Unlock overlay' }).click();
+    assert(lockedVisible, 'a pinned-open overlay stays visible when focus moves to another window');
+    await overlayPage.getByRole('button', { name: 'Unpin overlay' }).click();
     await dash.waitForTimeout(200);
     assert(
       (await overlayPage.locator('.hud-locked').count()) === 0,
-      'clicking the lock button again unlocks the overlay',
+      'clicking the pin button again unpins the overlay',
     );
   }
   await dash.evaluate(() => window.poeMirrorTrader.hideOverlay());
-  await app.evaluate(({ BrowserWindow }) => {
-    const main = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('desktop=1'));
-    main?.focus();
-  });
-  await dash.waitForTimeout(250);
-  await dash.evaluate(() => window.poeMirrorTrader.openOverlay({ activate: false }));
-  await dash.waitForTimeout(500);
-  const inactiveOverlay = await app.evaluate(({ BrowserWindow }) => {
-    const main = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('desktop=1'));
-    const overlay = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('overlay=1'));
-    return {
-      visible: Boolean(overlay?.isVisible()),
-      overlayFocused: Boolean(overlay?.isFocused()),
-      mainFocused: Boolean(main?.isFocused()),
-    };
-  });
-  assert(
-    inactiveOverlay.visible && !inactiveOverlay.overlayFocused && inactiveOverlay.mainFocused,
-    'an overlay opened from the game can stay visible without taking focus from the foreground window',
-  );
-  await dash.evaluate(() => window.poeMirrorTrader.hideOverlay());
-  await dash.waitForTimeout(300);
 
   await dash.evaluate(() => window.poeMirrorTrader.openTradeOverlay());
   await dash.waitForTimeout(600);

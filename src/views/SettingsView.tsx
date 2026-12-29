@@ -640,7 +640,7 @@ export function SettingsView() {
                 />
                 <ToggleRow
                   label="Hide overlay when the game loses focus"
-                  hint="The overlay hides when you return to the game (click or ordinary key press) or lose focus, unless it is locked open. Turn off to keep it pinned on another monitor."
+                  hint="The overlay window hides on blur when enabled. Turn off to keep it pinned on another monitor."
                   checked={settings.closeOverlayOnBlur}
                   onChange={(v) => patch({ closeOverlayOnBlur: v })}
                 />

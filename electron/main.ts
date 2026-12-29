@@ -1,7 +1,7 @@
 import { app, clipboard, ipcMain, shell } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
-import { uIOhook, UiohookKey } from 'uiohook-napi';
+import { uIOhook } from 'uiohook-napi';
 import { startPoeMirrorTraderServer } from '../server/standalone';
 import { ClientLogWatcher, type LogStatus } from './clientLog';
 import { createGameWatcher } from './gameWatcher';
@@ -24,7 +24,6 @@ interface HostConfig {
   clientLogPath: string;
   autoDetectLog: boolean;
   closeOverlayOnBlur: boolean;
-  overlayLocked: boolean;
   tradeOverlayBounds?: { x: number; y: number };
 }
 
@@ -37,7 +36,6 @@ const DEFAULT_CONFIG: HostConfig = {
   clientLogPath: '',
   autoDetectLog: true,
   closeOverlayOnBlur: true,
-  overlayLocked: false,
 };
 
 let hostConfig: HostConfig = { ...DEFAULT_CONFIG };
@@ -129,11 +127,6 @@ const windows = createWindowManager({
     hostConfig.tradeOverlayBounds = { x: Math.round(bounds.x), y: Math.round(bounds.y) };
     saveConfig();
   },
-  getOverlayLocked: () => Boolean(hostConfig.overlayLocked),
-  saveOverlayLocked: (locked) => {
-    hostConfig.overlayLocked = locked;
-    saveConfig();
-  },
 });
 
 const input = createInputService({
@@ -160,9 +153,7 @@ const gameWatcher = createGameWatcher({
   onChange: (state) => {
     gameRunning = state.gameRunning;
     if (gameActive !== state.gameActive) {
-      const lostGameFocus = gameActive && !state.gameActive;
       gameActive = state.gameActive;
-      if (lostGameFocus) windows.handleGameFocusLost();
       shortcuts?.sync();
     }
   },
@@ -182,11 +173,9 @@ shortcuts = createShortcutManager({
 
 async function priceCheckHotkey(): Promise<void> {
   // Copy the hovered item (advanced Ctrl+Alt+C) while the game still has
-  // focus, then show the overlay without taking focus away from the game.
-  // The user can keep looting/selling with Ctrl+click while the result is open.
-  const fromGame = gameActive;
-  const text = fromGame ? await input.copyHoveredItemText() : await readClipboardSafe();
-  windows.showOverlay({ activate: !fromGame });
+  // focus, then show the overlay.
+  const text = gameActive ? await input.copyHoveredItemText() : await readClipboardSafe();
+  windows.showOverlay();
   await windows.waitForOverlayReady(2500);
   windows.getOverlayWindow()?.webContents.send('overlay:clipboard-item', { text, pinned: true, at: Date.now() });
 }
@@ -201,7 +190,6 @@ async function lookupHotkey(): Promise<void> {
   const fromGame = gameActive && !overlayWasVisible;
   const text = fromGame ? await input.copyHoveredItemText() : await readClipboardSafe();
   if (!overlayWasVisible) windows.showOverlay();
-  else if (gameActive) windows.focusOverlay();
   await windows.waitForOverlayReady(2500);
   windows.getOverlayWindow()?.webContents.send('overlay:lookup-item', {
     text,
@@ -211,40 +199,9 @@ async function lookupHotkey(): Promise<void> {
   });
 }
 
-/** Built-in hideout teleport (/hideout) - does not depend on Toolbox macros. */
+/** Built-in hideout teleport (/hideout) — does not depend on Toolbox macros. */
 function hideoutHotkey(): void {
   void input.sendChatText('/hideout', { fromHotkey: true });
-}
-
-const MODIFIER_KEYCODES = new Set<number>([
-  UiohookKey.Ctrl,
-  UiohookKey.CtrlRight,
-  UiohookKey.Alt,
-  UiohookKey.AltRight,
-  UiohookKey.Shift,
-  UiohookKey.ShiftRight,
-  UiohookKey.Meta,
-  UiohookKey.MetaRight,
-]);
-
-/**
- * Ctrl+D opens the overlay without taking focus from the game. When the user
- * goes back to playing while that overlay is unfocused, the next game click or
- * ordinary key press hides it again (the old close-on-blur feel) without
- * swallowing the click/key that was meant for the game. Modifier hotkeys and
- * overlay interactions are ignored; locked overlays stay pinned.
- */
-function registerOverlayGameInputDismiss(): void {
-  uIOhook.on('mousedown', () => {
-    if (!gameActive || !windows.isOverlayVisible()) return;
-    windows.handleGameInput();
-  });
-  uIOhook.on('keydown', (event) => {
-    if (!gameActive || !windows.isOverlayVisible()) return;
-    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-    if (MODIFIER_KEYCODES.has(event.keycode)) return;
-    windows.handleGameInput();
-  });
 }
 
 // ───────────────────────────── IPC ─────────────────────────────
@@ -277,8 +234,8 @@ function setupIpc(): void {
     logFound: logStatus.found,
   }));
 
-  ipcMain.handle('overlay:show', (_event, options: { activate?: boolean } | undefined) => {
-    windows.showOverlay({ activate: options?.activate !== false });
+  ipcMain.handle('overlay:show', () => {
+    windows.showOverlay();
     return true;
   });
   ipcMain.handle('overlay:hide', () => {
@@ -287,10 +244,6 @@ function setupIpc(): void {
   });
   ipcMain.handle('overlay:lock', (_event, locked: unknown) => {
     windows.setOverlayLocked(Boolean(locked));
-    return true;
-  });
-  ipcMain.handle('overlay:set-click-through', (_event, clickThrough: unknown) => {
-    windows.setOverlayClickThrough(Boolean(clickThrough));
     return true;
   });
   ipcMain.handle('trade-overlay:show', () => {
@@ -436,7 +389,6 @@ if (!gotLock) {
 
     try {
       uIOhook.start();
-      registerOverlayGameInputDismiss();
     } catch (error) {
       console.warn('[keys] uiohook failed to start; macros will fall back to clipboard copy.', error);
     }

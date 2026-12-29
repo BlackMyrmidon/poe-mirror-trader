@@ -28,8 +28,7 @@ export interface DesktopBridge {
   travelToHideout: (game: GameId, listingId: string) => Promise<TravelResult>;
   hideOverlay: () => void;
   setOverlayLocked: (locked: boolean) => Promise<boolean>;
-  setOverlayClickThrough: (clickThrough: boolean) => Promise<boolean>;
-  openOverlay: (options?: { activate?: boolean }) => void;
+  openOverlay: () => void;
   openTradeOverlay: () => Promise<boolean>;
   showTradeOverlayInactive: () => Promise<boolean>;
   hideTradeOverlay: () => Promise<boolean>;

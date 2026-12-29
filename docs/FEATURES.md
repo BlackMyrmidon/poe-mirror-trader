@@ -154,7 +154,7 @@ A separate always-on-top overlay window handles manual in-person trade requests 
   - Ticking a previously excluded affix fills a minimum from the active/current tolerance (85% fallback) if its boxes are empty; pseudo sums restore their rolled value and derived pseudo thresholds restore their calculated value; pseudo filters can be included or excluded like explicit mods.
   - **Watch** is disabled while edits are unapplied, so a live search always reflects the ranges shown. Retrying a failed search keeps the edited ranges instead of resetting them.
   - Overlay searches always use an affix-capable profile: if the default profile in Settings is *Crafting Base*, the overlay falls back to *Quick Price* so the range editor is available.
-- **Alerts:** active overlay watches and their feed.
+- **Alerts:** active overlay watches and their feed. Stopping a watch keeps its hits visible; a small **Clear alerts** button removes the alert listings and stopped watches (active watches restart their hit count at 0). When no active watch remains, the pane shows an empty-state prompt to start a new one.
 - **Trades:** active whispers for the current league with Invite / Hideout / Trade / Sold / Decline actions. Overlay and dashboard tracker state stay in sync via localStorage events.
 - **Tools:** quick currency converter, stopwatch, quick macro buttons, and a shortcut to open the matching full-app view.
 - The overlay is a separate transparent, frameless, always-on-top window positioned along the right edge of the display under the cursor. It hides when it loses focus (configurable). The renderer never receives Node access.

@@ -255,6 +255,15 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     }
   }, []);
 
+  const clearAlerts = useCallback(() => {
+    for (const watch of watchesRef.current) {
+      if (watch.error) watch.es?.close();
+    }
+    setHits([]);
+    setWatchMessage('');
+    setWatches((prev) => prev.filter((w) => !w.error).map((w) => ({ ...w, hits: 0 })));
+  }, []);
+
   useEffect(
     () => () => {
       for (const watch of watchesRef.current) {
@@ -1213,7 +1222,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
               {(
                 [
                   ['price', 'Price', Activity, 0],
-                  ['alerts', 'Alerts', BellRing, activeWatches.length ? hits.length : 0],
+                  ['alerts', 'Alerts', BellRing, hits.length],
                   ['trades', 'Trades', HandCoins, activeOffers.length],
                   ['tools', 'Tools', Wrench, 0],
                 ] as Array<[HudTab, string, typeof Activity, number]>
@@ -1620,6 +1629,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                   onStopWatch={(id) => void stopWatch(id)}
                   onGoToPrice={() => setTab('price')}
                   onWhisper={(listing) => void whisperListing(listing)}
+                  onClearAlerts={clearAlerts}
                 />
               )}
 

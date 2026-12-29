@@ -23,7 +23,7 @@ Windows 10/11 is the primary desktop target. Live trade prices and exchange rate
 
 1. **Launch PoE Mirror Trader** and pick your game and league in the top bar.
 2. **In Path of Exile**, hover an item and press **`Ctrl + D`**.
-   - The overlay opens with the price check **without taking focus from the game**, so you can keep playing or Ctrl+click items (such as selling to an open vendor) on the first click. The next click or ordinary key press back in the game hides it again automatically, just like the old hide-on-blur behavior. Click the HUD when you want to interact with it, or press `Shift + Space` to toggle it. Or copy an item with `Ctrl + C` and paste it into **Price Check → Edit text**.
+   - The overlay opens with the price check. Or copy an item with `Ctrl + C` and paste it into **Price Check → Edit text**.
 3. **Read the estimate and listings**. Press **Whisper** to message a seller, **Travel** to go to an Instant Buyout seller's hideout (optional sign-in), or **Seller** to open that seller on the official trade site.
 4. **Keep the overlay handy**: `Shift + Space` toggles it. Closing the dashboard hides the app to the system tray.
 
@@ -71,7 +71,7 @@ Compact overlay with **Price / Alerts / Trades / Tools** tabs:
 - **Trades:** handle incoming buyer whispers from the overlay (Invite, Hideout, Trade, Sold, Decline).
 - **Tools:** quick currency converter, stopwatch and macros.
 - **Keyboard:** `↑` / `↓` highlight a listing, `Enter` triggers its primary action (Whisper / Travel / Seller).
-- **Header controls:** collapse/expand the HUD and **lock** it open. Locking keeps the overlay visible when you click elsewhere, but you can still use it normally; click the lock again to unlock. Hiding the overlay resets the lock.
+- **Header controls:** collapse/expand the HUD and **pin** it open (lock icon). Pinning keeps the overlay visible when you click away, but you can still use it normally; click the pin again to unpin. Hiding the overlay resets the pin, so it never keeps the overlay stuck open across openings.
 - **Appearance (Settings → General):** opacity (60–100%), scale (85–115%) and **Start overlay collapsed**.
 
 ### Trade Requests Overlay

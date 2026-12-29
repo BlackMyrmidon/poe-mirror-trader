@@ -214,12 +214,15 @@ html.trade-overlay-window--desktop .trade-overlay-root {
 }
 
 .trade-overlay__list {
+  flex: 0 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 7px;
   padding: 8px;
   max-height: 420px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .trade-overlay__empty {
@@ -247,6 +250,8 @@ html.trade-overlay-window--desktop .trade-overlay-root {
 }
 
 .trade-request {
+  /* Never shrink request cards to fit the capped list; the list scrolls instead. */
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 5px;

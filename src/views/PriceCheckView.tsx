@@ -114,7 +114,7 @@ export function PriceCheckView() {
     }
   };
 
-  const activeOverviewForCurrency = activeOverview;
+  const activeOverviewForCurrency = pc.currencyOverview ?? activeOverview;
 
   return (
     <div className="price-check-view">
@@ -172,7 +172,7 @@ export function PriceCheckView() {
             error={pc.error}
             estimate={pc.estimate}
             overview={activeOverviewForCurrency}
-            overviewLoading={app.overviewLoading}
+            overviewLoading={app.overviewLoading || pc.currencyLookupLoading}
             overviewError={app.overviewError}
             exchangeItem={pc.exchangeItem}
             checkingCurrency={pc.checkingCurrency}

@@ -21,6 +21,7 @@ import { applyFilterUpdate, buildStatFilters } from '../core/stats';
 import { buildTradeQuery } from '../core/tradeQuery';
 import type {
   ExchangeItem,
+  ExchangeOverview,
   GameId,
   ListingAge,
   ListingType,
@@ -33,6 +34,7 @@ import type {
   UnmatchedMod,
 } from '../core/types';
 import { api } from '../lib/api';
+import { findExchangeForItem } from '../lib/currencyExchange';
 import { recordPriceHistory, type PriceCheckHistoryEntry } from '../lib/history';
 import { useApp } from './AppContext';
 import { useToast } from './ToastContext';
@@ -57,6 +59,9 @@ interface PriceCheckContextValue {
   priced: PricedListing[];
   estimate: PriceEstimate | null;
   exchangeItem: ExchangeItem | null;
+  /** Overview used for a currency item (can come from an extra exchange category feed). */
+  currencyOverview: ExchangeOverview | null;
+  currencyLookupLoading: boolean;
   total: number | null;
   queryId: string | null;
   tradeUrl: string | null;
@@ -155,6 +160,12 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
   const [rateLimit, setRateLimit] = useState<RateLimitInfo | undefined>(undefined);
   const [isDirty, setIsDirty] = useState(false);
   const [fetchedCount, setFetchedCount] = useState(0);
+  const [extraExchange, setExtraExchange] = useState<{
+    key: string;
+    overview: ExchangeOverview;
+    item: ExchangeItem;
+  } | null>(null);
+  const [currencyLookupLoading, setCurrencyLookupLoading] = useState(false);
 
   const parsedRef = useRef<ParsedItem | null>(null);
   const filtersRef = useRef<StatFilter[]>([]);
@@ -186,31 +197,71 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
   }, [parsed, overview]);
 
   const displayCurrency = parsed ? displayCurrencyFor(parsed.game) : displayCurrencyFor(game);
+  const checkingCurrency = Boolean(parsed && (parsed.rarity === 'currency' || parsed.category === 'currency'));
+  const currencyKey = parsed && checkingCurrency ? `${parsed.game}:${leagueFor(parsed.game)}:${parsed.rawText}` : null;
+  const extraForItem = extraExchange && extraExchange.key === currencyKey ? extraExchange : null;
+  const currencyOverview = extraForItem?.overview ?? activeOverview;
 
   const priced = useMemo(
     () => priceListings(rawListings, activeOverview, displayCurrency),
     [rawListings, activeOverview, displayCurrency],
   );
 
-  const checkingCurrency = Boolean(parsed && (parsed.rarity === 'currency' || parsed.category === 'currency'));
-
   const exchangeItem = useMemo(() => {
-    if (!parsed || !checkingCurrency || !activeOverview) return null;
-    return findExchangeMatch(activeOverview, parsed.baseType) ?? null;
-  }, [parsed, checkingCurrency, activeOverview]);
+    if (!parsed || !checkingCurrency) return null;
+    if (activeOverview) {
+      const baseMatch =
+        findExchangeMatch(activeOverview, parsed.baseType) ??
+        (parsed.name ? findExchangeMatch(activeOverview, parsed.name) : undefined);
+      if (baseMatch) return baseMatch;
+    }
+    return extraForItem?.item ?? null;
+  }, [parsed, checkingCurrency, activeOverview, extraForItem]);
+
+  useEffect(() => {
+    if (!parsed || !checkingCurrency) {
+      setExtraExchange(null);
+      setCurrencyLookupLoading(false);
+      return;
+    }
+    if (exchangeItem) {
+      setExtraExchange(null);
+      setCurrencyLookupLoading(false);
+      return;
+    }
+    const key = `${parsed.game}:${leagueFor(parsed.game)}:${parsed.rawText}`;
+    let cancelled = false;
+    setCurrencyLookupLoading(true);
+    void findExchangeForItem(parsed, leagueFor(parsed.game), activeOverview)
+      .then((result) => {
+        if (cancelled) return;
+        setExtraExchange(result ? { key, overview: result.overview, item: result.item } : null);
+      })
+      .catch(() => {
+        if (!cancelled) setExtraExchange(null);
+      })
+      .finally(() => {
+        if (!cancelled) setCurrencyLookupLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // exchangeItem distinguishes a base Currency match from an extra-category lookup.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parsed, checkingCurrency, activeOverview, leagueFor]);
 
   const estimate = useMemo<PriceEstimate | null>(() => {
     if (!parsed) return null;
     if (checkingCurrency) {
-      if (exchangeItem && activeOverview) {
-        return estimateFromExchange(exchangeItem, activeOverview, displayCurrency, parsed.stackSize?.current ?? 1);
+      if (exchangeItem && currencyOverview) {
+        return estimateFromExchange(exchangeItem, currencyOverview, displayCurrency, parsed.stackSize?.current ?? 1);
       }
       return null;
     }
     if (!activeOverview || !priced.length) return null;
     const base = estimateFromListings(priced, displayCurrency, filters);
     return base ? withDisplayValues(base, activeOverview) : null;
-  }, [parsed, checkingCurrency, exchangeItem, activeOverview, displayCurrency, priced, filters]);
+  }, [parsed, checkingCurrency, exchangeItem, currencyOverview, activeOverview, displayCurrency, priced, filters]);
 
   const recordSearchHistory = useCallback(
     (
@@ -667,6 +718,8 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       priced,
       estimate,
       exchangeItem,
+      currencyOverview,
+      currencyLookupLoading,
       total,
       queryId,
       tradeUrl,
@@ -704,6 +757,8 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       priced,
       estimate,
       exchangeItem,
+      currencyOverview,
+      currencyLookupLoading,
       total,
       queryId,
       tradeUrl,

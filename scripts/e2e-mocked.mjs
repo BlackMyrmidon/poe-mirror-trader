@@ -82,6 +82,17 @@ Item Level: 80
 { Prefix Modifier "Virile" (Tier: 5) - Life }
 +98(90-99) to maximum Life`;
 
+const LAVISH_WOMBGIFT = `Item Class: Wombgifts
+Rarity: Currency
+Lavish Wombgift
+--------
+Item Level: 78
+Requires 327 Hiveblood
+--------
+Can grow into a Currency item on the Genesis Tree
+--------
+Place this item into the currency womb on the Genesis Tree. Right click to retrieve from the Genesis Tree.`;
+
 const PERFECT_ESSENCE_OF_BATTLE = `Item Class: Stackable Currency
 Rarity: Currency
 Perfect Essence of Battle
@@ -713,6 +724,20 @@ try {
       /Perfect Essence of Battle/i.test(essenceResultsText) &&
       !/Not on the Currency Exchange/.test(essenceEstimateText),
     'Perfect Essence of Battle loads its rate from the Essences exchange category',
+  );
+
+  await page.getByRole('button', { name: /Edit text/ }).click();
+  await page.locator('.paste-box textarea').fill(LAVISH_WOMBGIFT);
+  await page.getByRole('button', { name: /^Check item$/ }).click();
+  await page.waitForTimeout(900);
+  const wombQuery = searches.at(-1)?.body?.query?.query;
+  const wombTypeFilters = wombQuery?.filters?.type_filters?.filters;
+  assert(
+    wombQuery?.type === 'Lavish Wombgift' &&
+      wombTypeFilters?.category?.option === 'wombgift' &&
+      wombTypeFilters?.category?.option !== 'currency' &&
+      !/Not on the Currency Exchange/.test(await page.locator('.estimate-panel').innerText()),
+    'Lavish Wombgift is priced from trade listings (category wombgift) instead of showing an exchange-rate error',
   );
 
   console.log('General item class lookup and unchecked implicits');

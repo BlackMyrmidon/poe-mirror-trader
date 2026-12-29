@@ -6,6 +6,7 @@ import {
   normalizeTradePriceCurrency,
   tradeWebUrl,
 } from '../core/constants';
+import { isExchangeCurrencyItem } from '../core/currency';
 import { findExchangeMatch } from '../core/format';
 import { parseItem } from '../core/itemParser';
 import {
@@ -197,7 +198,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
   }, [parsed, overview]);
 
   const displayCurrency = parsed ? displayCurrencyFor(parsed.game) : displayCurrencyFor(game);
-  const checkingCurrency = Boolean(parsed && (parsed.rarity === 'currency' || parsed.category === 'currency'));
+  const checkingCurrency = Boolean(parsed && isExchangeCurrencyItem(parsed));
   const currencyKey = parsed && checkingCurrency ? `${parsed.game}:${leagueFor(parsed.game)}:${parsed.rawText}` : null;
   const extraForItem = extraExchange && extraExchange.key === currencyKey ? extraExchange : null;
   const currencyOverview = extraForItem?.overview ?? activeOverview;
@@ -274,7 +275,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       totalCount: number,
       consolidate: boolean,
     ) => {
-      if (item.rarity === 'currency' || item.category === 'currency') return;
+      if (isExchangeCurrencyItem(item)) return;
       const currentApp = appRef.current;
       const ov = currentApp.overview && currentApp.overview.game === item.game ? currentApp.overview : null;
       const disp = currentApp.displayCurrencyFor(item.game);
@@ -330,7 +331,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       token: number,
       history: { record: boolean; consolidate: boolean } = { record: true, consolidate: true },
     ) => {
-      if (item.rarity === 'currency' || item.category === 'currency') {
+      if (isExchangeCurrencyItem(item)) {
         setIsDirty(false);
         setStage('done');
         return;
@@ -549,7 +550,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       if ((target?.derived || target?.openAffix) && typeof patch.enabled === 'boolean') {
         setIsDirty(false);
         const item = parsedRef.current;
-        if (item && item.rarity !== 'currency' && item.category !== 'currency') {
+        if (item && !isExchangeCurrencyItem(item)) {
           const token = ++runToken.current;
           void runSearchInternal(item, next, profileRef.current, listingTypeRef.current, listingAgeRef.current, token);
         }
@@ -605,7 +606,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       setPriceMin(cleanMin);
       setPriceMax(cleanMax);
       setPriceCurrency(nextCurrency);
-      if (!item || item.rarity === 'currency' || item.category === 'currency') return;
+      if (!item || isExchangeCurrencyItem(item)) return;
       const token = ++runToken.current;
       await runSearchInternal(
         item,
@@ -664,7 +665,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
   const retry = useCallback(() => {
     const item = parsedRef.current;
     if (!item) return;
-    if (error && item.mods.length === 0 && item.rarity !== 'currency') {
+    if (error && item.mods.length === 0 && !isExchangeCurrencyItem(item)) {
       void checkItem(rawText, { profile: profileRef.current });
       return;
     }
@@ -692,7 +693,7 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
     prevTradeLoggedIn.current = loggedIn;
     if (!loggedIn || was) return;
     const item = parsedRef.current;
-    if (item && item.rarity !== 'currency' && item.category !== 'currency') {
+    if (item && !isExchangeCurrencyItem(item)) {
       void runSearch();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

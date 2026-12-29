@@ -43,6 +43,32 @@ Requires: Level 61, 48 Str, 48 Int
 --------
 Item Level: 80`;
 
+const MAGIC_GATHERING_WINDS_COIN = `Item Class: Coin
+Rarity: Magic
+ Prospero's Coin - Gathering Winds
+--------
+Item Level: 79
+--------
+{ Prefix Modifier "" (Tier: 1) — Ailment }
+22(14-25)% increased Duration of Damaging Ailments on Enemies
+{ Suffix Modifier "- Gathering Winds" (Tier: 1) }
+Gain 1 Tailwind when you enter Stealth
+--------
+Corrupted`;
+
+const MAGIC_WILDWOOD_COIN = `Item Class: Coin
+Rarity: Magic
+ Prospero's Coin - Wildwood Persistence
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "" (Tier: 1) — Damage, Ailment }
+20(14-25)% increased Magnitude of Ailments you inflict
+{ Suffix Modifier "- Wildwood Persistence" (Tier: 1) — Physical, Ailment }
+Corrupted Blood cannot be inflicted on you — Unscalable Value
+--------
+Corrupted`;
+
 let passed = 0;
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -148,7 +174,19 @@ await page.route('**/api/trade/stats*', (route) =>
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({
-      stats: [{ id: 'explicit.stat_physical_damage', text: '#% increased Physical Damage', type: 'explicit' }],
+      stats: [
+        { id: 'explicit.stat_physical_damage', text: '#% increased Physical Damage', type: 'explicit' },
+        {
+          id: 'explicit.stat_1829102168',
+          text: '#% increased Duration of Damaging Ailments on Enemies',
+          type: 'explicit',
+        },
+        { id: 'explicit.stat_3863309166', text: 'Gain # Tailwind when you enter Stealth', type: 'explicit' },
+        { id: 'explicit.stat_1303248024', text: '#% increased Magnitude of Ailments you inflict', type: 'explicit' },
+        { id: 'explicit.stat_1658498488', text: 'Corrupted Blood cannot be inflicted on you', type: 'explicit' },
+        { id: 'pseudo.pseudo_number_of_empty_prefix_mods', text: '# Empty Prefix Modifiers', type: 'pseudo' },
+        { id: 'pseudo.pseudo_number_of_empty_suffix_mods', text: '# Empty Suffix Modifiers', type: 'pseudo' },
+      ],
     }),
   }),
 );
@@ -161,6 +199,7 @@ await page.route('**/api/trade/items*', (route) =>
       baseTypesByGroup: {
         armour: ['Archon Crown'],
         weapon: ['Piercing Crossbow'],
+        accessory: ["Prospero's Coin"],
         gem: ['Convalescence'],
       },
     }),
@@ -265,6 +304,41 @@ try {
   assert(
     (await page.locator('.estimate-main').innerText()).includes('chaos'),
     'adaptive currency shows small estimate in chaos',
+  );
+
+  console.log('Open prefix/suffix filters');
+  const openAffixRows = await page.locator('.filter-row.is-open-affix').evaluateAll((rows) =>
+    rows.map((row) => ({
+      text: row.querySelector('.filter-row__text')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      checked: Boolean(row.querySelector('input[type=checkbox]')?.checked),
+      min: row.querySelector('input[type=number]')?.value,
+    })),
+  );
+  assert(
+    openAffixRows.length === 2 &&
+      openAffixRows.every((row) => !row.checked && row.min === '1') &&
+      openAffixRows[0].text.includes('Empty Prefix Modifiers') &&
+      openAffixRows[1].text.includes('Empty Suffix Modifiers'),
+    'open prefix and suffix filters are listed at the bottom, off by default with min 1',
+  );
+  const openPrefixRow = page.locator('.filter-row.is-open-affix').filter({ hasText: 'Empty Prefix Modifiers' });
+  const searchesBeforeOpen = searches.length;
+  await openPrefixRow.locator('input[type=checkbox]').check();
+  await page.waitForTimeout(500);
+  const openPrefixSearch = searches
+    .at(-1)
+    ?.body?.query?.query?.stats?.[0]?.filters?.find((f) => f.id === 'pseudo.pseudo_number_of_empty_prefix_mods');
+  assert(
+    searches.length === searchesBeforeOpen + 1 && openPrefixSearch?.value?.min === 1,
+    'ticking Empty Prefix Modifiers immediately searches for at least 1 open prefix',
+  );
+  await openPrefixRow.locator('input[type=checkbox]').uncheck();
+  await page.waitForTimeout(500);
+  assert(
+    !(searches.at(-1)?.body?.query?.query?.stats?.[0]?.filters || []).some(
+      (f) => f.id === 'pseudo.pseudo_number_of_empty_prefix_mods',
+    ),
+    'unticking Empty Prefix Modifiers removes it from the search immediately',
   );
 
   console.log('Affix metadata flyout');
@@ -489,6 +563,56 @@ try {
       archonSellerQuery?.stats?.[0]?.filters?.length === 0,
     'Instant Buyout Seller link shows the seller’s Magic helmets (category + rarity) rather than their whole shop',
   );
+
+  console.log('Magic Coin auto-selected suffix');
+  await page.getByRole('button', { name: /Edit text/ }).click();
+  await page.locator('.paste-box textarea').fill(MAGIC_GATHERING_WINDS_COIN);
+  await page.getByRole('button', { name: /^Check item$/ }).click();
+  await page.waitForTimeout(800);
+  const coinRows = await page.evaluate(() =>
+    [...document.querySelectorAll('.filter-row')].map((row) => ({
+      text: row.querySelector('.filter-row__text')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      checked: Boolean(row.querySelector('input[type=checkbox]')?.checked),
+    })),
+  );
+  const coinPrefix = coinRows.find((row) => row.text.includes('Duration of Damaging Ailments'));
+  const coinSuffix = coinRows.find((row) => row.text.includes('Tailwind when you enter Stealth'));
+  assert(
+    Boolean(coinPrefix?.checked && coinSuffix?.checked),
+    'Magic Prospero’s Coin selects both its prefix and Tailwind suffix on first lookup',
+  );
+  const coinQueryStats = searches.at(-1)?.body?.query?.query?.stats?.[0]?.filters?.map((f) => f.id) || [];
+  assert(
+    coinQueryStats.includes('explicit.stat_1829102168') && coinQueryStats.includes('explicit.stat_3863309166'),
+    'Magic Coin initial search sends both prefix and suffix stat filters',
+  );
+
+  console.log('Magic Coin Unscalable Value suffix');
+  await page.getByRole('button', { name: /Edit text/ }).click();
+  await page.locator('.paste-box textarea').fill(MAGIC_WILDWOOD_COIN);
+  await page.getByRole('button', { name: /^Check item$/ }).click();
+  await page.waitForTimeout(800);
+  const wildwoodRows = await page.evaluate(() =>
+    [...document.querySelectorAll('.filter-row')].map((row) => ({
+      text: row.querySelector('.filter-row__text')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      checked: Boolean(row.querySelector('input[type=checkbox]')?.checked),
+    })),
+  );
+  const wildwoodPrefix = wildwoodRows.find((row) => row.text.includes('Magnitude of Ailments'));
+  const wildwoodSuffix = wildwoodRows.find((row) => row.text.includes('Corrupted Blood cannot be inflicted'));
+  assert(
+    Boolean(wildwoodPrefix?.checked && wildwoodSuffix?.checked),
+    'Wildwood Persistence Coin lists and selects the Corrupted Blood suffix without the display annotation',
+  );
+  assert(
+    !wildwoodSuffix?.text.includes('Unscalable Value'),
+    'Unscalable Value annotation is stripped from the filter row',
+  );
+  const wildwoodStats = searches.at(-1)?.body?.query?.query?.stats?.[0]?.filters?.map((f) => f.id) || [];
+  assert(
+    wildwoodStats.includes('explicit.stat_1303248024') && wildwoodStats.includes('explicit.stat_1658498488'),
+    'Wildwood Coin initial search sends both prefix and Corrupted Blood suffix stat filters',
+  );
   await page.getByRole('button', { name: 'Clear price history' }).click();
   await page.getByRole('button', { name: 'Clear all' }).click();
   await page.waitForTimeout(150);
@@ -578,6 +702,18 @@ try {
     'overlay price range sends price option chaos with min 1 and max 5',
   );
   await overlayPriceFilter.getByRole('button', { name: 'Clear price range' }).click();
+  await page.waitForTimeout(500);
+  const hudOpenSuffix = page.locator('.hud-affix.is-open-affix').filter({ hasText: 'Empty Suffix Modifiers' });
+  await hudOpenSuffix.locator('input[type=checkbox]').check();
+  await page.waitForTimeout(500);
+  const hudOpenSuffixStat = searches
+    .at(-1)
+    ?.body?.query?.query?.stats?.[0]?.filters?.find((f) => f.id === 'pseudo.pseudo_number_of_empty_suffix_mods');
+  assert(
+    hudOpenSuffixStat?.value?.min === 1,
+    'overlay Empty Suffix Modifiers toggle immediately searches for at least 1 open suffix',
+  );
+  await hudOpenSuffix.locator('input[type=checkbox]').uncheck();
   await page.waitForTimeout(500);
 
   console.log('Overlay affix metadata flyout');

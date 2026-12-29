@@ -43,6 +43,7 @@ Windows 10/11 is the primary desktop target. Live trade prices and exchange rate
 - **Buyout price range:** optional **min** and **max** fields with the official trade-site price currencies (Divine, Exalted, Chaos, Regal, Vaal, Mirror, etc., plus **Orb Equivalent**). Leave either bound blank for no floor/ceiling; press **Enter** or **Set** to apply, or **Clear** to remove the range.
 - **Affix ranges:** tick or untick modifiers, edit min/max values, use **Within 75% / 80% / 85% / 90% / 100%** shortcuts, and click the small arrow on any affix to see its metadata (type, tier, affix name, roll range, pseudo contributors or derived formula).
 - **Optional PSEUDO thresholds:** Physical DPS, Elemental DPS, Armour, Evasion Rating, Energy Shield, Runic Ward (PoE 2), Spirit (PoE 2) and Chance to Block. They start off; ticking one fills its calculated value into the min box and searches immediately.
+- **Open prefix / open suffix:** optional **Empty Prefix Modifiers** and **Empty Suffix Modifiers** filters at the bottom of the modifier list, off by default. Tick one to search immediately for listings with at least `1` empty prefix/suffix slot; edit the min box to require `2` or `3`.
 - **Craft of Exile:** copies the advanced item text and opens Craft of Exile for import.
 - **Lookup (`Ctrl + Q`):** copies the hovered item and opens a chooser for its Wiki page, PoE2DB/PoEDB page or class modifiers page.
 - **Open on trade site / Copy link:** opens the exact search on the official trade site.

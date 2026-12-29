@@ -95,19 +95,24 @@ export function HudAffixRanges({
                 ? 'PSEUDO'
                 : (filter.tier ?? (filter.kind !== 'explicit' ? (KIND_LABEL[filter.kind] ?? filter.kind) : null));
               const noValue = filter.value == null;
-              const rolled =
-                filter.value == null
+              const rolled = filter.openAffix
+                ? `at least ${filter.min ?? 1} empty ${filter.openAffix} modifier(s)`
+                : filter.value == null
                   ? 'no numeric roll'
                   : filter.pseudo
                     ? `rolled sum ${filter.value}`
                     : `rolled ${filter.value}`;
               const title = filter.derived
-                ? `${filter.text} — calculated ${filter.value != null ? formatDerivedValue(filter.value) : '—'} from ${filter.contributors?.join(' ') ?? 'item properties'}. The min box previews the exact calculated value; ticking this row searches with it immediately. Edit min / max or use the Within chips to adjust. ${
+                ? `${filter.text} - calculated ${filter.value != null ? formatDerivedValue(filter.value) : '-'} from ${filter.contributors?.join(' ') ?? 'item properties'}. The min box previews the exact calculated value; ticking this row searches with it immediately. Edit min / max or use the Within chips to adjust. ${
                     filter.enabled ? 'Included' : 'Excluded'
                   }.`
-                : `${filter.text} — ${rolled}. ${
-                    filter.enabled ? 'Included' : 'Excluded'
-                  }; edit min / max, leave a box blank for no limit.`;
+                : filter.openAffix
+                  ? `${filter.text} - ${rolled}. Off by default; ticking this option searches immediately. Edit min / max to require more empty slots. ${
+                      filter.enabled ? 'Included' : 'Excluded'
+                    }.`
+                  : `${filter.text} - ${rolled}. ${
+                      filter.enabled ? 'Included' : 'Excluded'
+                    }; edit min / max, leave a box blank for no limit.`;
               const setBound = (field: 'min' | 'max', raw: string) => {
                 const parsed = parseBound(raw);
                 if (parsed !== null) onUpdate(filter.key, { [field]: parsed });
@@ -121,6 +126,7 @@ export function HudAffixRanges({
                     filter.enabled && 'is-on',
                     filter.pseudo && 'is-pseudo',
                     filter.derived && 'is-derived',
+                    filter.openAffix && 'is-open-affix',
                     expanded && 'is-expanded',
                   )}
                 >

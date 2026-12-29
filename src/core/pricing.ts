@@ -114,8 +114,9 @@ export function estimateFromListings(
     });
 
     for (const filter of modFilters) {
-      // Derived DPS / defence thresholds are not modifiers on a listing.
-      if (filter.derived) continue;
+      // Derived DPS / defence thresholds and empty-slot filters are not
+      // modifiers on a listing.
+      if (filter.derived || filter.openAffix) continue;
       const targets = filter.pseudoCanonicals?.length ? filter.pseudoCanonicals : [filter.canonical];
       const withPrices: number[] = [];
       const withoutPrices: number[] = [];

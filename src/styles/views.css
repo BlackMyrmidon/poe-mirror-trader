@@ -4700,3 +4700,19 @@
   margin: 0 auto 10px;
   font-size: 0.7rem;
 }
+
+/* Open prefix / suffix optional crafting-slot filters stay grayed out until enabled. */
+.filter-row.is-open-affix:not(.is-on) {
+  opacity: 0.55;
+  border-style: dashed;
+  border-color: var(--border);
+}
+.filter-row.is-open-affix:not(.is-on):hover {
+  opacity: 0.8;
+}
+.filter-row.is-open-affix.is-on {
+  opacity: 1;
+}
+.filter-row.is-open-affix:not(.is-on).is-expanded {
+  opacity: 1;
+}

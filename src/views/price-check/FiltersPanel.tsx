@@ -96,10 +96,11 @@ export function FiltersPanel({
 
       <div className="filters-footnote">
         <Info size={12} /> Pseudo filters sum similar modifiers (for example, all elemental resistances). Untick one to
-        search for a specific modifier instead. Physical DPS / Elemental DPS and Armour / Evasion Rating / Energy Shield
-        / Chance to Block options at the bottom are off by default — ticking one fills the min box with its calculated
-        value and searches immediately, updating the trade-site link. Edit min/max freely then press Apply, or use the
-        overlay tolerance chips to loosen the threshold.
+        search for a specific modifier instead. Physical DPS / Elemental DPS, Armour / Evasion Rating / Energy Shield /
+        Chance to Block, and the Empty Prefix / Empty Suffix Modifiers options at the bottom are off by default. Ticking
+        a DPS/defence option fills the min box with its calculated value; ticking Empty Prefix/Suffix keeps the default
+        minimum of 1 empty slot (edit min to 2 or 3 if needed). Both search immediately and update the trade-site link.
+        Edit min/max freely then press Apply, or use the overlay tolerance chips to loosen roll thresholds.
       </div>
     </aside>
   );
@@ -130,6 +131,7 @@ function FilterRow({
         filter.enabled && 'is-on',
         filter.pseudo && 'is-pseudo',
         filter.derived && 'is-derived',
+        filter.openAffix && 'is-open-affix',
         expanded && 'is-expanded',
       )}
     >
@@ -145,7 +147,11 @@ function FilterRow({
               ? filter.enabled
                 ? 'Exclude this threshold and search again'
                 : 'Include this threshold and search immediately'
-              : undefined
+              : filter.openAffix
+                ? filter.enabled
+                  ? 'Exclude this empty-slot filter and search again'
+                  : 'Include this empty-slot filter and search immediately'
+                : undefined
           }
         />
         <div className="filter-row__textwrap">
@@ -153,8 +159,10 @@ function FilterRow({
             className="filter-row__text"
             title={
               filter.derived
-                ? `${filter.text} — ${filter.contributors?.join(' ') ?? 'calculated from item'}`
-                : filter.text
+                ? `${filter.text} - ${filter.contributors?.join(' ') ?? 'calculated from item'}`
+                : filter.openAffix
+                  ? `${filter.text} - filters listings with at least ${filter.min ?? 1} empty ${filter.openAffix} modifier(s). Off by default; tick to include and search immediately.`
+                  : filter.text
             }
           >
             {filter.pseudo && <span className="tag tag--pseudo">PSEUDO</span>}
@@ -223,7 +231,7 @@ function FilterRow({
               title="Maximum value (right-click to clear)"
             />
           </label>
-          {!filter.derived && (
+          {!filter.derived && !filter.openAffix && (
             <span
               className="filter-row__weight"
               title={`Priority weight: ${Math.round(filter.weight)} (used to pick the default filters)`}

@@ -124,6 +124,11 @@ export interface StatFilter {
    * until the user enables them.
    */
   derived?: boolean;
+  /**
+   * Opt-in crafting-slot filter using the official "Empty Prefix/Suffix
+   * Modifiers" pseudo stat. Off by default; ticking one searches immediately.
+   */
+  openAffix?: 'prefix' | 'suffix';
   /** Trade filter group and id used instead of stats for derived equipment filters. */
   tradeGroup?: 'equipment_filters' | 'weapon_filters' | 'armour_filters';
   tradeFilterId?: 'dps' | 'pdps' | 'edps' | 'ar' | 'ev' | 'es' | 'ward' | 'spirit' | 'block';

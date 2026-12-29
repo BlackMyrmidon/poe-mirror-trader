@@ -1,7 +1,7 @@
 import { app, clipboard, ipcMain, shell } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
-import { uIOhook } from 'uiohook-napi';
+import { uIOhook, UiohookKey } from 'uiohook-napi';
 import { startPoeMirrorTraderServer } from '../server/standalone';
 import { ClientLogWatcher, type LogStatus } from './clientLog';
 import { createGameWatcher } from './gameWatcher';
@@ -24,6 +24,7 @@ interface HostConfig {
   clientLogPath: string;
   autoDetectLog: boolean;
   closeOverlayOnBlur: boolean;
+  overlayLocked: boolean;
   tradeOverlayBounds?: { x: number; y: number };
 }
 
@@ -36,6 +37,7 @@ const DEFAULT_CONFIG: HostConfig = {
   clientLogPath: '',
   autoDetectLog: true,
   closeOverlayOnBlur: true,
+  overlayLocked: false,
 };
 
 let hostConfig: HostConfig = { ...DEFAULT_CONFIG };
@@ -127,6 +129,11 @@ const windows = createWindowManager({
     hostConfig.tradeOverlayBounds = { x: Math.round(bounds.x), y: Math.round(bounds.y) };
     saveConfig();
   },
+  getOverlayLocked: () => Boolean(hostConfig.overlayLocked),
+  saveOverlayLocked: (locked) => {
+    hostConfig.overlayLocked = locked;
+    saveConfig();
+  },
 });
 
 const input = createInputService({
@@ -204,9 +211,40 @@ async function lookupHotkey(): Promise<void> {
   });
 }
 
-/** Built-in hideout teleport (/hideout) — does not depend on Toolbox macros. */
+/** Built-in hideout teleport (/hideout) - does not depend on Toolbox macros. */
 function hideoutHotkey(): void {
   void input.sendChatText('/hideout', { fromHotkey: true });
+}
+
+const MODIFIER_KEYCODES = new Set<number>([
+  UiohookKey.Ctrl,
+  UiohookKey.CtrlRight,
+  UiohookKey.Alt,
+  UiohookKey.AltRight,
+  UiohookKey.Shift,
+  UiohookKey.ShiftRight,
+  UiohookKey.Meta,
+  UiohookKey.MetaRight,
+]);
+
+/**
+ * Ctrl+D opens the overlay without taking focus from the game. When the user
+ * goes back to playing while that overlay is unfocused, the next game click or
+ * ordinary key press hides it again (the old close-on-blur feel) without
+ * swallowing the click/key that was meant for the game. Modifier hotkeys and
+ * overlay interactions are ignored; locked overlays stay pinned.
+ */
+function registerOverlayGameInputDismiss(): void {
+  uIOhook.on('mousedown', () => {
+    if (!gameActive || !windows.isOverlayVisible()) return;
+    windows.handleGameInput();
+  });
+  uIOhook.on('keydown', (event) => {
+    if (!gameActive || !windows.isOverlayVisible()) return;
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    if (MODIFIER_KEYCODES.has(event.keycode)) return;
+    windows.handleGameInput();
+  });
 }
 
 // ───────────────────────────── IPC ─────────────────────────────
@@ -398,6 +436,7 @@ if (!gotLock) {
 
     try {
       uIOhook.start();
+      registerOverlayGameInputDismiss();
     } catch (error) {
       console.warn('[keys] uiohook failed to start; macros will fall back to clipboard copy.', error);
     }

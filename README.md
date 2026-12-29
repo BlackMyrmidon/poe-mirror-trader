@@ -23,7 +23,7 @@ Windows 10/11 is the primary desktop target. Live trade prices and exchange rate
 
 1. **Launch PoE Mirror Trader** and pick your game and league in the top bar.
 2. **In Path of Exile**, hover an item and press **`Ctrl + D`**.
-   - The overlay opens with the price check **without taking focus from the game**, so you can keep playing or Ctrl+click items (such as selling to an open vendor) immediately. Click the HUD when you want to interact with it, or press `Shift + Space` to toggle it. Or copy an item with `Ctrl + C` and paste it into **Price Check → Edit text**.
+   - The overlay opens with the price check **without taking focus from the game**, so you can keep playing or Ctrl+click items (such as selling to an open vendor) on the first click. The next click or ordinary key press back in the game hides it again automatically, just like the old hide-on-blur behavior. Click the HUD when you want to interact with it, or press `Shift + Space` to toggle it. Or copy an item with `Ctrl + C` and paste it into **Price Check → Edit text**.
 3. **Read the estimate and listings**. Press **Whisper** to message a seller, **Travel** to go to an Instant Buyout seller's hideout (optional sign-in), or **Seller** to open that seller on the official trade site.
 4. **Keep the overlay handy**: `Shift + Space` toggles it. Closing the dashboard hides the app to the system tray.
 

@@ -182,6 +182,27 @@ try {
       return Boolean(win?.isVisible());
     });
     assert(tradeVisible, 'trade overlay window opens from the desktop bridge');
+    const dotWindow = await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('tradeOverlay=1'));
+      const b = win?.getBounds();
+      return { width: b?.width ?? 0, height: b?.height ?? 0 };
+    });
+    const dotButton = await tradePage.locator('.trade-overlay__dot').count();
+    assert(
+      dotButton === 1 && dotWindow.width <= 50 && dotWindow.height <= 50,
+      'empty trade overlay opens as a compact dot window by default',
+    );
+    await tradePage.locator('.trade-overlay__dot').click();
+    await dash.waitForTimeout(500);
+    const expandedWindow = await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('tradeOverlay=1'));
+      const b = win?.getBounds();
+      return { width: b?.width ?? 0, height: b?.height ?? 0 };
+    });
+    assert(
+      expandedWindow.width >= 380 && (await tradePage.locator('.trade-overlay__card').count()) === 1,
+      'clicking the dot expands the full trade overlay window',
+    );
     await tradePage.getByRole('button', { name: 'Lock trade overlay position' }).click();
     await dash.waitForTimeout(350);
     const tradeLocked = await app.evaluate(({ BrowserWindow }) => {

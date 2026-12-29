@@ -7,6 +7,7 @@ const OVERLAY_WIDTH = 620;
 /** Width of the separate, movable in-person trade requests overlay. */
 const TRADE_OVERLAY_WIDTH = 392;
 const TRADE_OVERLAY_DEFAULT_HEIGHT = 360;
+const TRADE_OVERLAY_DOT_SIZE = 42;
 
 export interface WindowManagerDeps {
   /** Base URL of the local UI (Vite dev server or embedded server). */
@@ -44,7 +45,7 @@ export interface WindowManager {
   hideTradeOverlay: () => void;
   toggleTradeOverlay: () => void;
   setTradeOverlayLocked: (locked: boolean) => void;
-  resizeTradeOverlay: (height: number) => void;
+  resizeTradeOverlay: (width: number, height: number) => void;
   getTradeOverlayWindow: () => BrowserWindow | null;
   isTradeOverlayVisible: () => boolean;
   hasTray: () => boolean;
@@ -332,17 +333,28 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     deps.broadcast('trade-overlay:locked', locked);
   }
 
-  function resizeTradeOverlay(height: number): void {
-    if (!tradeOverlayWindow || tradeOverlayWindow.isDestroyed() || !Number.isFinite(height)) return;
+  function resizeTradeOverlay(width: number, height: number): void {
+    if (
+      !tradeOverlayWindow ||
+      tradeOverlayWindow.isDestroyed() ||
+      !Number.isFinite(width) ||
+      !Number.isFinite(height)
+    ) {
+      return;
+    }
     const bounds = tradeOverlayWindow.getBounds();
     const display = screen.getDisplayMatching(bounds);
     const area = display.workArea;
-    const maxHeight = Math.max(120, area.height - 16);
-    const nextHeight = Math.max(120, Math.min(maxHeight, Math.round(height)));
-    if (bounds.height === nextHeight) return;
-    const maxY = area.y + area.height - nextHeight;
-    const nextY = Math.max(area.y, Math.min(bounds.y, maxY));
-    tradeOverlayWindow.setBounds({ ...bounds, y: nextY, height: nextHeight }, false);
+    const maxWidth = Math.max(TRADE_OVERLAY_DOT_SIZE, area.width - 16);
+    const maxHeight = Math.max(TRADE_OVERLAY_DOT_SIZE, area.height - 16);
+    const nextWidth = Math.max(TRADE_OVERLAY_DOT_SIZE, Math.min(maxWidth, Math.round(width)));
+    const nextHeight = Math.max(TRADE_OVERLAY_DOT_SIZE, Math.min(maxHeight, Math.round(height)));
+    const nextX = Math.max(area.x, Math.min(bounds.x, area.x + area.width - nextWidth));
+    const nextY = Math.max(area.y, Math.min(bounds.y, area.y + area.height - nextHeight));
+    if (bounds.width === nextWidth && bounds.height === nextHeight && bounds.x === nextX && bounds.y === nextY) {
+      return;
+    }
+    tradeOverlayWindow.setBounds({ x: nextX, y: nextY, width: nextWidth, height: nextHeight }, false);
   }
 
   function resolveIconPath(): string | undefined {

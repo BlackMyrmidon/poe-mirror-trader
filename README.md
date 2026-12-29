@@ -76,10 +76,12 @@ Compact overlay with **Price / Alerts / Trades / Tools** tabs:
 
 A separate compact overlay for manual in-person trade requests, both incoming buyers and outgoing whispers to sellers. It automatically opens (without stealing game focus) when a new incoming or outgoing trade whisper is captured - including a direct whisper sent from the official trade site. You can also open it from **Trade Tracker → Trade overlay**, the main overlay's **Trades** tab, or the tray menu (**Toggle trade overlay**).
 
+- **Dot mode:** when there are no visible requests, the overlay defaults to a small transparent light-green dot with a yellow center. Click the dot to expand the full overlay; click the minimize button in the header to return to the dot. Once you switch between dot and full, that choice stays until you switch it again (or reset **Trade overlay display** in Settings to **Auto (dot when empty)**). With active requests, Auto expands to full automatically.
 - **Move and lock:** drag the header to move it anywhere; the overlay remembers its position. Click the lock button (or Settings → **Lock trade overlay position**) to pin it in place. It stays visible when it loses focus, so it keeps working over the game.
 - **Independent transparency:** its own **Trade overlay opacity** slider (40–100%) in Settings, separate from the price-check overlay opacity.
 - **Incoming seller requests:** Invite, My Hideout, Still interested?, Trade, Mark sold (records the sale in the ledger), Thank buyer once completed, Decline/Dismiss.
-- **Outgoing buyer requests:** Seller Hideout (`/hideout seller`), Still interested?, Whisper again, Trade, Mark bought, Thank seller once completed, Cancel/Dismiss.
+- **Outgoing buyer requests:** Seller Hideout (`/hideout seller`), **Still available?** (`@seller is the {item} still for sale?`), Whisper again, Trade, Mark bought, Thank seller once completed, Cancel/Dismiss.
+- **Custom messages:** Settings → **Trade message templates** lets you edit the default chat line for Invite, My Hideout, Seller Hideout, Trade, Still interested?, Still available?, Thank buyer, Thank seller and Whisper again, using `{player}`, `{item}`, `{price}`, `{league}` and `{original}` placeholders.
 - **Decline / Cancel** closes the request locally without sending or copying any message.
 - **Opacity rules:** when unfocused with no requests the overlay fades very low (15% effective); requests older than 5 minutes fade except the newest one; any visible request older than 20 minutes is auto-dismissed.
 - Completed requests stay visible with a one-time thank-you button until dismissed; old tracker history stays out of the overlay.
@@ -147,7 +149,8 @@ Settings has two tabs:
   - **Pricing & display:** display currency per game, default profile, compact listings, live watch chime, reduce motion.
   - **Path of Exile account:** optional sign-in for direct **Travel to Hideout** on Instant Buyout listings, or stay signed out and use the **Seller** link.
   - **Hotkeys & shortcuts:** edit, validate and reset desktop hotkeys; reference table of all keys including Toolbox macros.
-  - **Overlay and Client.txt log:** overlay opacity/scale, separate trade overlay opacity, trade overlay position lock, start collapsed, hide-on-blur, optional manual Client.txt path, auto-detect log, desktop status/Apply.
+  - **Overlay and Client.txt log:** overlay opacity/scale, separate trade overlay opacity, **Trade overlay display** (Auto/Dot/Full), trade overlay position lock, start collapsed, hide-on-blur, optional manual Client.txt path, auto-detect log, desktop status/Apply.
+  - **Trade message templates:** customize every message-sending trade overlay button with placeholders and reset to defaults.
 - **Data & about**
   - Local service status, version, cache count, refresh buttons, privacy notes, **Reset local data**, and app information.
 

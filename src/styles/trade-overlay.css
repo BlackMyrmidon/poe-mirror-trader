@@ -21,6 +21,74 @@ html.trade-overlay-window--desktop .trade-overlay-root {
   overflow: hidden;
 }
 
+.trade-overlay-root.is-dot {
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.trade-overlay__dot {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(132, 238, 178, 0.5);
+  background: radial-gradient(
+    circle,
+    rgba(132, 238, 178, 0.26) 0%,
+    rgba(96, 214, 150, 0.14) 48%,
+    rgba(72, 191, 126, 0.05) 70%,
+    rgba(72, 191, 126, 0) 100%
+  );
+  box-shadow:
+    0 0 12px rgba(103, 223, 160, 0.3),
+    inset 0 0 9px rgba(123, 238, 180, 0.18);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    filter 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.08s ease;
+}
+
+.trade-overlay__dot:hover {
+  filter: brightness(1.18);
+  box-shadow:
+    0 0 15px rgba(103, 223, 160, 0.44),
+    inset 0 0 11px rgba(123, 238, 180, 0.26);
+}
+
+.trade-overlay__dot:active {
+  transform: scale(0.94);
+}
+
+.trade-overlay__dot-core {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffe7a3 0%, #f2c65c 58%, rgba(228, 179, 90, 0.35) 100%);
+  box-shadow: 0 0 6px rgba(255, 220, 124, 0.65);
+}
+
+.trade-overlay__dot.is-active {
+  animation: trade-dot-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes trade-dot-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 12px rgba(103, 223, 160, 0.3),
+      inset 0 0 9px rgba(123, 238, 180, 0.18);
+  }
+  50% {
+    box-shadow:
+      0 0 18px rgba(120, 236, 174, 0.5),
+      inset 0 0 11px rgba(123, 238, 180, 0.28);
+  }
+}
+
 .trade-overlay__card {
   width: 100%;
   max-width: 376px;

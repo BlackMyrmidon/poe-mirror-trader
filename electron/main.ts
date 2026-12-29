@@ -266,8 +266,8 @@ function setupIpc(): void {
     windows.setTradeOverlayLocked(Boolean(locked));
     return true;
   });
-  ipcMain.handle('trade-overlay:resize', (_event, height: unknown) => {
-    windows.resizeTradeOverlay(Number(height));
+  ipcMain.handle('trade-overlay:resize', (_event, width: unknown, height: unknown) => {
+    windows.resizeTradeOverlay(Number(width), Number(height));
     return true;
   });
   ipcMain.handle('dashboard:show', () => {

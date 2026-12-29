@@ -1,4 +1,5 @@
-import type { TradeOffer } from './types';
+import { DEFAULT_TRADE_MESSAGE_TEMPLATES } from './constants';
+import type { TradeMessageTemplateKey, TradeMessageTemplates, TradeOffer } from './types';
 
 export type TradeRequestActionId =
   'invite' | 'hideout' | 'trade' | 'still-interested' | 'whisper-again' | 'complete' | 'thank' | 'decline' | 'dismiss';
@@ -148,8 +149,8 @@ export function tradeRequestActions(offer: TradeOffer): TradeRequestAction[] {
     });
     actions.push({
       id: 'still-interested',
-      label: 'Still interested?',
-      title: `Ask ${offer.buyer} if they are still interested in selling`,
+      label: 'Still available?',
+      title: `Ask ${offer.buyer} if the ${offer.item} is still for sale`,
       tone: 'outline',
     });
     actions.push({
@@ -180,25 +181,74 @@ export function tradeRequestActions(offer: TradeOffer): TradeRequestAction[] {
   return actions;
 }
 
+function renderTradeTemplate(template: string, offer: TradeOffer): string {
+  const price = offer.priceAmount > 0 && offer.priceCurrency ? `${offer.priceAmount} ${offer.priceCurrency}` : '';
+  return template
+    .replaceAll('{player}', offer.buyer)
+    .replaceAll('{item}', offer.item)
+    .replaceAll('{price}', price)
+    .replaceAll('{league}', offer.league)
+    .replaceAll('{original}', offer.message ?? '');
+}
+
+function templateOrDefault(
+  templates: TradeMessageTemplates | undefined,
+  key: TradeMessageTemplateKey,
+  fallback: string,
+): string {
+  const value = templates?.[key];
+  return typeof value === 'string' && value.trim() ? value.trim() : fallback;
+}
+
 /** Chat line / command for an action, or null for local-only state changes. */
-export function tradeActionCommand(offer: TradeOffer, action: TradeRequestActionId): string | null {
+export function tradeActionCommand(
+  offer: TradeOffer,
+  action: TradeRequestActionId,
+  templates?: Partial<TradeMessageTemplates>,
+): string | null {
+  const resolved = { ...DEFAULT_TRADE_MESSAGE_TEMPLATES, ...(templates ?? {}) } as TradeMessageTemplates;
   switch (action) {
     case 'invite':
-      return offer.direction === 'in' ? `/invite ${offer.buyer}` : null;
+      return offer.direction === 'in'
+        ? renderTradeTemplate(templateOrDefault(resolved, 'invite', DEFAULT_TRADE_MESSAGE_TEMPLATES.invite), offer)
+        : null;
     case 'hideout':
-      return offer.direction === 'out' ? `/hideout ${offer.buyer}` : '/hideout';
+      return offer.direction === 'out'
+        ? renderTradeTemplate(
+            templateOrDefault(resolved, 'sellerHideout', DEFAULT_TRADE_MESSAGE_TEMPLATES.sellerHideout),
+            offer,
+          )
+        : renderTradeTemplate(
+            templateOrDefault(resolved, 'myHideout', DEFAULT_TRADE_MESSAGE_TEMPLATES.myHideout),
+            offer,
+          );
     case 'trade':
-      return `/tradewith ${offer.buyer}`;
+      return renderTradeTemplate(templateOrDefault(resolved, 'trade', DEFAULT_TRADE_MESSAGE_TEMPLATES.trade), offer);
     case 'still-interested':
-      return `@${offer.buyer} are you still interested?`;
+      return offer.direction === 'out'
+        ? renderTradeTemplate(
+            templateOrDefault(resolved, 'stillAvailable', DEFAULT_TRADE_MESSAGE_TEMPLATES.stillAvailable),
+            offer,
+          )
+        : renderTradeTemplate(
+            templateOrDefault(resolved, 'stillInterested', DEFAULT_TRADE_MESSAGE_TEMPLATES.stillInterested),
+            offer,
+          );
     case 'whisper-again': {
       if (offer.direction !== 'out') return null;
+      const custom = resolved.whisperAgain?.trim();
+      if (custom) return renderTradeTemplate(custom, offer);
       const message = offer.message?.trim();
       if (!message) return null;
       return message.startsWith('@') ? message : `@${offer.buyer} ${message}`;
     }
     case 'thank':
-      return `@${offer.buyer} ty`;
+      return renderTradeTemplate(
+        offer.direction === 'in'
+          ? templateOrDefault(resolved, 'thankBuyer', DEFAULT_TRADE_MESSAGE_TEMPLATES.thankBuyer)
+          : templateOrDefault(resolved, 'thankSeller', DEFAULT_TRADE_MESSAGE_TEMPLATES.thankSeller),
+        offer,
+      );
     default:
       return null;
   }

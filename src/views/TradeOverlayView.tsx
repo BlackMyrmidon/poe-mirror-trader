@@ -9,6 +9,7 @@ import {
   Lock,
   LockOpen,
   MessageCircle,
+  Minimize2,
   Send,
   ThumbsUp,
   UserPlus,
@@ -36,6 +37,9 @@ import { desktop } from '../lib/desktop';
 import { addOffer, addSale, loadOffers, updateOffer } from '../lib/tracker';
 import { useApp } from '../state/AppContext';
 import { useToast } from '../state/ToastContext';
+
+const TRADE_OVERLAY_WINDOW_WIDTH = 392;
+const TRADE_OVERLAY_DOT_WINDOW_SIZE = 42;
 
 const STATUS_LABEL: Record<OfferStatus, string> = {
   new: 'New whisper',
@@ -88,10 +92,12 @@ export function TradeOverlayView() {
 
   const locked = Boolean(app.settings.tradeOverlayLocked);
   const opacity = Math.min(1, Math.max(0.4, app.settings.tradeOverlayOpacity ?? 1));
+  const displaySetting = app.settings.tradeOverlayDisplay ?? 'auto';
   const offers = useMemo(() => visibleTradeOffers(allOffers), [allOffers]);
   const activeCount = offers.filter((offer) => offer.status !== 'completed').length;
   const latestOfferId = offers[0]?.id;
-  // When the overlay is unfocused and empty, fade almost completely out of the way.
+  const isDot = displaySetting === 'dot' || (displaySetting === 'auto' && offers.length === 0);
+  // When the full overlay is unfocused and empty, fade almost completely out of the way.
   const effectiveOpacity = !windowFocused && offers.length === 0 ? Math.min(opacity, 0.15) : opacity;
 
   useEffect(() => {
@@ -153,25 +159,31 @@ export function TradeOverlayView() {
 
   useEffect(() => {
     if (!bridge?.resizeTradeOverlay) return;
+    if (isDot) {
+      void bridge
+        .resizeTradeOverlay(TRADE_OVERLAY_DOT_WINDOW_SIZE, TRADE_OVERLAY_DOT_WINDOW_SIZE)
+        .catch(() => undefined);
+      return;
+    }
     const el = cardRef.current;
     if (!el) return;
     const resize = () => {
       const height = Math.ceil(el.getBoundingClientRect().height) + 16;
-      void bridge.resizeTradeOverlay?.(height).catch(() => undefined);
+      void bridge.resizeTradeOverlay?.(TRADE_OVERLAY_WINDOW_WIDTH, height).catch(() => undefined);
     };
     resize();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(resize);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [bridge]);
+  }, [bridge, isDot]);
 
   async function runAction(offer: TradeOffer, actionId: TradeRequestActionId) {
     if (pending) return;
     const key = `${offer.id}:${actionId}`;
     setPending(key);
     try {
-      const command = tradeActionCommand(offer, actionId);
+      const command = tradeActionCommand(offer, actionId, app.settings.tradeMessageTemplates);
       if (command) {
         const result = await sendToGame(command);
         if (result === 'failed') {
@@ -243,6 +255,27 @@ export function TradeOverlayView() {
   const timeAgo = (ms: number) => relativeTime(new Date(ms).toISOString(), nowTick);
   const style = { '--trade-overlay-opacity': effectiveOpacity } as CSSProperties;
 
+  if (isDot) {
+    return (
+      <div className="trade-overlay-root is-dot" style={style}>
+        <button
+          type="button"
+          className={cx('trade-overlay__dot', offers.length > 0 && 'is-active')}
+          onClick={() => app.updateSettings({ tradeOverlayDisplay: 'full' })}
+          aria-label="Show trade overlay"
+          title={
+            offers.length > 0
+              ? `Show trade overlay (${offers.length} request${offers.length === 1 ? '' : 's'})`
+              : 'Show trade overlay'
+          }
+        >
+          <span className="trade-overlay__dot-core" aria-hidden="true" />
+        </button>
+        <ToastHost />
+      </div>
+    );
+  }
+
   return (
     <div
       className={cx(
@@ -273,6 +306,15 @@ export function TradeOverlayView() {
               {offers.length}
             </span>
           )}
+          <button
+            type="button"
+            className="icon-btn icon-btn--sm"
+            onClick={() => app.updateSettings({ tradeOverlayDisplay: 'dot' })}
+            aria-label="Minimize trade overlay to dot"
+            title="Minimize to a green dot (click the dot to reopen)"
+          >
+            <Minimize2 size={13} />
+          </button>
           <button
             type="button"
             className={cx('icon-btn icon-btn--sm', locked && 'is-active')}

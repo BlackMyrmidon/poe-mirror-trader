@@ -38,7 +38,7 @@ contextBridge.exposeInMainWorld('poeMirrorTrader', {
   hideTradeOverlay: () => ipcRenderer.invoke('trade-overlay:hide'),
   toggleTradeOverlay: () => ipcRenderer.invoke('trade-overlay:toggle'),
   setTradeOverlayLocked: (locked: boolean) => ipcRenderer.invoke('trade-overlay:lock', locked),
-  resizeTradeOverlay: (height: number) => ipcRenderer.invoke('trade-overlay:resize', height),
+  resizeTradeOverlay: (width: number, height: number) => ipcRenderer.invoke('trade-overlay:resize', width, height),
   showDashboard: () => ipcRenderer.invoke('dashboard:show'),
   sendChat: (text: string) => ipcRenderer.invoke('chat:send', text),
   copyText: (text: string) => ipcRenderer.invoke('clipboard:copy', text),

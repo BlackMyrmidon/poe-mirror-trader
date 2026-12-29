@@ -34,7 +34,7 @@ export interface DesktopBridge {
   hideTradeOverlay: () => Promise<boolean>;
   toggleTradeOverlay: () => Promise<boolean>;
   setTradeOverlayLocked: (locked: boolean) => Promise<boolean>;
-  resizeTradeOverlay: (height: number) => Promise<boolean>;
+  resizeTradeOverlay: (width: number, height: number) => Promise<boolean>;
   showDashboard: () => void;
   sendChat: (text: string) => Promise<'sent' | 'copied' | 'failed'>;
   copyText: (text: string) => Promise<boolean>;

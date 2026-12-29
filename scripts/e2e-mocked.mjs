@@ -1027,6 +1027,19 @@ try {
     JSON.parse(localStorage.getItem('exileTrader.v1.settings') || '{}'),
   );
   assert(savedWithTradeLock.tradeOverlayLocked === true, 'Lock trade overlay position persists in settings');
+  assert(
+    (await page.getByLabel('Trade overlay display').inputValue()) === 'auto',
+    'trade overlay display setting defaults to auto (dot when empty)',
+  );
+  await page.getByLabel('Still available message template').fill('@{player} is {item} still for sale in {league}?');
+  await page.getByLabel('Thank buyer message template').fill('@{player} thank you for buying {item}!');
+  await page.waitForTimeout(180);
+  const savedTemplates = await page.evaluate(() => JSON.parse(localStorage.getItem('exileTrader.v1.settings') || '{}'));
+  assert(
+    savedTemplates.tradeMessageTemplates?.stillAvailable === '@{player} is {item} still for sale in {league}?' &&
+      savedTemplates.tradeMessageTemplates?.thankBuyer === '@{player} thank you for buying {item}!',
+    'trade overlay message templates persist in settings',
+  );
   const scaleSlider = page.getByLabel('Overlay scale');
   await scaleSlider.focus();
   await page.keyboard.press('Home');
@@ -1052,17 +1065,67 @@ try {
   await page.evaluate(() => localStorage.setItem('exileTrader.v1.tracker.offers', '[]'));
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(650);
-  const emptyFocusedOpacity = await page.locator('.trade-overlay__card').evaluate((el) => getComputedStyle(el).opacity);
-  assert(emptyFocusedOpacity === '0.5', 'focused empty trade overlay uses its configured opacity');
+  const dotState = await page.evaluate(() => {
+    const root = document.querySelector('.trade-overlay-root');
+    const dot = document.querySelector('.trade-overlay__dot');
+    const core = document.querySelector('.trade-overlay__dot-core');
+    if (!dot || !core) return null;
+    const dotStyle = getComputedStyle(dot);
+    const coreStyle = getComputedStyle(core);
+    return {
+      isDot: Boolean(root?.classList.contains('is-dot')),
+      hasCard: Boolean(document.querySelector('.trade-overlay__card')),
+      dotBackground: dotStyle.backgroundImage,
+      dotBorder: dotStyle.borderTopColor,
+      coreBackground: coreStyle.backgroundImage,
+      dotSize: Math.round(dot.getBoundingClientRect().width),
+    };
+  });
+  assert(
+    Boolean(dotState) &&
+      dotState.isDot &&
+      !dotState.hasCard &&
+      dotState.dotBackground.includes('radial-gradient') &&
+      dotState.dotBorder.includes('132, 238, 178') &&
+      dotState.coreBackground.includes('radial-gradient') &&
+      dotState.dotSize === 30,
+    'empty trade overlay defaults to a compact transparent green dot with a yellow center',
+  );
+  await page.locator('.trade-overlay__dot').click();
+  await page.waitForTimeout(180);
+  const expandedFromDot = await page.evaluate(() => {
+    const card = document.querySelector('.trade-overlay__card');
+    return {
+      hasCard: Boolean(card),
+      display: JSON.parse(localStorage.getItem('exileTrader.v1.settings') || '{}').tradeOverlayDisplay,
+      opacity: card ? getComputedStyle(card).opacity : '',
+    };
+  });
+  assert(
+    expandedFromDot.hasCard && expandedFromDot.opacity === '0.5' && expandedFromDot.display === 'full',
+    'clicking the dot expands the full overlay and keeps the full display setting until switched',
+  );
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await page.waitForTimeout(150);
   const emptyBlurredOpacity = await page.locator('.trade-overlay__card').evaluate((el) => getComputedStyle(el).opacity);
   assert(
     emptyBlurredOpacity === '0.15' && (await page.locator('.trade-overlay-root.is-blurred.is-empty').count()) === 1,
-    'empty trade overlay fades very low when the window loses focus',
+    'manually expanded empty trade overlay fades very low when the window loses focus',
   );
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await page.waitForTimeout(120);
+  await page.getByRole('button', { name: 'Minimize trade overlay to dot' }).click();
+  await page.waitForTimeout(150);
+  assert(
+    (await page.locator('.trade-overlay__dot').count()) === 1 &&
+      (await page.locator('.trade-overlay__card').count()) === 0 &&
+      (await page.evaluate(
+        () => JSON.parse(localStorage.getItem('exileTrader.v1.settings') || '{}').tradeOverlayDisplay,
+      )) === 'dot',
+    'minimizing returns to the dot and keeps dot display until switched',
+  );
+  await page.locator('.trade-overlay__dot').click();
+  await page.waitForTimeout(150);
 
   const tradeNow = Date.now();
   const tradeOffersSeed = [
@@ -1164,7 +1227,7 @@ try {
       tradeOverlayState.opacity === '0.5' &&
       tradeOverlayState.cards.length === 4 &&
       !tradeOverlayState.cards.some((text) => text?.includes('OldHistory')),
-    'trade overlay uses its own opacity and lock settings, and hides old completed history',
+    'trade overlay uses its own opacity and lock settings, stays full after reload, and hides old completed history',
   );
   assert(
     tradeOverlayState.cards.some((text) => /Buyer\s*BuyerOne/.test(text || '')) &&
@@ -1201,10 +1264,10 @@ try {
     'incoming seller actions include Invite, My Hideout, Still interested? and Decline',
   );
   assert(
-    ['Seller Hideout', 'Still interested?', 'Whisper again', 'Trade', 'Mark bought', 'Cancel'].every((label) =>
+    ['Seller Hideout', 'Still available?', 'Whisper again', 'Trade', 'Mark bought', 'Cancel'].every((label) =>
       outgoingLabels.includes(label),
-    ),
-    'outgoing buyer actions include Seller Hideout, Still interested?, Whisper again, Trade and Mark bought',
+    ) && !outgoingLabels.includes('Still interested?'),
+    'outgoing buyer actions include Seller Hideout, Still available?, Whisper again, Trade and Mark bought',
   );
 
   await inNewCard.getByRole('button', { name: /Still interested\?/ }).click();
@@ -1251,11 +1314,11 @@ try {
   await outInvCard.getByRole('button', { name: /Seller Hideout/ }).click();
   await page.waitForTimeout(200);
   assert((await clipboardText()) === '/hideout SellerTwo', 'Seller Hideout sends /hideout to the seller');
-  await outInvCard.getByRole('button', { name: /Still interested\?/ }).click();
+  await outInvCard.getByRole('button', { name: /Still available\?/ }).click();
   await page.waitForTimeout(200);
   assert(
-    (await clipboardText()) === '@SellerTwo are you still interested?',
-    'Still interested? works for outgoing requests too',
+    (await clipboardText()) === '@SellerTwo is Headhunter Heavy Belt still for sale in Conquerors of Wraeclast?',
+    'Still available? asks the seller about the item using the customized outgoing template',
   );
   await outInvCard.getByRole('button', { name: /Whisper again/ }).click();
   await page.waitForTimeout(200);
@@ -1290,10 +1353,10 @@ try {
   await inDoneCard.getByRole('button', { name: /Thank buyer/ }).click();
   await page.waitForTimeout(250);
   assert(
-    (await clipboardText()) === '@BuyerDone ty' &&
+    (await clipboardText()) === '@BuyerDone thank you for buying Divine Orb!' &&
       typeof (await storedOffer('in-done')).thankedAt === 'number' &&
       (await inDoneCard.getByRole('button', { name: /Thanks sent/ }).isDisabled()),
-    'completed purchase from a buyer sends @buyer ty and disables the thank-you button',
+    'completed purchase from a buyer sends the customized Thank buyer template and disables the button',
   );
   await inDoneCard.getByRole('button', { name: /Dismiss/ }).click();
   await page.waitForTimeout(200);

@@ -558,6 +558,43 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     };
   }, [bridge, checkItem]);
 
+  // Transparent parts of the overlay strip must stay click-through so the game
+  // underneath keeps receiving clicks (Ctrl+click selling, movement, etc.).
+  // Electron forwards mouse moves even while click-through is active, so toggle
+  // it off only while the pointer is over the HUD, lookup card or a toast.
+  useEffect(() => {
+    if (mode !== 'desktop' || !bridge?.setOverlayClickThrough) return;
+    const setClickThrough = bridge.setOverlayClickThrough;
+    let clickThrough = true;
+    const update = (x: number, y: number) => {
+      const interactive = Array.from(document.querySelectorAll<HTMLElement>('.hud, .lookup-card, .toast')).some(
+        (element) => {
+          const rect = element.getBoundingClientRect();
+          return (
+            rect.width > 0 && rect.height > 0 && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
+          );
+        },
+      );
+      const next = !interactive;
+      if (next === clickThrough) return;
+      clickThrough = next;
+      void setClickThrough(next).catch(() => undefined);
+    };
+    const onMove = (event: MouseEvent) => update(event.clientX, event.clientY);
+    const onLeave = () => update(-1, -1);
+    window.addEventListener('mousemove', onMove, true);
+    window.addEventListener('mouseleave', onLeave, true);
+    const offVisibility = bridge.onOverlayVisibility((visible) => {
+      clickThrough = true;
+      if (visible) void setClickThrough(true).catch(() => undefined);
+    });
+    return () => {
+      window.removeEventListener('mousemove', onMove, true);
+      window.removeEventListener('mouseleave', onLeave, true);
+      offVisibility();
+    };
+  }, [mode, bridge]);
+
   // Request the current session state once on mount so a restored login is
   // reflected in ListingCard travel buttons even before any auth event.
   useEffect(() => {

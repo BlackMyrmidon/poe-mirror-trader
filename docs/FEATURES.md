@@ -157,7 +157,7 @@ A separate always-on-top overlay window handles manual in-person trade requests 
 - **Alerts:** active overlay watches and their feed.
 - **Trades:** active whispers for the current league with Invite / Hideout / Trade / Sold / Decline actions. Overlay and dashboard tracker state stay in sync via localStorage events.
 - **Tools:** quick currency converter, stopwatch, quick macro buttons, and a shortcut to open the matching full-app view.
-- The overlay is a separate transparent, frameless, always-on-top window positioned along the right edge of the display under the cursor. It hides when it loses focus (configurable). The renderer never receives Node access.
+- The overlay is a separate transparent, frameless, always-on-top window positioned along the right edge of the display under the cursor. `Ctrl + D` from the game opens it **without stealing focus**, so you can keep playing and Ctrl+click items (for example selling to an open vendor) while the result stays visible; transparent areas are click-through, and clicking the HUD focuses it for interaction. It hides when it loses focus to another app (configurable). The renderer never receives Node access.
 - In the browser, **Preview overlay** renders the same HUD over a simulated game scene so you can explore it without launching Electron.
 
 ### Taskbar, tray and restarting

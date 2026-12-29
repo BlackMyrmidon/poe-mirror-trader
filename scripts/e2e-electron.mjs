@@ -171,6 +171,28 @@ try {
     );
   }
   await dash.evaluate(() => window.poeMirrorTrader.hideOverlay());
+  await app.evaluate(({ BrowserWindow }) => {
+    const main = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('desktop=1'));
+    main?.focus();
+  });
+  await dash.waitForTimeout(250);
+  await dash.evaluate(() => window.poeMirrorTrader.openOverlay({ activate: false }));
+  await dash.waitForTimeout(500);
+  const inactiveOverlay = await app.evaluate(({ BrowserWindow }) => {
+    const main = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('desktop=1'));
+    const overlay = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('overlay=1'));
+    return {
+      visible: Boolean(overlay?.isVisible()),
+      overlayFocused: Boolean(overlay?.isFocused()),
+      mainFocused: Boolean(main?.isFocused()),
+    };
+  });
+  assert(
+    inactiveOverlay.visible && !inactiveOverlay.overlayFocused && inactiveOverlay.mainFocused,
+    'an overlay opened from the game can stay visible without taking focus from the foreground window',
+  );
+  await dash.evaluate(() => window.poeMirrorTrader.hideOverlay());
+  await dash.waitForTimeout(300);
 
   await dash.evaluate(() => window.poeMirrorTrader.openTradeOverlay());
   await dash.waitForTimeout(600);

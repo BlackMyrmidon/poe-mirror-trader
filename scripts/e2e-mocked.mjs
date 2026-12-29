@@ -1691,6 +1691,75 @@ try {
     'trade action notifications sit directly below the overlay card instead of covering its buttons',
   );
 
+  console.log('Trade overlay many requests scroll');
+  const manyNow = Date.now();
+  const manyOffers = Array.from({ length: 7 }, (_, index) => ({
+    id: `many-${index + 1}`,
+    game: 'poe2',
+    league: 'Conquerors of Wraeclast',
+    direction: index % 2 === 0 ? 'in' : 'out',
+    buyer: `ManyBuyer${index + 1}`,
+    item: `Stacked Request Item ${index + 1}`,
+    priceAmount: index + 1,
+    priceCurrency: 'divine',
+    message: `@From ManyBuyer${index + 1}: Hi, I would like to buy your Stacked Request Item ${index + 1} listed for ${index + 1} divine in Conquerors of Wraeclast`,
+    receivedAt: manyNow - index * 1000,
+    status: 'new',
+    source: 'log',
+  }));
+  await page.evaluate((offers) => {
+    localStorage.setItem('exileTrader.v1.tracker.offers', JSON.stringify(offers));
+  }, manyOffers);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(800);
+  const manyBeforeScroll = await page.evaluate(() => {
+    const list = document.querySelector('.trade-overlay__list');
+    if (!list) return null;
+    const cards = [...list.querySelectorAll('.trade-request')].map((el) => {
+      const rect = el.getBoundingClientRect();
+      return { top: rect.top, bottom: rect.bottom, height: rect.height };
+    });
+    return {
+      count: cards.length,
+      cards,
+      overflowY: getComputedStyle(list).overflowY,
+      scrollHeight: list.scrollHeight,
+      clientHeight: list.clientHeight,
+    };
+  });
+  await page.evaluate(() => {
+    const list = document.querySelector('.trade-overlay__list');
+    if (list) list.scrollTop = list.scrollHeight;
+  });
+  await page.waitForTimeout(150);
+  const manyAfterScroll = await page.evaluate(() => {
+    const list = document.querySelector('.trade-overlay__list');
+    if (!list) return null;
+    const last = list.querySelector('.trade-request:last-child');
+    const listRect = list.getBoundingClientRect();
+    const lastRect = last?.getBoundingClientRect();
+    const actionsRect = last?.querySelector('.trade-request__actions')?.getBoundingClientRect();
+    return {
+      scrollTop: list.scrollTop,
+      atBottom: list.scrollTop + list.clientHeight >= list.scrollHeight - 2,
+      lastBottom: lastRect?.bottom ?? Infinity,
+      actionsBottom: actionsRect?.bottom ?? Infinity,
+      listBottom: listRect.bottom,
+    };
+  });
+  assert(
+    manyBeforeScroll?.count === 7 &&
+      manyBeforeScroll.overflowY === 'auto' &&
+      manyBeforeScroll.scrollHeight > manyBeforeScroll.clientHeight &&
+      manyBeforeScroll.cards.every(
+        (card, index) => index === 0 || card.top >= manyBeforeScroll.cards[index - 1].bottom,
+      ) &&
+      manyAfterScroll?.atBottom &&
+      manyAfterScroll.lastBottom <= manyAfterScroll.listBottom &&
+      manyAfterScroll.actionsBottom <= manyAfterScroll.lastBottom,
+    'trade overlay keeps full request cards and scrolls the list when many requests are shown',
+  );
+
   console.log('Trade overlay stale requests and auto-dismiss');
   const timedNow = Date.now();
   const timedOffers = [

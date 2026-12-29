@@ -165,7 +165,17 @@ export function HudAffixRanges({
                           = {formatDerivedValue(filter.value)}
                         </span>
                       )}
-                      {tag && <span className={cx('hud-affix__tag', filter.pseudo && 'is-pseudo')}>{tag}</span>}
+                      {tag && (
+                        <span
+                          className={cx(
+                            'hud-affix__tag',
+                            filter.pseudo && 'is-pseudo',
+                            filter.tier && !filter.pseudo && 'is-tier',
+                          )}
+                        >
+                          {tag}
+                        </span>
+                      )}
                       <button
                         type="button"
                         className={cx('hud-affix__expand', expanded && 'is-open')}

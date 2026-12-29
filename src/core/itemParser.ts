@@ -97,18 +97,6 @@ const INFLUENCE_LINES: Record<string, string> = {
   'warlord item': 'Warlord',
 };
 
-const KIND_RANK: Record<ModKind, number> = {
-  enchant: 0,
-  rune: 1,
-  implicit: 2,
-  explicit: 3,
-  crafted: 4,
-  fractured: 5,
-  desecrated: 6,
-  scourge: 7,
-  veiled: 8,
-};
-
 export function detectGame(text: string): GameId | null {
   const normalized = normalizeText(text);
   if (/^Item Class:/m.test(normalized)) return 'poe2';
@@ -160,7 +148,7 @@ function numericFrom(text: string): number | undefined {
 function parseRequires(lines: string[]): ParsedItem['requirements'] {
   const text = lines.join(' ');
   const reqs: ParsedItem['requirements'] = {};
-  const level = text.match(/Level:\s*(\d+)/i);
+  const level = text.match(/Level:?\s*(\d+)/i);
   if (level) reqs.level = Number(level[1]);
   const str = text.match(/(\d+)\s*Str\b/i);
   if (str) reqs.str = Number(str[1]);
@@ -512,8 +500,8 @@ export function parseItem(rawInput: string, opts?: { game?: GameId }): ParsedIte
     const first = lines[0];
 
     if (
-      /^Requirements?:/i.test(first) ||
-      lines.every((line) => /^(Requirements?:|Level:|[\d,]+\s*(Str|Dex|Int)\b)/i.test(line))
+      /^Require(?:s|ments?)?:/i.test(first) ||
+      lines.every((line) => /^(?:Require(?:s|ments?)?|Level:|\d[\d,]*\s*(?:Str|Dex|Int)\b)/i.test(line))
     ) {
       item.requirements = parseRequires(lines);
       continue;
@@ -628,12 +616,6 @@ export function parseItem(rawInput: string, opts?: { game?: GameId }): ParsedIte
   }
 
   resolveUntaggedKinds(rawMods);
-  rawMods.sort((a, b) => {
-    const ka = KIND_RANK[a.kind ?? 'explicit'];
-    const kb = KIND_RANK[b.kind ?? 'explicit'];
-    if (ka !== kb) return ka - kb;
-    return a.sectionIndex - b.sectionIndex;
-  });
 
   rawMods.forEach((raw, index) => {
     const mod: ParsedMod = {
@@ -672,8 +654,6 @@ export function parseItem(rawInput: string, opts?: { game?: GameId }): ParsedIte
         break;
     }
   });
-
-  item.mods.sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind]);
 
   item.category = inferCategory(itemClass, baseType, rarity, item.mapTier);
 

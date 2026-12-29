@@ -107,8 +107,8 @@ describe('PoE 2 Coin items', () => {
     expect(typeFilters.rarity.option).toBe('magic');
     expect(typeFilters.category).toBeUndefined();
     expect(query.query.stats[0].filters).toEqual([
-      { id: 'explicit.stat_554899692', value: { min: 1 } },
       { id: 'explicit.stat_1585769763', value: { min: 12 } },
+      { id: 'explicit.stat_554899692', value: { min: 1 } },
     ]);
   });
 });

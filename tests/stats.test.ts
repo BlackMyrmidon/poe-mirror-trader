@@ -25,11 +25,22 @@ const STATS: TradeStat[] = [
   { id: 'implicit.stat_cold_res', text: '+#% to Cold Resistance', type: 'implicit' },
   { id: 'explicit.stat_as_local', text: '#% increased Attack Speed (Local)', type: 'explicit' },
   { id: 'explicit.stat_as', text: '#% increased Attack Speed', type: 'explicit' },
+  { id: 'explicit.stat_cast_speed', text: '#% increased Cast Speed', type: 'explicit' },
+  { id: 'explicit.stat_spell_damage', text: '#% increased Spell Damage', type: 'explicit' },
+  { id: 'explicit.stat_spell_level', text: '+# to Level of all Spell Skills', type: 'explicit' },
+  { id: 'explicit.stat_added_cold', text: 'Adds # to # Cold Damage', type: 'explicit' },
+  { id: 'explicit.stat_added_lightning', text: 'Adds # to # Lightning Damage', type: 'explicit' },
+  { id: 'explicit.stat_spell_added_fire', text: 'Adds # to # Fire Damage to Spells', type: 'explicit' },
   { id: 'rune.stat_strength', text: '+# to Strength', type: 'rune' },
   { id: 'explicit.stat_1829102168', text: '#% increased Duration of Damaging Ailments on Enemies', type: 'explicit' },
   { id: 'explicit.stat_3863309166', text: 'Gain # Tailwind when you enter Stealth', type: 'explicit' },
   { id: 'explicit.stat_1303248024', text: '#% increased Magnitude of Ailments you inflict', type: 'explicit' },
   { id: 'explicit.stat_1658498488', text: 'Corrupted Blood cannot be inflicted on you', type: 'explicit' },
+  { id: 'explicit.stat_1509134228', text: '#% increased Physical Damage', type: 'explicit' },
+  { id: 'explicit.stat_709508406', text: 'Adds # to # Fire Damage', type: 'explicit' },
+  { id: 'crafted.stat_1940865751', text: 'Adds # to # Physical Damage', type: 'crafted' },
+  { id: 'crafted.stat_3035140377', text: '+# to Level of all Attack Skills', type: 'crafted' },
+  { id: 'rune.stat_1963398329', text: 'Can have # additional Crafted Modifier', type: 'rune' },
   { id: 'pseudo.pseudo_number_of_empty_prefix_mods', text: '# Empty Prefix Modifiers', type: 'pseudo' },
   { id: 'pseudo.pseudo_number_of_empty_suffix_mods', text: '# Empty Suffix Modifiers', type: 'pseudo' },
   { id: 'pseudo.pseudo_total_elemental_resistance', text: '+#% total Elemental Resistance', type: 'pseudo' },
@@ -138,6 +149,143 @@ describe('buildStatFilters', () => {
     const attrs = filters.find((f) => f.statId === 'pseudo.pseudo_total_attributes');
     expect(attrs?.value).toBe(28 + 31);
     expect(filters.some((f) => f.statId === 'pseudo.pseudo_total_all_attributes')).toBe(false);
+  });
+
+  it('does not let the rune crafted-modifier slot push a weapon flat physical craft out of Quick', () => {
+    const dagger = parseItem(`Item Class: Daggers
+Rarity: Rare
+Havoc Sever
+Ritual Dagger
+--------
+Can have 1 additional Crafted Modifier (rune)
+--------
+{ Prefix Modifier "Tyrannical" (Tier: 2) — Damage, Physical, Attack }
+162(155-169)% increased Physical Damage
+{ Prefix Modifier "Scorching" (Tier: 5) — Damage, Elemental, Fire, Attack }
+Adds 30(25-33) to 47(38-54) Fire Damage
+{ Crafted Prefix Modifier "Razor-sharp" (Tier: 3) — Damage, Physical, Attack }
+Adds 16(16-24) to 31(28-42) Physical Damage
+{ Desecrated Suffix Modifier "of Mastery" (Tier: 6) — Attack, Speed }
+13(11-13)% increased Attack Speed
+{ Crafted Suffix Modifier "of the Essence" (Tier: 1) — Attack }
++2 to Level of all Attack Skills`);
+    const { filters } = buildStatFilters(dagger, STATS, 'quick');
+    const enabledIds = filters.filter((f) => f.enabled).map((f) => f.statId);
+    expect(enabledIds).toContain('crafted.stat_1940865751');
+    expect(enabledIds).toContain('explicit.stat_1509134228');
+    expect(enabledIds).toContain('explicit.stat_709508406');
+    expect(enabledIds).not.toContain('rune.stat_1963398329');
+    expect(filters.find((f) => f.statId === 'rune.stat_1963398329')?.weight).toBeLessThan(26);
+    const itemOrder = filters.filter((f) => !f.pseudo && !f.openAffix).map((f) => f.text);
+    expect(itemOrder).toEqual([
+      'Can have 1 additional Crafted Modifier',
+      '162% increased Physical Damage',
+      'Adds 30 to 47 Fire Damage',
+      'Adds 16 to 31 Physical Damage',
+      '13% increased Attack Speed',
+      '+2 to Level of all Attack Skills',
+    ]);
+  });
+
+  it('weights attack weapon physical/added damage higher and caster attack mods lower', () => {
+    const attackBow = parseItem(`Item Class: Bows
+Rarity: Rare
+Storm Song
+Composite Bow
+--------
+{ Prefix Modifier "Tyrannical" (Tier: 2) — Damage, Physical, Attack }
+150(140-160)% increased Physical Damage
+{ Prefix Modifier "Scorching" (Tier: 3) — Damage, Elemental, Fire, Attack }
+Adds 30(25-33) to 47(38-54) Fire Damage
+{ Prefix Modifier "Frigid" (Tier: 3) — Damage, Elemental, Cold, Attack }
+Adds 20(18-24) to 35(30-40) Cold Damage
+{ Suffix Modifier "of the Storm" (Tier: 2) — Attack, Speed }
+18(16-19)% increased Attack Speed`);
+    const attack = buildStatFilters(attackBow, STATS, 'quick');
+    const enabledAttack = attack.filters.filter((f) => f.enabled).map((f) => f.statId);
+    expect(enabledAttack).toContain('explicit.stat_1509134228');
+    expect(enabledAttack).toContain('explicit.stat_709508406');
+    expect(enabledAttack).toContain('explicit.stat_added_cold');
+    expect(attack.filters.find((f) => f.statId === 'explicit.stat_709508406')?.weight).toBeGreaterThanOrEqual(46);
+    expect(attack.filters.find((f) => f.statId === 'explicit.stat_added_cold')?.weight).toBeGreaterThanOrEqual(46);
+
+    const casterWand = parseItem(`Item Class: Wands
+Rarity: Rare
+Doom Bane
+Withered Wand
+--------
+{ Prefix Modifier "Runed" (Tier: 1) — Gem }
++2 to Level of all Spell Skills
+{ Prefix Modifier "Arcane" (Tier: 2) — Spell, Damage }
+40(35-45)% increased Spell Damage
+{ Suffix Modifier "of the Wind" (Tier: 2) — Speed }
+16(14-18)% increased Cast Speed
+{ Suffix Modifier "of Fury" (Tier: 2) — Attack, Speed }
+14(12-15)% increased Attack Speed`);
+    const caster = buildStatFilters(casterWand, STATS, 'quick');
+    const castSpeed = caster.filters.find((f) => f.statId === 'explicit.stat_cast_speed');
+    const spellDamage = caster.filters.find((f) => f.statId === 'explicit.stat_spell_damage');
+    const spellLevel = caster.filters.find((f) => f.statId === 'explicit.stat_spell_level');
+    const attackSpeed = caster.filters.find((f) => f.statId === 'explicit.stat_as_local');
+    expect(spellLevel?.enabled).toBe(true);
+    expect(castSpeed?.enabled).toBe(true);
+    expect(castSpeed?.weight).toBeGreaterThanOrEqual(50);
+    expect(spellDamage?.enabled).toBe(true);
+    expect(spellDamage?.weight).toBeGreaterThanOrEqual(48);
+    expect(attackSpeed?.enabled).toBe(false);
+    expect(attackSpeed?.weight).toBeLessThan(26);
+
+    const casterAdded = parseItem(`Item Class: Wands
+Rarity: Rare
+Doom Bane
+Withered Wand
+--------
+{ Prefix Modifier "Runed" (Tier: 1) — Gem }
++2 to Level of all Spell Skills
+{ Prefix Modifier "Scorching" (Tier: 3) — Spell, Fire }
+Adds 10(8-12) to 18(15-22) Fire Damage to Spells`);
+    const addedSpells = buildStatFilters(casterAdded, STATS, 'quick').filters.find(
+      (f) => f.statId === 'explicit.stat_spell_added_fire',
+    );
+    expect(addedSpells?.enabled).toBe(true);
+    expect(addedSpells?.weight).toBeGreaterThanOrEqual(46);
+  });
+
+  it('adds a higher weight bonus for T1–T3 rolls while keeping low-impact T1 mods below threshold', () => {
+    const make = (tier: number, text: string) =>
+      buildStatFilters(
+        parseItem(`Item Class: Rings
+Rarity: Rare
+Doom Loop
+Sapphire Ring
+--------
+{ Prefix Modifier "Testing" (Tier: ${tier}) — Resistance }
+${text}`),
+        [
+          ...STATS,
+          { id: 'explicit.stat_fire_res', text: '+#% to Fire Resistance', type: 'explicit' },
+          { id: 'explicit.stat_blind', text: '#% increased Blind Effect', type: 'explicit' },
+        ],
+        'quick',
+      ).filters.find((f) => !f.pseudo && !f.openAffix && f.text.includes(text.split(' ').pop()!));
+    const t1 = make(1, '+35% to Fire Resistance');
+    const t4 = make(4, '+35% to Fire Resistance');
+    expect((t1?.weight ?? 0) - (t4?.weight ?? 0)).toBeCloseTo(10, 5);
+    const blindT1 = buildStatFilters(
+      parseItem(`Item Class: Rings
+Rarity: Rare
+Doom Loop
+Sapphire Ring
+--------
+{ Prefix Modifier "Virile" (Tier: 5) — Life }
++80 to maximum Life
+{ Suffix Modifier "Testing" (Tier: 1) — Effect }
+10% increased Blind Effect`),
+      [...STATS, { id: 'explicit.stat_blind', text: '#% increased Blind Effect', type: 'explicit' }],
+      'quick',
+    ).filters.find((f) => f.statId === 'explicit.stat_blind');
+    expect(blindT1?.weight).toBeLessThan(26);
+    expect(blindT1?.enabled).toBe(false);
   });
 
   it('groups implicit modifiers at the top before explicit and pseudo filters', () => {

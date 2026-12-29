@@ -521,7 +521,7 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
   all.sort((a, b) => b.filter.weight - a.filter.weight || a.index - b.index);
 
   if (profile === 'exact') {
-    for (const c of explicitCandidates) c.filter.enabled = c.filter.kind !== 'rune';
+    for (const c of explicitCandidates) c.filter.enabled = c.filter.kind !== 'rune' && c.filter.kind !== 'implicit';
     for (const p of pseudoCandidates) p.filter.enabled = false;
   } else {
     let enabledPseudos = 0;
@@ -544,14 +544,18 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
     // augment customizations off. Pseudo sums stay enabled above without
     // suppressing the explicit contributors.
     for (const cand of explicitCandidates) {
-      if (cand.filter.kind === 'rune') continue;
+      // Implicits stay available as manual filters but are not selected by
+      // default, so an item-class search stays broad unless the user opts in.
+      if (cand.filter.kind === 'rune' || cand.filter.kind === 'implicit') continue;
       cand.filter.enabled = true;
     }
-    // If the item only has rune mods, leave them manual; select one as a last
-    // resort only if there is nothing else matched at all.
+    // If the item only has rune mods, leave them manual; select a non-implicit
+    // rolled affix as a last resort only if there is nothing else enabled.
     if (enabledPseudos === 0 && !explicitCandidates.some((c) => c.filter.enabled)) {
-      const first = explicitCandidates[0];
-      if (first) first.filter.enabled = true;
+      const fallback =
+        explicitCandidates.find((c) => c.filter.kind !== 'implicit' && c.filter.kind !== 'rune') ??
+        explicitCandidates.find((c) => c.filter.kind !== 'implicit');
+      if (fallback) fallback.filter.enabled = true;
     }
   }
 

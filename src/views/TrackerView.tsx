@@ -46,12 +46,17 @@ import { useToast } from '../state/ToastContext';
 const DEMO_WHISPERS: Record<GameId, string[]> = {
   poe2: [
     '@From Kayn_Buyer: Hi, I would like to buy your Headhunter Heavy Belt listed for 280 divine in Conquerors of Wraeclast (stash tab "sales"; position: left 7, top 7)',
+    '@To SellerZephyr: Hi, I would like to buy your Wraithwail Crossbow listed for 15 exalted in Conquerors of Wraeclast',
     '@From VaalCollector: Hi, I would like to buy your Doom Loop Sapphire Ring listed for 12 divine in Conquerors of Wraeclast (stash tab "rings"; position: left 3, top 2)',
+    '@To ExileMerchant: Hi, I would like to buy your Sinister Collar Amulet listed for 9 divine in Conquerors of Wraeclast',
     "@From TradeEnjoyer: Hi, I'd like to buy your 190 Chaos Orb for my 10 Divine Orb in Conquerors of Wraeclast",
+    "@To BulkSeller: Hi, I'd like to buy your 10 Divine Orb for my 190 Chaos Orb in Conquerors of Wraeclast",
   ],
   poe1: [
     '@From WraeclastFan: Hi, I would like to buy your Headhunter Leather Belt listed for 180 divine in Covens (stash tab "uniques"; position: left 2, top 4)',
+    '@To CovensSeller: Hi, I would like to buy your Headhunter Leather Belt listed for 175 divine in Covens',
     '@From MagebloodSeeker: Hi, I would like to buy your Doom Loop Opal Ring listed for 8 divine in Covens (stash tab "dump"; position: left 5, top 1)',
+    '@To ExileMerchant: Hi, I would like to buy your Stygian Vise listed for 4 divine in Covens',
     "@From BulkBuyer: Hi, I'd like to buy your 190 Chaos Orb for my 10 Divine Orb in Covens",
   ],
 };

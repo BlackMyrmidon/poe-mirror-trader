@@ -159,7 +159,8 @@ describe('magic item base type resolution', () => {
     expect(resolved.baseType).toBe('Amethyst Ring');
     expect(resolved.typeLine).toBe('Amethyst Ring');
     const query = buildTradeQuery(resolved, [], { profile: 'quick' });
-    expect(query.query.type).toBe('Amethyst Ring');
+    expect(query.query.type).toBeUndefined();
+    expect((query.query.filters as any).type_filters.filters.category.option).toBe('accessory.ring');
     expect((query.query.filters as any).type_filters.filters.rarity.option).toBe('magic');
     // Original item object is not mutated.
     expect(item.baseType).toBe('Frosted Amethyst Ring of the Salamander');
@@ -188,8 +189,9 @@ describe('magic item base type resolution', () => {
     expect(resolved.baseType).toBe('Archon Crown');
     expect(resolved.typeLine).toBe('Archon Crown');
     const query = buildTradeQuery(resolved, [], { profile: 'quick' });
-    expect(query.query.type).toBe('Archon Crown');
+    expect(query.query.type).toBeUndefined();
     expect(query.query.name).toBeUndefined();
+    expect((query.query.filters as any).type_filters.filters.category.option).toBe('armour.helmet');
     expect((query.query.filters as any).type_filters.filters.rarity.option).toBe('magic');
   });
 
@@ -201,7 +203,8 @@ describe('magic item base type resolution', () => {
     const resolved = withResolvedBaseType(item, catalog);
     expect(resolved.baseType).toBe('Piercing Crossbow');
     const query = buildTradeQuery(resolved, [], { profile: 'quick' });
-    expect(query.query.type).toBe('Piercing Crossbow');
+    expect(query.query.type).toBeUndefined();
+    expect((query.query.filters as any).type_filters.filters.category.option).toBe('weapon.crossbow');
     expect((query.query.filters as any).type_filters.filters.rarity.option).toBe('magic');
   });
 

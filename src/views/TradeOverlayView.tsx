@@ -96,7 +96,10 @@ export function TradeOverlayView() {
   const offers = useMemo(() => visibleTradeOffers(allOffers), [allOffers]);
   const activeCount = offers.filter((offer) => offer.status !== 'completed').length;
   const latestOfferId = offers[0]?.id;
-  const isDot = displaySetting === 'dot' || (displaySetting === 'auto' && offers.length === 0);
+  // Active incoming/outgoing requests always expand the overlay. Once none
+  // remain (completed, declined, dismissed, cleared or expired), return to the
+  // user's saved Dot/Full toggle state (Auto behaves like Dot when idle).
+  const isDot = activeCount === 0 && displaySetting !== 'full';
   // When the full overlay is unfocused and empty, fade almost completely out of the way.
   const effectiveOpacity = !windowFocused && offers.length === 0 ? Math.min(opacity, 0.15) : opacity;
 
@@ -310,8 +313,13 @@ export function TradeOverlayView() {
             type="button"
             className="icon-btn icon-btn--sm"
             onClick={() => app.updateSettings({ tradeOverlayDisplay: 'dot' })}
+            disabled={activeCount > 0}
             aria-label="Minimize trade overlay to dot"
-            title="Minimize to a green dot (click the dot to reopen)"
+            title={
+              activeCount > 0
+                ? 'Active trade requests keep the overlay expanded'
+                : 'Minimize to a green dot (click the dot to reopen)'
+            }
           >
             <Minimize2 size={13} />
           </button>

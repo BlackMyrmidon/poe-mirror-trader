@@ -23,12 +23,13 @@ const item = parseItem(SAMPLE_ITEMS.poe2[0].text);
 const quick = buildStatFilters(item, STATS, 'quick');
 
 describe('buildTradeQuery — item price checks', () => {
-  it('builds a quick price query with pseudo filters, rarity and no item level constraint', () => {
+  it('builds a quick price query with pseudo filters, general item class, rarity and no item level constraint', () => {
     const query = buildTradeQuery(item, quick.filters, { profile: 'quick', listingType: 'online' });
-    expect(query.query.type).toBe('Sapphire Ring');
+    expect(query.query.type).toBeUndefined();
     expect(query.query.name).toBeUndefined();
     expect(query.query.status.option).toBe('online');
     const typeFilters = (query.query.filters as any).type_filters.filters;
+    expect(typeFilters.category.option).toBe('accessory.ring');
     expect(typeFilters.rarity.option).toBe('rare');
     expect(typeFilters.ilvl).toBeUndefined();
     const stats = query.query.stats[0].filters;
@@ -164,6 +165,43 @@ describe('buildTradeQuery — item price checks', () => {
     ];
     const query = buildTradeQuery(item, filters, { profile: 'quick', listingType: 'available' });
     expect(query.query.stats[0].filters).toEqual([{ id: 'explicit.stat_2886964002', value: { min: 44 } }]);
+  });
+
+  it('uses the general Item Class category instead of the base type for PoE 2 equipment', () => {
+    const stormDagger = parseItem(`Item Class: Daggers
+Rarity: Rare
+Rapture Needle
+Storm Dagger
+--------
+Quality: +20% (augmented)
+Physical Damage: 119-368 (augmented)
+Lightning Damage: 6-95 (lightning)
+Critical Hit Chance: 15.00%
+Attacks per Second: 1.70
+--------
+Requires: Level 77, 98 Dex, 78 Int
+--------
+Item Level: 80
+--------
+{ Implicit Modifier }
+Impales inflicted with this Weapon are Electrified
+--------
+{ Fractured Prefix Modifier "Arcing" (Tier: 5) - Damage, Elemental, Lightning, Attack }
+Adds 2(1-4) to 70(63-82) Lightning Damage
+{ Prefix Modifier "Cruel" (Tier: 3) - Damage, Physical, Attack }
+149(135-154)% increased Physical Damage`);
+    expect(stormDagger.itemClass).toBe('Daggers');
+    expect(stormDagger.baseType).toBe('Storm Dagger');
+    const query = buildTradeQuery(stormDagger, [], { profile: 'quick' });
+    expect(query.query.type).toBeUndefined();
+    const typeFilters = (query.query.filters as any).type_filters.filters;
+    expect(typeFilters.category.option).toBe('weapon.dagger');
+    expect(typeFilters.rarity.option).toBe('rare');
+    // PoE 1 copies have no Item Class line and keep their exact base type.
+    const poe1Ring = parseItem(SAMPLE_ITEMS.poe1[0].text);
+    const poe1Query = buildTradeQuery(poe1Ring, [], { profile: 'quick' });
+    expect(poe1Query.query.type).toBe('Sapphire Ring');
+    expect((poe1Query.query.filters as any).type_filters.filters.category).toBeUndefined();
   });
 
   it('supports optional min/max price bounds and the Orb Equivalent option', () => {

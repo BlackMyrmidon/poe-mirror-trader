@@ -177,6 +177,16 @@ html.trade-overlay-window--desktop .trade-overlay-root {
   background: rgba(88, 209, 155, 0.045);
 }
 
+.trade-request.is-stale {
+  opacity: 0.45;
+  transition: opacity 0.2s ease;
+}
+
+.trade-request.is-stale:hover,
+.trade-request.is-stale:focus-within {
+  opacity: 0.9;
+}
+
 .trade-request__head {
   display: flex;
   align-items: center;

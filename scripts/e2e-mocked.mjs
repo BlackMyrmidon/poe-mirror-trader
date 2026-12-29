@@ -1049,6 +1049,21 @@ try {
   console.log('Separate trade requests overlay');
   await page.goto(`${server.url}/?tradeOverlay=1`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(350);
+  await page.evaluate(() => localStorage.setItem('exileTrader.v1.tracker.offers', '[]'));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(650);
+  const emptyFocusedOpacity = await page.locator('.trade-overlay__card').evaluate((el) => getComputedStyle(el).opacity);
+  assert(emptyFocusedOpacity === '0.5', 'focused empty trade overlay uses its configured opacity');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.waitForTimeout(150);
+  const emptyBlurredOpacity = await page.locator('.trade-overlay__card').evaluate((el) => getComputedStyle(el).opacity);
+  assert(
+    emptyBlurredOpacity === '0.15' && (await page.locator('.trade-overlay-root.is-blurred.is-empty').count()) === 1,
+    'empty trade overlay fades very low when the window loses focus',
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.waitForTimeout(120);
+
   const tradeNow = Date.now();
   const tradeOffersSeed = [
     {
@@ -1097,6 +1112,20 @@ try {
       source: 'log',
     },
     {
+      id: 'in-decline',
+      game: 'poe2',
+      league: 'Conquerors of Wraeclast',
+      direction: 'in',
+      buyer: 'BuyerDecline',
+      item: 'Chaos Orb',
+      priceAmount: 1,
+      priceCurrency: 'chaos',
+      message: '@From BuyerDecline: Hi, I would like to buy your Chaos Orb listed for 1 chaos',
+      receivedAt: tradeNow - 30_000,
+      status: 'new',
+      source: 'log',
+    },
+    {
       id: 'old-done',
       game: 'poe2',
       league: 'Conquerors of Wraeclast',
@@ -1133,7 +1162,7 @@ try {
     tradeOverlayState.rootLocked &&
       !tradeOverlayState.rootDraggable &&
       tradeOverlayState.opacity === '0.5' &&
-      tradeOverlayState.cards.length === 3 &&
+      tradeOverlayState.cards.length === 4 &&
       !tradeOverlayState.cards.some((text) => text?.includes('OldHistory')),
     'trade overlay uses its own opacity and lock settings, and hides old completed history',
   );
@@ -1272,6 +1301,95 @@ try {
     (await tradeCard('BuyerDone').count()) === 0 &&
       typeof (await storedOffer('in-done')).overlayDismissedAt === 'number',
     'Dismiss hides a completed request without deleting tracker history',
+  );
+
+  const declineCard = tradeCard('BuyerDecline');
+  const declineSentinel = 'decline-does-not-send-a-message';
+  await page.evaluate((text) => navigator.clipboard.writeText(text), declineSentinel);
+  await declineCard.getByRole('button', { name: /^Decline$/ }).click();
+  await page.waitForTimeout(250);
+  assert(
+    (await storedOffer('in-decline')).status === 'declined' &&
+      (await tradeCard('BuyerDecline').count()) === 0 &&
+      (await clipboardText()) === declineSentinel,
+    'Decline closes the request locally without sending or copying any message',
+  );
+
+  console.log('Trade overlay stale requests and auto-dismiss');
+  const timedNow = Date.now();
+  const timedOffers = [
+    {
+      id: 'timed-latest',
+      game: 'poe2',
+      league: 'Conquerors of Wraeclast',
+      direction: 'in',
+      buyer: 'LatestOld',
+      item: 'Latest Old Ring',
+      priceAmount: 1,
+      priceCurrency: 'divine',
+      message: '@From LatestOld: latest old request',
+      receivedAt: timedNow - 6 * 60_000,
+      status: 'new',
+      source: 'log',
+    },
+    {
+      id: 'timed-older',
+      game: 'poe2',
+      league: 'Conquerors of Wraeclast',
+      direction: 'in',
+      buyer: 'OlderEight',
+      item: 'Eight Minute Ring',
+      priceAmount: 1,
+      priceCurrency: 'divine',
+      message: '@From OlderEight: eight minute old request',
+      receivedAt: timedNow - 8 * 60_000,
+      status: 'new',
+      source: 'log',
+    },
+    {
+      id: 'timed-expired',
+      game: 'poe2',
+      league: 'Conquerors of Wraeclast',
+      direction: 'in',
+      buyer: 'ExpiredOld',
+      item: 'Expired Ring',
+      priceAmount: 1,
+      priceCurrency: 'divine',
+      message: '@From ExpiredOld: expired old request',
+      receivedAt: timedNow - 21 * 60_000,
+      status: 'new',
+      source: 'log',
+    },
+  ];
+  await page.evaluate((offers) => {
+    localStorage.setItem('exileTrader.v1.tracker.offers', JSON.stringify(offers));
+  }, timedOffers);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(900);
+  const timedState = await page.evaluate(() => ({
+    cards: [...document.querySelectorAll('.trade-request')].map((el) => ({
+      text: el.textContent?.replace(/\s+/g, ' ').trim() || '',
+      stale: el.classList.contains('is-stale'),
+      opacity: getComputedStyle(el).opacity,
+    })),
+    offers: JSON.parse(localStorage.getItem('exileTrader.v1.tracker.offers') || '[]'),
+  }));
+  const latestOldCard = timedState.cards.find((card) => card.text.includes('LatestOld'));
+  const olderSixCard = timedState.cards.find((card) => card.text.includes('OlderEight'));
+  const expiredStored = timedState.offers.find((offer) => offer.id === 'timed-expired');
+  assert(
+    Boolean(latestOldCard) && !latestOldCard.stale && latestOldCard.opacity === '1',
+    'latest request stays fully visible even when it is over 5 minutes old',
+  );
+  assert(
+    Boolean(olderSixCard) && olderSixCard.stale && Number(olderSixCard.opacity) < 0.5,
+    'non-latest requests older than 5 minutes are faded',
+  );
+  assert(
+    !timedState.cards.some((card) => card.text.includes('ExpiredOld')) &&
+      expiredStored?.status === 'declined' &&
+      typeof expiredStored?.overlayDismissedAt === 'number',
+    'requests older than 20 minutes are automatically dismissed without sending a message',
   );
 
   console.log('Toolbox: crafting cost calculator');

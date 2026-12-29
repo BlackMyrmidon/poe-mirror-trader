@@ -254,6 +254,28 @@ try {
       autoShown && outgoingVisible === 1,
       'a new outgoing trade whisper auto-opens the trade overlay with the outgoing request',
     );
+
+    await dash.getByRole('button', { name: 'Trade Tracker' }).click();
+    await dash.waitForTimeout(400);
+    await app.evaluate(({ BrowserWindow }) => {
+      const line =
+        '2026/12/29 10:01:00 [INFO Client 1] @From WraeclastBuyer: Hi, I would like to buy your Mageblood Heavy Belt listed for 180 divine in Covens';
+      for (const win of BrowserWindow.getAllWindows()) {
+        win.webContents.send('log:whisper', { line, game: 'poe1', at: Date.now() });
+      }
+    });
+    await dash.waitForTimeout(1200);
+    const workspace = await dash.evaluate(() => ({
+      game: [...document.querySelectorAll('.game-switch__btn')]
+        .find((b) => b.getAttribute('aria-selected') === 'true')
+        ?.textContent?.trim(),
+      league: document.querySelector('.league-select select')?.value,
+      pipeline: document.querySelector('.tracker-view')?.textContent || '',
+    }));
+    assert(
+      workspace.game === 'PoE 1' && workspace.league === 'Covens' && /WraeclastBuyer/.test(workspace.pipeline),
+      'a new PoE 1 trade whisper switches the Trade Tracker workspace and league to the offer game',
+    );
   }
 
   const appLogPrefix = /^\[(?:tray|hotkeys|server|trade-auth|game-watcher|config|keys|renderer)\]/i;

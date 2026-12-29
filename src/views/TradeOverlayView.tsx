@@ -123,10 +123,15 @@ export function TradeOverlayView() {
       if (!parsed?.item || parsed.priceAmount == null || !parsed.priceCurrency) return;
       const lineGame = payload.game ?? app.game;
       const offer = offerFromWhisper(parsed, lineGame, app.leagueFor(lineGame));
-      if (offer) addOffer(offer);
+      if (!offer) return;
+      const before = new Set(loadOffers().map((o) => o.id));
+      const saved = addOffer(offer);
+      if (!before.has(saved.id) && (saved.game !== app.game || saved.league !== app.league)) {
+        app.switchToGame(saved.game, saved.league);
+      }
     });
     return () => off();
-  }, [bridge, app.game, app.leagueFor]);
+  }, [bridge, app.game, app.league, app.leagueFor, app.switchToGame]);
 
   useEffect(() => {
     if (bridge?.onTradeOverlayFocus) {

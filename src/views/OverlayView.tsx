@@ -609,7 +609,14 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       const lineGame = payload.game ?? appRef.current.game;
       const offer = offerFromWhisper(parsed, lineGame, appRef.current.leagueFor(lineGame));
       if (!offer) return;
-      addOffer(offer);
+      const before = new Set(loadOffers().map((o) => o.id));
+      const saved = addOffer(offer);
+      if (!before.has(saved.id)) {
+        const current = appRef.current;
+        if (saved.game !== current.game || saved.league !== current.league) {
+          current.switchToGame(saved.game, saved.league);
+        }
+      }
       if (settingsRef.current.soundAlerts) playAlertTone();
       refresh();
     });

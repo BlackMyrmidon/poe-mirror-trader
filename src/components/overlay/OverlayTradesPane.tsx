@@ -1,6 +1,7 @@
-import { CheckCircle2, Clock3, HandCoins, Home, UserPlus } from 'lucide-react';
+import { CheckCircle2, Clock3, HandCoins, Home, MonitorUp, UserPlus } from 'lucide-react';
 import { convertToPrimary, cx, formatAmount, primaryToCurrency, shortCurrency } from '../../core/format';
 import type { TradeOffer } from '../../core/types';
+import { desktop } from '../../lib/desktop';
 import { useApp } from '../../state/AppContext';
 import { EmptyState } from '../Feedback';
 import type { OfferAction } from './types';
@@ -13,6 +14,7 @@ export function OverlayTradesPane({
   onOfferAction: (offer: TradeOffer, action: OfferAction) => void;
 }) {
   const app = useApp();
+  const bridge = desktop();
   const displayCurrency = app.displayCurrency;
   return (
     <div className="hud-pane">
@@ -88,7 +90,20 @@ export function OverlayTradesPane({
         </div>
       )}
       <div className="hud-footnote">
-        <Clock3 size={12} /> Whispers are captured automatically from Client.txt in the desktop app and stored locally.
+        <span>
+          <Clock3 size={12} /> Whispers are captured automatically from Client.txt in the desktop app and stored
+          locally.
+        </span>
+        {bridge && (
+          <button
+            type="button"
+            className="btn btn--outline btn--sm"
+            onClick={() => void bridge.toggleTradeOverlay()}
+            title="Show or hide the separate movable trade requests overlay"
+          >
+            <MonitorUp size={12} /> Trade overlay
+          </button>
+        )}
       </div>
     </div>
   );

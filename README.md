@@ -72,6 +72,16 @@ Compact overlay with **Price / Alerts / Trades / Tools** tabs:
 - **Header controls:** collapse/expand the HUD and **lock** it open. Locking keeps the overlay visible when you click elsewhere, but you can still use it normally; click the lock again to unlock. Hiding the overlay resets the lock.
 - **Appearance (Settings → General):** opacity (60–100%), scale (85–115%) and **Start overlay collapsed**.
 
+### Trade Requests Overlay
+
+A separate compact overlay for manual in-person trade requests, both incoming buyers and outgoing whispers to sellers. Open it from **Trade Tracker → Trade overlay**, the main overlay's **Trades** tab, or the tray menu (**Toggle trade overlay**).
+
+- **Move and lock:** drag the header to move it anywhere; the overlay remembers its position. Click the lock button (or Settings → **Lock trade overlay position**) to pin it in place. It stays visible when it loses focus, so it keeps working over the game.
+- **Independent transparency:** its own **Trade overlay opacity** slider (40–100%) in Settings, separate from the price-check overlay opacity.
+- **Incoming seller requests:** Invite, My Hideout, Still interested?, Trade, Mark sold (records the sale in the ledger), Thank buyer once completed, Decline/Dismiss.
+- **Outgoing buyer requests:** Seller Hideout (`/hideout seller`), Still interested?, Whisper again, Trade, Mark bought, Thank seller once completed, Cancel/Dismiss.
+- Completed requests stay visible with a one-time thank-you button until dismissed; old tracker history stays out of the overlay.
+
 ### Market & Live Watch
 
 Search by name, base type, category, rarity, item level, quality and price. Save searches per league and start a **Live Watch** that checks every 15 seconds, chimes and collects new listings in the overlay **Alerts** tab.
@@ -135,7 +145,7 @@ Settings has two tabs:
   - **Pricing & display:** display currency per game, default profile, compact listings, live watch chime, reduce motion.
   - **Path of Exile account:** optional sign-in for direct **Travel to Hideout** on Instant Buyout listings, or stay signed out and use the **Seller** link.
   - **Hotkeys & shortcuts:** edit, validate and reset desktop hotkeys; reference table of all keys including Toolbox macros.
-  - **Overlay and Client.txt log:** overlay opacity/scale, start collapsed, hide-on-blur, optional manual Client.txt path, auto-detect log, desktop status/Apply.
+  - **Overlay and Client.txt log:** overlay opacity/scale, separate trade overlay opacity, trade overlay position lock, start collapsed, hide-on-blur, optional manual Client.txt path, auto-detect log, desktop status/Apply.
 - **Data & about**
   - Local service status, version, cache count, refresh buttons, privacy notes, **Reset local data**, and app information.
 
@@ -147,7 +157,7 @@ Settings has two tabs:
 
 - **Overlay hidden behind the game?** Switch the game to *Windowed Fullscreen* or *Windowed*. Exclusive fullscreen hides external overlays.
 - **Hotkeys or copy not working in game?** If Path of Exile runs as administrator, run PoE Mirror Trader as administrator too.
-- **Dashboard missing?** Closing it sends PoE Mirror Trader to the system tray. Click the tray icon or launch the app again; right-click the tray icon for Open / Toggle overlay / Quit.
+- **Dashboard missing?** Closing it sends PoE Mirror Trader to the system tray. Click the tray icon or launch the app again; right-click the tray icon for Open / Toggle overlay / Toggle trade overlay / Quit.
 - **Whispers not captured?** Automatic whisper capture needs `Client.txt`. Check **Settings → General → Overlay and Client.txt log** — it shows the log files being watched and lets you set a path manually.
 - **Trade site asks for a bot check?** Open <https://www.pathofexile.com/trade> in your browser, complete the check, then try again.
 - **Rate limits?** Trade API limits are shown in the UI; Live Watch is capped and stops when nobody is watching.

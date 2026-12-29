@@ -1,0 +1,317 @@
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  CheckCircle2,
+  GripVertical,
+  HandCoins,
+  Home,
+  Lock,
+  LockOpen,
+  MessageCircle,
+  Send,
+  ThumbsUp,
+  UserPlus,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { BrandMark } from '../components/Brand';
+import { ToastHost } from '../components/Feedback';
+import { convertToPrimary, cx, formatPrice, relativeTime } from '../core/format';
+import {
+  tradeActionCommand,
+  tradeActionPatch,
+  tradeRequestActions,
+  visibleTradeOffers,
+  type TradeRequestActionId,
+  type TradeRequestActionTone,
+} from '../core/tradeActions';
+import type { ExchangeOverview, OfferStatus, TradeOffer } from '../core/types';
+import { api } from '../lib/api';
+import { sendToGame } from '../lib/clipboard';
+import { desktop } from '../lib/desktop';
+import { addSale, loadOffers, updateOffer } from '../lib/tracker';
+import { useApp } from '../state/AppContext';
+import { useToast } from '../state/ToastContext';
+
+const STATUS_LABEL: Record<OfferStatus, string> = {
+  new: 'New whisper',
+  invited: 'Invited',
+  trading: 'Trading',
+  completed: 'Completed',
+  declined: 'Declined',
+};
+
+function toneClass(tone: TradeRequestActionTone): string {
+  if (tone === 'primary') return 'btn--gold';
+  if (tone === 'outline') return 'btn--outline';
+  if (tone === 'danger') return 'btn--ghost btn--danger-text';
+  return 'btn--ghost';
+}
+
+function ActionIcon({ id }: { id: TradeRequestActionId }) {
+  const size = 12;
+  switch (id) {
+    case 'invite':
+      return <UserPlus size={size} />;
+    case 'hideout':
+      return <Home size={size} />;
+    case 'trade':
+      return <HandCoins size={size} />;
+    case 'still-interested':
+      return <MessageCircle size={size} />;
+    case 'whisper-again':
+      return <Send size={size} />;
+    case 'complete':
+      return <CheckCircle2 size={size} />;
+    case 'thank':
+      return <ThumbsUp size={size} />;
+    case 'decline':
+      return <XCircle size={size} />;
+    case 'dismiss':
+      return <X size={size} />;
+  }
+}
+
+export function TradeOverlayView() {
+  const app = useApp();
+  const { pushToast } = useToast();
+  const bridge = desktop();
+  const [allOffers, setAllOffers] = useState<TradeOffer[]>(() => loadOffers());
+  const [pending, setPending] = useState<string | null>(null);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const cardRef = useRef<HTMLDivElement | null>(null);
+
+  const locked = Boolean(app.settings.tradeOverlayLocked);
+  const opacity = Math.min(1, Math.max(0.4, app.settings.tradeOverlayOpacity ?? 1));
+  const offers = useMemo(() => visibleTradeOffers(allOffers), [allOffers]);
+  const activeCount = offers.filter((offer) => offer.status !== 'completed').length;
+
+  useEffect(() => {
+    const refresh = () => setAllOffers(loadOffers());
+    refresh();
+    window.addEventListener('poe-mirror-trader:tracker-changed', refresh);
+    window.addEventListener('storage', refresh);
+    const ticker = window.setInterval(() => setNowTick(Date.now()), 30_000);
+    return () => {
+      window.removeEventListener('poe-mirror-trader:tracker-changed', refresh);
+      window.removeEventListener('storage', refresh);
+      window.clearInterval(ticker);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!bridge) return;
+    void bridge.setTradeOverlayLocked(locked).catch(() => undefined);
+  }, [bridge, locked]);
+
+  useEffect(() => {
+    if (!bridge?.resizeTradeOverlay) return;
+    const el = cardRef.current;
+    if (!el) return;
+    const resize = () => {
+      const height = Math.ceil(el.getBoundingClientRect().height) + 16;
+      void bridge.resizeTradeOverlay?.(height).catch(() => undefined);
+    };
+    resize();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(resize);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [bridge]);
+
+  async function runAction(offer: TradeOffer, actionId: TradeRequestActionId) {
+    if (pending) return;
+    const key = `${offer.id}:${actionId}`;
+    setPending(key);
+    try {
+      const command = tradeActionCommand(offer, actionId);
+      if (command) {
+        const result = await sendToGame(command);
+        if (result === 'failed') {
+          pushToast('Could not copy or send the chat command.', 'error', 'Action failed');
+          return;
+        }
+        if (result === 'sent') pushToast(`Sent "${command}".`, 'success');
+        else pushToast(`Copied "${command}" - paste it in game chat.`, 'info', 'Command copied');
+      }
+
+      if (actionId === 'complete' && offer.direction === 'in') {
+        let ov: ExchangeOverview | null =
+          app.overview && app.overview.game === offer.game && app.overview.league === offer.league
+            ? app.overview
+            : null;
+        if (!ov) {
+          try {
+            const data = await api.economy(offer.game, offer.league, 'Currency');
+            if (data.kind === 'exchange') {
+              ov = {
+                game: data.game,
+                league: data.league,
+                primary: data.primary,
+                secondary: data.secondary,
+                rates: data.rates,
+                items: data.items,
+                fetchedAt: data.fetchedAt,
+                stale: data.stale,
+              };
+            }
+          } catch {
+            // handled by the revenue check below
+          }
+        }
+        const revenue = ov ? convertToPrimary(offer.priceAmount, offer.priceCurrency, ov) : null;
+        if (revenue == null) {
+          pushToast('Exchange rates are still loading; cannot record this sale yet.', 'warning');
+          return;
+        }
+        const patch = tradeActionPatch(offer, actionId) ?? {};
+        const costPrimary = offer.costPrimary ?? 0;
+        updateOffer(offer.id, { ...patch, costPrimary });
+        addSale({
+          game: offer.game,
+          league: offer.league,
+          item: offer.item,
+          quantity: 1,
+          revenuePrimary: revenue,
+          costPrimary,
+          createdAt: Date.now(),
+          note: `Buyer: ${offer.buyer}`,
+        });
+        pushToast(`Sale recorded: ${offer.item}.`, 'success', 'Marked sold');
+      } else {
+        const patch = tradeActionPatch(offer, actionId);
+        if (patch) updateOffer(offer.id, patch);
+        if (actionId === 'complete') pushToast('Marked as bought.', 'success');
+        else if (actionId === 'decline') {
+          pushToast(offer.direction === 'in' ? 'Request declined.' : 'Request cancelled.', 'info');
+        } else if (actionId === 'thank') pushToast(`Thanked ${offer.buyer}.`, 'success');
+        else if (actionId === 'dismiss') pushToast('Removed from the trade overlay.', 'info');
+      }
+      setAllOffers(loadOffers());
+    } finally {
+      setPending(null);
+    }
+  }
+
+  const timeAgo = (ms: number) => relativeTime(new Date(ms).toISOString(), nowTick);
+  const style = { '--trade-overlay-opacity': opacity } as CSSProperties;
+
+  return (
+    <div className={cx('trade-overlay-root', locked && 'is-locked')} style={style}>
+      <div className="trade-overlay__card" ref={cardRef}>
+        <header className={cx('trade-overlay__head', !locked && 'is-draggable')}>
+          <GripVertical size={14} className="trade-overlay__grip" aria-hidden="true" />
+          <BrandMark size={23} />
+          <div className="trade-overlay__heading">
+            <strong>TRADE REQUESTS</strong>
+            <span>
+              {offers.length === 0
+                ? 'In-person trades'
+                : `${activeCount} active${offers.length > activeCount ? ` - ${offers.length - activeCount} done` : ''}`}
+            </span>
+          </div>
+          {offers.length > 0 && (
+            <span
+              className="trade-overlay__count"
+              title={`${offers.length} request${offers.length === 1 ? '' : 's'} shown`}
+            >
+              {offers.length}
+            </span>
+          )}
+          <button
+            type="button"
+            className={cx('icon-btn icon-btn--sm', locked && 'is-active')}
+            onClick={() => app.updateSettings({ tradeOverlayLocked: !locked })}
+            aria-label={locked ? 'Unlock trade overlay position' : 'Lock trade overlay position'}
+            title={
+              locked
+                ? 'Unlock position so the overlay can be dragged'
+                : 'Lock position so the overlay cannot be dragged'
+            }
+          >
+            {locked ? <Lock size={13} /> : <LockOpen size={13} />}
+          </button>
+          {bridge && (
+            <button
+              type="button"
+              className="icon-btn icon-btn--sm"
+              onClick={() => bridge.hideTradeOverlay()}
+              aria-label="Hide trade overlay"
+              title="Hide the trade overlay (reopen it from the tray or Trade Tracker)"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </header>
+
+        <div className="trade-overlay__list">
+          {offers.length === 0 ? (
+            <div className="trade-overlay__empty">
+              <HandCoins size={22} />
+              <strong>No active trade requests</strong>
+              <span>
+                Incoming buyer whispers and outgoing trade whispers appear here automatically. Drag the header to move
+                it, or lock it in place.
+              </span>
+            </div>
+          ) : (
+            offers.map((offer) => {
+              const incoming = offer.direction === 'in';
+              const actions = tradeRequestActions(offer);
+              return (
+                <article
+                  key={offer.id}
+                  className={cx('trade-request', `trade-request--${offer.direction}`, `trade-request--${offer.status}`)}
+                >
+                  <div className="trade-request__head">
+                    <span className={cx('direction-badge', incoming ? 'is-in' : 'is-out')}>
+                      {incoming ? <ArrowDownLeft size={11} /> : <ArrowUpRight size={11} />}
+                      {incoming ? 'Buyer' : 'You whispered'}
+                    </span>
+                    <strong className="trade-request__partner">{offer.buyer}</strong>
+                    <span className="trade-request__price">
+                      {offer.priceAmount > 0 ? formatPrice(offer.priceAmount, offer.priceCurrency) : 'No price'}
+                    </span>
+                  </div>
+                  <div className="trade-request__item" title={offer.message}>
+                    {offer.item}
+                  </div>
+                  <div className="trade-request__meta">
+                    <span className={cx('status-pill', `status-pill--${offer.status}`)}>
+                      {STATUS_LABEL[offer.status]}
+                    </span>
+                    <span>{timeAgo(offer.receivedAt)}</span>
+                    {offer.stillInterestedAt && <span>asked {timeAgo(offer.stillInterestedAt)}</span>}
+                    {offer.thankedAt && <span>thanked</span>}
+                  </div>
+                  <div className="trade-request__actions">
+                    {actions.map((action) => (
+                      <button
+                        key={action.id}
+                        type="button"
+                        className={cx('btn', 'btn--sm', toneClass(action.tone))}
+                        onClick={() => void runAction(offer, action.id)}
+                        disabled={Boolean(pending) || Boolean(action.disabled)}
+                        title={action.title}
+                      >
+                        <ActionIcon id={action.id} />
+                        {action.label}
+                      </button>
+                    ))}
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
+
+        <footer className="trade-overlay__foot">
+          <span>{locked ? 'Position locked' : 'Drag header to move'}</span>
+          <span>Opacity is in Settings</span>
+        </footer>
+      </div>
+      <ToastHost />
+    </div>
+  );
+}

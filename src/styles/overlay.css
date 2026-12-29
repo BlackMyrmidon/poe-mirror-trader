@@ -1179,10 +1179,23 @@ html.overlay-window #root {
 .hud-footnote {
   display: flex;
   align-items: center;
-  gap: 5px;
+  flex-wrap: wrap;
+  gap: 5px 8px;
   font-size: 0.68rem;
   color: var(--faint);
   line-height: 1.45;
+}
+
+.hud-footnote > span {
+  display: inline-flex;
+  align-items: center;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+}
+
+.hud-footnote .btn {
+  flex: none;
 }
 
 /* tools */

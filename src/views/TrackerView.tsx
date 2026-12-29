@@ -8,6 +8,7 @@ import {
   FlaskConical,
   HandCoins,
   Home,
+  MonitorUp,
   Plus,
   ReceiptText,
   Trash2,
@@ -222,7 +223,7 @@ export function TrackerView() {
 
   function completeOffer(offer: TradeOffer) {
     if (offer.direction === 'out') {
-      setOfferStatus(offer.id, 'completed');
+      updateOffer(offer.id, { status: 'completed', completedAt: Date.now() });
       refresh();
       pushToast('Marked as bought.', 'success');
       return;
@@ -233,7 +234,7 @@ export function TrackerView() {
       return;
     }
     const cost = costFor(offer);
-    updateOffer(offer.id, { status: 'completed', costPrimary: cost });
+    updateOffer(offer.id, { status: 'completed', completedAt: Date.now(), costPrimary: cost });
     addSale({
       game: offer.game,
       league: offer.league,
@@ -370,6 +371,22 @@ export function TrackerView() {
               <h2>Trade pipeline</h2>
             </div>
             <div className="pipeline-tools">
+              <button
+                type="button"
+                className="btn btn--outline btn--sm"
+                onClick={() => {
+                  if (bridge) void bridge.toggleTradeOverlay();
+                  else
+                    window.open(
+                      `${window.location.origin}/?tradeOverlay=1`,
+                      '_blank',
+                      'popup=yes,width=420,height=720',
+                    );
+                }}
+                title="Show or hide the separate movable in-person trade requests overlay"
+              >
+                <MonitorUp size={14} /> Trade overlay
+              </button>
               <button
                 type="button"
                 className="btn btn--outline btn--sm"

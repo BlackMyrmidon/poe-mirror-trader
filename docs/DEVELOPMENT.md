@@ -25,7 +25,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (156 tests)
+# Unit tests (162 tests)
 npm test
 
 # Optional formatting check (Prettier)
@@ -64,9 +64,10 @@ Global hotkeys must only fire while Path of Exile (or the overlay) is focused. O
 ### Other desktop details
 
 - **Single instance:** a second launch shows/focuses the dashboard.
-- **Dashboard & tray:** closing the dashboard hides it to the tray instead of destroying it; the overlay window keeps the process alive. The tray exposes **Open PoE Mirror Trader**, **Toggle overlay** and **Quit PoE Mirror Trader**. `before-quit` sets `quitting = true`, destroys the tray and allows the window to close.
-- **Overlay window:** frameless, transparent, skip-taskbar, always-on-top (`screen-saver`), visible on all workspaces, positioned as a 620 px strip on the right side of the display under the cursor. The HUD itself is 570 px wide and supports 85–115% scale via CSS `zoom`, 60–100% opacity, collapse/expand and a lock-open state. Locking bypasses the hide-on-blur handler while leaving the HUD fully interactive.
-- **Config / profile migration:** host keys/macros/log settings are mirrored to `userData/host-config.json`. On first launch after the Exile Trader → PoE Mirror Trader rename, `migrateLegacyUserData()` copies the old `exile-trader` profile folder into the new empty `userData` folder; custom `--user-data-dir` profiles (tests) are never migrated. Legacy `exileTrader.v1.*` localStorage keys are retained so saved data keeps working.
+- **Dashboard & tray:** closing the dashboard hides it to the tray instead of destroying it; the overlay window keeps the process alive. The tray exposes **Open PoE Mirror Trader**, **Toggle overlay**, **Toggle trade overlay** and **Quit PoE Mirror Trader**. `before-quit` sets `quitting = true`, destroys the tray and allows the window to close.
+- **Overlay window:** frameless, transparent, skip-taskbar, always-on-top (`screen-saver`), visible on all workspaces, positioned as a 620 px strip on the right side of the display under the cursor. The HUD itself is 570 px wide and supports 85-115% scale via CSS `zoom`, 60-100% opacity, collapse/expand and a lock-open state. Locking bypasses the hide-on-blur handler while leaving the HUD fully interactive.
+- **Trade requests overlay window:** a second frameless, transparent, always-on-top window (`/?tradeOverlay=1`) for manual in-person requests. It is movable (drag header; `-webkit-app-region: drag`), locks dragging via the header lock button / `tradeOverlayLocked` setting (`BrowserWindow.setMovable(false)`), remembers its x/y position in `host-config.json`, and auto-sizes its height to the card content (392 px wide, max 680 px, `trade-overlay:resize`). It does not hide on blur and has its own `tradeOverlayOpacity` setting (`--trade-overlay-opacity`, 40-100%) independent of the price overlay. Chat actions temporarily hide the window so input can reach the game when it is running, then restore it with `showInactive()`. It is opened/toggled from Trade Tracker, the overlay Trades tab, the tray menu or the desktop bridge.
+- **Config / profile migration:** host keys/macros/log settings and `tradeOverlayBounds` are mirrored to `userData/host-config.json`. On first launch after the Exile Trader → PoE Mirror Trader rename, `migrateLegacyUserData()` copies the old `exile-trader` profile folder into the new empty `userData` folder; custom `--user-data-dir` profiles (tests) are never migrated. Legacy `exileTrader.v1.*` localStorage keys are retained so saved data keeps working.
 - **Shutdown:** clears global shortcuts, timers, `uiohook`, log watchers and closes the embedded HTTP server.
 
 ## How it works
@@ -250,15 +251,15 @@ scripts/         esbuild scripts, native helper build, dev Electron launcher, ic
 ## Testing & CI
 
 ```bash
-npm test          # 156 unit tests, no network required
+npm test          # 162 unit tests, no network required
 npm run typecheck
 npm run format:check
 
 npm run build            # required first: E2E suites run the built app
-npm run test:e2e         # mocked browser UI (96 assertions)
-npm run test:e2e:electron # desktop shell (20 assertions)
+npm run test:e2e         # mocked browser UI (117 assertions)
+npm run test:e2e:electron # desktop shell (25 assertions)
 npm run test:e2e:all     # both suites
-npm run ci               # format check + typecheck + 156 unit tests + build + mocked browser E2E
+npm run ci               # format check + typecheck + 162 unit tests + build + mocked browser E2E
 ```
 
 - `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes; deterministic and offline-safe. Uses Edge/Chrome locally or Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).
@@ -268,7 +269,7 @@ npm run ci               # format check + typecheck + 156 unit tests + build + m
 
 ## Status & roadmap
 
-Version **0.6.0-rc.1** builds on 0.5.4 with the **PoE Mirror Trader** rename, **Price history**, **Listed** age filter (default 12h; 1h / 3h / 12h / 1d / 3d / 7d / Any), Settings **Hotkeys & shortcuts** with editable bindings/validation, overlay **opacity/scale/collapse/lock-open**, Settings **General / Data & about** tabs, **affix metadata flyouts**, **crafting cost calculator**, derived **Spirit / Runic Ward** thresholds, keyboard listing navigation, and the native foreground-window helper with PowerShell fallback.
+Version **0.6.0-rc.1** builds on 0.5.4 with the **PoE Mirror Trader** rename, **Price history**, **Listed** age filter (default 12h; 1h / 3h / 12h / 1d / 3d / 7d / Any), Settings **Hotkeys & shortcuts** with editable bindings/validation, overlay **opacity/scale/collapse/lock-open**, Settings **General / Data & about** tabs, **affix metadata flyouts**, **crafting cost calculator**, derived **Spirit / Runic Ward** thresholds, keyboard listing navigation, the native foreground-window helper with PowerShell fallback, and the separate movable **trade requests overlay** (incoming/outgoing in-person actions, saved position, position lock, independent opacity and post-sale thank-you flow).
 
 Honest scope notes:
 

@@ -14,8 +14,10 @@ export interface TradeRequestAction {
   disabled?: boolean;
 }
 
-/** Requests older than this (except the latest one) are faded while the overlay is visible. */
+/** Non-latest requests older than this are faded while the overlay is visible. */
 export const TRADE_REQUEST_STALE_MS = 5 * 60 * 1000;
+/** Even the newest request fades after this threshold. */
+export const TRADE_REQUEST_LATEST_STALE_MS = 10 * 60 * 1000;
 /** Any visible request older than this is automatically dismissed from the overlay. */
 export const TRADE_REQUEST_AUTO_DISMISS_MS = 20 * 60 * 1000;
 
@@ -35,10 +37,10 @@ export function visibleTradeOffers(offers: TradeOffer[]): TradeOffer[] {
   return offers.filter(offerVisibleInTradeOverlay).sort((a, b) => b.receivedAt - a.receivedAt);
 }
 
-/** True for requests over 5 minutes old, except the newest visible request. */
+/** Non-latest requests fade after 5 minutes; the newest request fades after 10 minutes. */
 export function isStaleTradeOffer(offer: TradeOffer, latestOfferId: string | undefined, now = Date.now()): boolean {
-  if (offer.id === latestOfferId) return false;
-  return now - offer.receivedAt > TRADE_REQUEST_STALE_MS;
+  const threshold = offer.id === latestOfferId ? TRADE_REQUEST_LATEST_STALE_MS : TRADE_REQUEST_STALE_MS;
+  return now - offer.receivedAt > threshold;
 }
 
 /** True for visible requests that hit the 20-minute auto-dismiss cutoff. */

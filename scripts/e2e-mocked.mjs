@@ -1188,8 +1188,8 @@ try {
       dotState.dotBorder.includes('132, 238, 178') &&
       dotState.coreBackground.includes('radial-gradient') &&
       dotState.dotSize === 30 &&
-      dotState.dotOpacity === '0.9',
-    'empty trade overlay defaults to a compact transparent green dot with a yellow center at reduced opacity',
+      dotState.dotOpacity === '0.25',
+    'empty trade overlay defaults to a compact transparent green dot with a yellow center at 25% opacity',
   );
   await page.locator('.trade-overlay__dot').click();
   await page.waitForTimeout(180);
@@ -1542,17 +1542,33 @@ try {
   const expiredStored = timedState.offers.find((offer) => offer.id === 'timed-expired');
   assert(
     Boolean(latestOldCard) && !latestOldCard.stale && latestOldCard.opacity === '1',
-    'latest request stays fully visible even when it is over 5 minutes old',
+    'latest request stays fully visible before the 10 minute threshold',
   );
   assert(
-    Boolean(olderSixCard) && olderSixCard.stale && Number(olderSixCard.opacity) < 0.5,
-    'non-latest requests older than 5 minutes are faded',
+    Boolean(olderSixCard) && olderSixCard.stale && olderSixCard.opacity === '0.3',
+    'non-latest requests older than 5 minutes fade to 30% opacity',
   );
   assert(
     !timedState.cards.some((card) => card.text.includes('ExpiredOld')) &&
       expiredStored?.status === 'declined' &&
       typeof expiredStored?.overlayDismissedAt === 'number',
     'requests older than 20 minutes are automatically dismissed without sending a message',
+  );
+  await page.evaluate((offer) => {
+    localStorage.setItem(
+      'exileTrader.v1.tracker.offers',
+      JSON.stringify([{ ...offer, id: 'timed-latest-old', receivedAt: Date.now() - 11 * 60_000 }]),
+    );
+  }, timedOffers[0]);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(750);
+  const latestOldAfterTen = await page
+    .locator('.trade-request')
+    .first()
+    .evaluate((el) => ({ stale: el.classList.contains('is-stale'), opacity: getComputedStyle(el).opacity }));
+  assert(
+    latestOldAfterTen.stale && latestOldAfterTen.opacity === '0.3',
+    'the newest request also fades to 30% opacity after 10 minutes',
   );
 
   console.log('Trade overlay active auto-expand and return to toggle');

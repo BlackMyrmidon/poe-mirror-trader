@@ -50,7 +50,7 @@ html.trade-overlay-window--desktop .trade-overlay-root {
   display: grid;
   place-items: center;
   cursor: pointer;
-  opacity: 0.9;
+  opacity: 0.25;
   transition:
     filter 0.15s ease,
     box-shadow 0.15s ease,
@@ -59,7 +59,7 @@ html.trade-overlay-window--desktop .trade-overlay-root {
 }
 
 .trade-overlay__dot:hover {
-  opacity: 0.98;
+  opacity: 0.55;
   filter: brightness(1.12);
   box-shadow:
     0 0 15px rgba(103, 223, 160, 0.4),
@@ -292,7 +292,7 @@ html.trade-overlay-window--desktop .trade-overlay-root {
 }
 
 .trade-request.is-stale {
-  opacity: 0.45;
+  opacity: 0.3;
   transition: opacity 0.2s ease;
 }
 

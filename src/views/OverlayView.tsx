@@ -67,6 +67,8 @@ import { applyFilterUpdate, applyTolerance, buildStatFilters, toleranceMinimum }
 import { tradeCategoryOption, tradeRarityOption } from '../core/tradeCategory';
 import { buildTradeQuery } from '../core/tradeQuery';
 import type {
+  ExchangeItem,
+  ExchangeOverview,
   GameId,
   ListingAge,
   ListingType,
@@ -83,6 +85,7 @@ import { parseWhisperLine, offerFromWhisper } from '../core/whisper';
 import { api, liveEventsUrl } from '../lib/api';
 import { copyText, playAlertTone, readClipboardText, sendToGame } from '../lib/clipboard';
 import { copyItemForCraftOfExile, looksLikeAdvancedItemText } from '../lib/craft';
+import { findExchangeForItem } from '../lib/currencyExchange';
 import { desktop } from '../lib/desktop';
 import { openExternalUrl } from '../lib/external';
 import { recordPriceHistory } from '../lib/history';
@@ -167,6 +170,12 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   const [listingFocus, setListingFocus] = useState(-1);
   const [collapsed, setCollapsed] = useState(() => Boolean(app.settings.overlayStartCollapsed));
   const [overlayLocked, setOverlayLocked] = useState(false);
+  const [extraExchange, setExtraExchange] = useState<{
+    key: string;
+    overview: ExchangeOverview;
+    item: ExchangeItem;
+  } | null>(null);
+  const [currencyLookupLoading, setCurrencyLookupLoading] = useState(false);
   const runToken = useRef(0);
   const watchesRef = useRef<WatchUi[]>([]);
   const listingTypeRef = useRef<ListingType>('available');
@@ -619,14 +628,55 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   const parsed = quick.parsed;
   const sellerCategory = parsed ? tradeCategoryOption(parsed) : null;
   const sellerRarity = parsed ? tradeRarityOption(parsed) : null;
-  const overviewFor = parsed && app.overview && app.overview.game === parsed.game ? app.overview : null;
+  const baseOverviewFor = parsed && app.overview && app.overview.game === parsed.game ? app.overview : null;
   const displayCurrency = parsed ? app.displayCurrencyFor(parsed.game) : app.displayCurrency;
   const checkingCurrency = Boolean(parsed && (parsed.rarity === 'currency' || parsed.category === 'currency'));
-  const exchangeMatch = useMemo(
-    () =>
-      checkingCurrency && parsed && overviewFor ? (findExchangeMatch(overviewFor, parsed.baseType) ?? null) : null,
-    [checkingCurrency, parsed, overviewFor],
-  );
+  const currencyKey =
+    parsed && checkingCurrency ? `${parsed.game}:${app.leagueFor(parsed.game)}:${parsed.rawText}` : null;
+  const extraForItem = extraExchange && extraExchange.key === currencyKey ? extraExchange : null;
+  const overviewFor = checkingCurrency ? (extraForItem?.overview ?? baseOverviewFor) : baseOverviewFor;
+  const exchangeMatch = useMemo(() => {
+    if (!checkingCurrency || !parsed) return null;
+    if (baseOverviewFor) {
+      const baseMatch =
+        findExchangeMatch(baseOverviewFor, parsed.baseType) ??
+        (parsed.name ? findExchangeMatch(baseOverviewFor, parsed.name) : undefined);
+      if (baseMatch) return baseMatch;
+    }
+    return extraForItem?.item ?? null;
+  }, [checkingCurrency, parsed, baseOverviewFor, extraForItem]);
+  useEffect(() => {
+    if (!parsed || !checkingCurrency) {
+      setExtraExchange(null);
+      setCurrencyLookupLoading(false);
+      return;
+    }
+    if (exchangeMatch) {
+      setExtraExchange(null);
+      setCurrencyLookupLoading(false);
+      return;
+    }
+    const key = `${parsed.game}:${app.leagueFor(parsed.game)}:${parsed.rawText}`;
+    let cancelled = false;
+    setCurrencyLookupLoading(true);
+    void findExchangeForItem(parsed, app.leagueFor(parsed.game), baseOverviewFor)
+      .then((result) => {
+        if (cancelled) return;
+        setExtraExchange(result ? { key, overview: result.overview, item: result.item } : null);
+      })
+      .catch(() => {
+        if (!cancelled) setExtraExchange(null);
+      })
+      .finally(() => {
+        if (!cancelled) setCurrencyLookupLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // exchangeMatch identifies whether the base Currency feed already matched;
+    // extra category lookup runs only when it did not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parsed, checkingCurrency, baseOverviewFor, app.leagueFor]);
   const priced = useMemo(
     () => priceListings(quick.listings, overviewFor, displayCurrency),
     [quick.listings, overviewFor, displayCurrency],
@@ -1422,7 +1472,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                           <AlertTriangle size={15} />
                           <div>
                             <p>
-                              {app.overviewLoading
+                              {app.overviewLoading || currencyLookupLoading
                                 ? 'Loading Currency Exchange rates…'
                                 : 'No exchange rate found for this currency item.'}
                             </p>

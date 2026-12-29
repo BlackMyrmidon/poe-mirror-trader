@@ -82,6 +82,18 @@ Item Level: 80
 { Prefix Modifier "Virile" (Tier: 5) - Life }
 +98(90-99) to maximum Life`;
 
+const PERFECT_ESSENCE_OF_BATTLE = `Item Class: Stackable Currency
+Rarity: Currency
+Perfect Essence of Battle
+--------
+Stack Size: 1/10
+--------
+Removes a random modifier and augments a Rare item with a new guaranteed modifier
+One Handed Melee Weapon or Bow: +2 to Level of all Attack Skills
+Two Handed Melee Weapon, Trap or Crossbow: +3 to Level of all Attack Skills
+--------
+Right click this item then left click a Rare item to apply it.`;
+
 const MAGIC_HEXED_BLADE = `Item Class: Daggers
 Rarity: Magic
 Tyrannical Hexed Blade of Assimilation
@@ -295,8 +307,39 @@ await page.route('**/api/leagues*', (route) =>
     }),
   }),
 );
-await page.route('**/api/ninja/economy*', (route) =>
-  route.fulfill({
+const economyCategories = [];
+await page.route('**/api/ninja/economy*', (route) => {
+  const category = new URL(route.request().url()).searchParams.get('category') || 'Currency';
+  economyCategories.push(category);
+  const baseItems = [
+    { id: 'divine', name: 'Divine Orb', primaryValue: 1, volumePrimaryValue: 0, sparkline: [], changePercent: 0 },
+    { id: 'chaos', name: 'Chaos Orb', primaryValue: 0.05, volumePrimaryValue: 0, sparkline: [], changePercent: 0 },
+    {
+      id: 'exalted',
+      name: 'Exalted Orb',
+      primaryValue: 1 / 350,
+      volumePrimaryValue: 0,
+      sparkline: [],
+      changePercent: 0,
+    },
+  ];
+  const items =
+    category === 'Essences'
+      ? [
+          ...baseItems,
+          {
+            id: 'perfect-essence-of-battle',
+            name: 'Perfect Essence of Battle',
+            detailsId: 'perfect-essence-of-battle',
+            category: 'Essences',
+            primaryValue: 0.1073,
+            volumePrimaryValue: 0.5,
+            sparkline: [],
+            changePercent: -5,
+          },
+        ]
+      : baseItems;
+  return route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({
@@ -306,22 +349,11 @@ await page.route('**/api/ninja/economy*', (route) =>
       primary: 'divine',
       secondary: 'chaos',
       rates: { chaos: 20, exalted: 350 },
-      items: [
-        { id: 'divine', name: 'Divine Orb', primaryValue: 1, volumePrimaryValue: 0, sparkline: [], changePercent: 0 },
-        { id: 'chaos', name: 'Chaos Orb', primaryValue: 0.05, volumePrimaryValue: 0, sparkline: [], changePercent: 0 },
-        {
-          id: 'exalted',
-          name: 'Exalted Orb',
-          primaryValue: 1 / 350,
-          volumePrimaryValue: 0,
-          sparkline: [],
-          changePercent: 0,
-        },
-      ],
+      items,
       fetchedAt: Date.now(),
     }),
-  }),
-);
+  });
+});
 await page.route('**/api/trade/search', async (route) => {
   const body = JSON.parse(route.request().postData() || '{}');
   seq++;
@@ -668,6 +700,21 @@ try {
     'Magic item lookup links resolve Tyrannical Hexed Blade of Assimilation to Hexed Blade',
   );
 
+  await page.getByRole('button', { name: /Edit text/ }).click();
+  await page.locator('.paste-box textarea').fill(PERFECT_ESSENCE_OF_BATTLE);
+  await page.getByRole('button', { name: /^Check item$/ }).click();
+  await page.waitForTimeout(900);
+  const essenceEstimateText = await page.locator('.estimate-panel').innerText();
+  const essenceResultsText = await page.locator('.results-panel').innerText();
+  assert(
+    economyCategories.includes('Essences') &&
+      /Currency Exchange rate/.test(essenceEstimateText) &&
+      /0\.107/.test(essenceEstimateText) &&
+      /Perfect Essence of Battle/i.test(essenceResultsText) &&
+      !/Not on the Currency Exchange/.test(essenceEstimateText),
+    'Perfect Essence of Battle loads its rate from the Essences exchange category',
+  );
+
   console.log('General item class lookup and unchecked implicits');
   await page.getByRole('button', { name: /Edit text/ }).click();
   await page.locator('.paste-box textarea').fill(STORM_DAGGER);
@@ -786,6 +833,17 @@ try {
   await page.waitForTimeout(800);
   await page.getByRole('button', { name: /Preview overlay/ }).click();
   await page.waitForTimeout(500);
+  await page.locator('.hud-actions button', { hasText: 'Paste text' }).click();
+  await page.locator('.hud-paste textarea').fill(PERFECT_ESSENCE_OF_BATTLE);
+  await page.locator('.hud-paste button', { hasText: 'Check item' }).click();
+  await page.waitForTimeout(1000);
+  const hudEssenceText = await page.locator('.hud').innerText();
+  assert(
+    /Currency Exchange/i.test(hudEssenceText) &&
+      /0\.107/.test(hudEssenceText) &&
+      !/No exchange rate found/.test(hudEssenceText),
+    'overlay prices Perfect Essence of Battle from the Essences exchange feed',
+  );
   await page.locator('.hud-actions button', { hasText: 'Paste text' }).click();
   await page.locator('.hud-paste textarea').fill(SOUL_SKEWER);
   await page.locator('.hud-paste button', { hasText: 'Check item' }).click();

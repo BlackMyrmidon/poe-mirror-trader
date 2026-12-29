@@ -94,6 +94,27 @@ describe('parseItem — Path of Exile 1', () => {
     expect(item.explicitMods.length).toBe(5);
   });
 
+  it('strips the PoE 2 Unscalable Value display annotation from modifier text', () => {
+    const item = parseItem(`Item Class: Coin
+Rarity: Magic
+ Prospero's Coin - Wildwood Persistence
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "" (Tier: 1) — Damage, Ailment }
+20(14-25)% increased Magnitude of Ailments you inflict
+{ Suffix Modifier "- Wildwood Persistence" (Tier: 1) — Physical, Ailment }
+Corrupted Blood cannot be inflicted on you — Unscalable Value
+--------
+Corrupted`);
+    expect(item.mods.map((m) => m.text)).toEqual([
+      '20% increased Magnitude of Ailments you inflict',
+      'Corrupted Blood cannot be inflicted on you',
+    ]);
+    expect(item.mods[1].tier).toBe('T1');
+    expect(item.mods[1].affix).toBe('- Wildwood Persistence');
+  });
+
   it('flags corrupted and mirrored items and strips annotations', () => {
     const text = `Item Class: Body Armours
 Rarity: Rare

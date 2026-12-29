@@ -21,7 +21,9 @@ export function canonicalStatText(input: string): string {
   s = s.replace(/\r?\n/g, ' ');
   // Advanced-description roll ranges: 103(101-110)% -> 103%
   s = s.replace(/\(\s*\d+(?:\.\d+)?\s*[-–—]\s*\d+(?:\.\d+)?\s*\)/g, '');
-  // Annotations: (rune), (implicit), (Local), (augmented)...
+  // Annotations: (rune), (implicit), (Local), (augmented)... and PoE 2's
+  // trailing "— Unscalable Value" display annotation.
+  s = s.replace(/\s*[–—−-]\s*\(?\s*unscalable value\s*\)?\s*$/i, '');
   s = s.replace(/\([^()]*\)/g, ' ');
   s = s.replace(/[–—−]/g, '-');
   // Signs before a number or placeholder are not significant for matching.
@@ -244,6 +246,7 @@ function statWeight(canonical: string, mod: ParsedMod, item: ParsedItem): number
     w = item.category === 'weapon' ? 42 : 34;
   } else if (/increased .*rarity/.test(c)) w = 14;
   else if (/increased .*effect|flask/.test(c) && item.category === 'flask') w = 30;
+  else if (/tailwind|stealth|charm slot/.test(c)) w = 30;
   else if (/increased .*armour|increased .*evasion/.test(c) && item.category === 'armour') w = 35;
   else if (/regenerat|leech|gain .* on|life gained/.test(c)) w = 15;
   else if (/reduced|less|fewer/.test(c)) w = 16;
@@ -267,6 +270,48 @@ export interface BuildFiltersResult {
   unmatched: UnmatchedMod[];
   /** canonical -> stat id, for impact analysis */
   canonicalById: Map<string, string>;
+}
+
+/** True for real implicit-mod filters (not pseudo sums or open-slot options). */
+export function isImplicitSlotFilter(filter: StatFilter): boolean {
+  return filter.kind === 'implicit' && !filter.pseudo && !filter.openAffix;
+}
+
+const OPEN_AFFIX_TARGETS: Array<{
+  id: 'prefix' | 'suffix';
+  statId: string;
+  label: string;
+}> = [
+  { id: 'prefix', statId: 'pseudo.pseudo_number_of_empty_prefix_mods', label: 'Empty Prefix Modifiers' },
+  { id: 'suffix', statId: 'pseudo.pseudo_number_of_empty_suffix_mods', label: 'Empty Suffix Modifiers' },
+];
+
+/** Crafting-slot options: at least N empty prefix/suffix modifiers on a listing. */
+function openAffixFilters(item: ParsedItem, index: StatsIndex): StatFilter[] {
+  if (['currency', 'gem', 'card'].includes(item.category)) return [];
+  if (item.rarity === 'unique' || item.rarity === 'gem' || item.rarity === 'currency' || item.rarity === 'quest') {
+    return [];
+  }
+  const out: StatFilter[] = [];
+  for (const target of OPEN_AFFIX_TARGETS) {
+    const stat = index.byId.get(target.statId);
+    if (!stat) continue;
+    out.push({
+      key: `open:${target.id}`,
+      statId: stat.id,
+      text: target.label,
+      canonical: canonicalStatText(stat.text),
+      kind: 'pseudo',
+      value: 1,
+      min: 1,
+      max: undefined,
+      enabled: false,
+      pseudo: true,
+      openAffix: target.id,
+      weight: 0,
+    });
+  }
+  return out;
 }
 
 export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: ProfileId): BuildFiltersResult {
@@ -410,7 +455,10 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
       if (enabled >= enabledCount) break;
       const f = cand.filter;
       if (f.pseudo || f.enabled) continue;
-      if (f.weight < autoEnableThreshold) continue;
+      // Magic (blue) items only have their prefix/suffix; both affixes define
+      // the item, so enable every matched mod instead of dropping low-weight
+      // suffixes such as Coin affixes.
+      if (item.rarity !== 'magic' && f.weight < autoEnableThreshold) continue;
       if (shadowed.has(f.canonical) && f.kind !== 'implicit' && f.kind !== 'rune') continue;
       f.enabled = true;
       enabled++;
@@ -426,10 +474,12 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
     }
   }
 
-  // Build final list in a sensible display order: enabled first, then pseudo, then weight.
+  // Build final list: implicit modifiers stay grouped at the top (as on the
+  // item tooltip), then enabled first, pseudo sums, and weight.
   const finalList = [...pseudoCandidates.map((c) => c.filter), ...explicitCandidates.map((c) => c.filter)];
   finalList.sort(
     (a, b) =>
+      Number(isImplicitSlotFilter(b)) - Number(isImplicitSlotFilter(a)) ||
       Number(b.enabled) - Number(a.enabled) ||
       Number(Boolean(b.pseudo)) - Number(Boolean(a.pseudo)) ||
       b.weight - a.weight,
@@ -438,7 +488,9 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
   // their exact calculated value previewed in the min box; the user opts in to
   // them individually (never auto-enabled by any profile).
   const derived = deriveEquipmentFilters(item, profile);
-  filters.push(...finalList, ...derived);
+  // Open prefix/suffix are optional crafting-slot filters, off by default.
+  const openAffix = openAffixFilters(item, index);
+  filters.push(...finalList, ...derived, ...openAffix);
 
   return { filters, unmatched, canonicalById };
 }
@@ -453,14 +505,17 @@ export function preferredMin(value: number | undefined, canonical: string, profi
  * Apply a modifier-editor update. Enabling a derived pseudo threshold
  * (Physical DPS, Elemental DPS, Armour, Evasion, Energy Shield, Chance to
  * Block) fills the min box with its calculated value so the immediate search
- * uses the value shown on the row. Enabling a pseudo sum whose min/max were
- * cleared restores its rolled sum as the starting minimum.
+ * uses the value shown on the row. Enabling an optional open-prefix/suffix
+ * filter restores its default minimum of 1 if both boxes were cleared.
+ * Enabling a pseudo sum whose min/max were cleared restores its rolled sum.
  */
 export function applyFilterUpdate(filter: StatFilter, patch: Partial<StatFilter>): StatFilter {
   const merged: StatFilter = { ...filter, ...patch };
   if (patch.enabled === true && merged.value != null) {
     if (merged.derived) {
       merged.min = merged.value;
+    } else if (merged.openAffix) {
+      if (merged.min == null && merged.max == null) merged.min = merged.value;
     } else if (merged.pseudo && merged.min == null && merged.max == null) {
       merged.min = merged.value;
     }
@@ -495,11 +550,12 @@ export function toleranceMinimum(
 /**
  * Recompute every numeric filter's minimum from the rolled value at `percent`
  * and clear maximums. Used by the overlay's 75% / 80% / 85% / 90% / 100%
- * quick-range buttons. Non-numeric (flag) filters are left untouched.
+ * quick-range buttons. Non-numeric (flag) filters and open-slot filters are
+ * left untouched.
  */
 export function applyTolerance(filters: StatFilter[], percent: number): StatFilter[] {
   return filters.map((filter) => {
-    if (filter.value == null) return { ...filter };
+    if (filter.value == null || filter.openAffix) return { ...filter };
     return {
       ...filter,
       min: toleranceMinimum(filter, percent),

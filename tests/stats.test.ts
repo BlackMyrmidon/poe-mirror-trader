@@ -7,6 +7,7 @@ import {
   buildStatFilters,
   buildStatsIndex,
   canonicalStatText,
+  isImplicitSlotFilter,
   resolveStat,
   toleranceMinimum,
 } from '../src/core/stats';
@@ -25,6 +26,12 @@ const STATS: TradeStat[] = [
   { id: 'explicit.stat_as_local', text: '#% increased Attack Speed (Local)', type: 'explicit' },
   { id: 'explicit.stat_as', text: '#% increased Attack Speed', type: 'explicit' },
   { id: 'rune.stat_strength', text: '+# to Strength', type: 'rune' },
+  { id: 'explicit.stat_1829102168', text: '#% increased Duration of Damaging Ailments on Enemies', type: 'explicit' },
+  { id: 'explicit.stat_3863309166', text: 'Gain # Tailwind when you enter Stealth', type: 'explicit' },
+  { id: 'explicit.stat_1303248024', text: '#% increased Magnitude of Ailments you inflict', type: 'explicit' },
+  { id: 'explicit.stat_1658498488', text: 'Corrupted Blood cannot be inflicted on you', type: 'explicit' },
+  { id: 'pseudo.pseudo_number_of_empty_prefix_mods', text: '# Empty Prefix Modifiers', type: 'pseudo' },
+  { id: 'pseudo.pseudo_number_of_empty_suffix_mods', text: '# Empty Suffix Modifiers', type: 'pseudo' },
   { id: 'pseudo.pseudo_total_elemental_resistance', text: '+#% total Elemental Resistance', type: 'pseudo' },
   { id: 'pseudo.pseudo_total_attributes', text: '+# total to Attributes', type: 'pseudo' },
   { id: 'pseudo.pseudo_total_life', text: '+# total maximum Life', type: 'pseudo' },
@@ -131,6 +138,94 @@ describe('buildStatFilters', () => {
     const attrs = filters.find((f) => f.statId === 'pseudo.pseudo_total_attributes');
     expect(attrs?.value).toBe(28 + 31);
     expect(filters.some((f) => f.statId === 'pseudo.pseudo_total_all_attributes')).toBe(false);
+  });
+
+  it('groups implicit modifiers at the top before explicit and pseudo filters', () => {
+    const { filters } = buildStatFilters(item, STATS, 'quick');
+    const implicit = filters.filter(isImplicitSlotFilter);
+    expect(implicit.map((f) => f.statId)).toEqual(['implicit.stat_cold_res']);
+    expect(isImplicitSlotFilter(filters[0])).toBe(true);
+    expect(filters.slice(1).some(isImplicitSlotFilter)).toBe(false);
+  });
+
+  it('adds opt-in Empty Prefix and Empty Suffix Modifiers filters at the bottom', () => {
+    const { filters } = buildStatFilters(item, STATS, 'quick');
+    const open = filters.filter((f) => f.openAffix);
+    expect(open.map((f) => [f.openAffix, f.statId])).toEqual([
+      ['prefix', 'pseudo.pseudo_number_of_empty_prefix_mods'],
+      ['suffix', 'pseudo.pseudo_number_of_empty_suffix_mods'],
+    ]);
+    expect(filters.slice(-2)).toEqual(open);
+    for (const filter of open) {
+      expect(filter).toMatchObject({
+        enabled: false,
+        pseudo: true,
+        value: 1,
+        min: 1,
+        text: filter.openAffix === 'prefix' ? 'Empty Prefix Modifiers' : 'Empty Suffix Modifiers',
+      });
+    }
+    const prefix = open[0];
+    expect(applyFilterUpdate(prefix, { enabled: true })).toMatchObject({ enabled: true, min: 1 });
+    const custom = { ...prefix, enabled: true, min: 2 };
+    expect(applyTolerance([custom], 75)[0].min).toBe(2);
+    // Clearing both boxes and re-enabling restores the default minimum of 1.
+    expect(applyFilterUpdate({ ...prefix, min: undefined }, { enabled: true }).min).toBe(1);
+    // Unique items do not get open-slot crafting filters.
+    const unique = parseItem(SAMPLE_ITEMS.poe2[1].text);
+    expect(buildStatFilters(unique, STATS, 'quick').filters.some((f) => f.openAffix)).toBe(false);
+  });
+
+  it('auto-enables both matched affixes for Magic Coin items', () => {
+    const coin = parseItem(`Item Class: Coin
+Rarity: Magic
+ Prospero's Coin - Gathering Winds
+--------
+Item Level: 79
+--------
+{ Prefix Modifier "" (Tier: 1) — Ailment }
+22(14-25)% increased Duration of Damaging Ailments on Enemies
+{ Suffix Modifier "- Gathering Winds" (Tier: 1) }
+Gain 1 Tailwind when you enter Stealth
+--------
+Corrupted`);
+    for (const profile of ['quick', 'broad'] as const) {
+      const { filters, unmatched } = buildStatFilters(coin, STATS, profile);
+      expect(unmatched).toEqual([]);
+      const prefix = filters.find((f) => f.statId === 'explicit.stat_1829102168');
+      const suffix = filters.find((f) => f.statId === 'explicit.stat_3863309166');
+      expect(prefix?.enabled).toBe(true);
+      expect(prefix?.min).toBe(profile === 'broad' ? 14 : 18);
+      expect(suffix?.enabled).toBe(true);
+      expect(suffix?.min).toBe(1);
+      expect(suffix?.weight).toBeGreaterThanOrEqual(26);
+    }
+  });
+
+  it('strips the Unscalable Value annotation and matches the Wildwood Coin suffix', () => {
+    const coin = parseItem(`Item Class: Coin
+Rarity: Magic
+ Prospero's Coin - Wildwood Persistence
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "" (Tier: 1) — Damage, Ailment }
+20(14-25)% increased Magnitude of Ailments you inflict
+{ Suffix Modifier "- Wildwood Persistence" (Tier: 1) — Physical, Ailment }
+Corrupted Blood cannot be inflicted on you — Unscalable Value
+--------
+Corrupted`);
+    expect(coin.mods.find((m) => m.text.includes('Corrupted Blood'))?.text).toBe(
+      'Corrupted Blood cannot be inflicted on you',
+    );
+    const { filters, unmatched } = buildStatFilters(coin, STATS, 'quick');
+    expect(unmatched).toEqual([]);
+    const prefix = filters.find((f) => f.statId === 'explicit.stat_1303248024');
+    const suffix = filters.find((f) => f.statId === 'explicit.stat_1658498488');
+    expect(prefix?.enabled).toBe(true);
+    expect(prefix?.min).toBe(17);
+    expect(suffix?.text).toBe('Corrupted Blood cannot be inflicted on you');
+    expect(suffix?.enabled).toBe(true);
   });
 });
 

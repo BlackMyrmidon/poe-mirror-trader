@@ -7,13 +7,20 @@ import type { StatFilter } from '../core/types';
  * metadata already parsed from the item clipboard / advanced item copy.
  */
 export function AffixMeta({ filter }: { filter: StatFilter }) {
-  const typeLabel = filter.derived
-    ? 'Derived threshold'
-    : filter.pseudo
-      ? 'Pseudo sum'
-      : (KIND_LABEL[filter.kind] ?? filter.kind);
+  const typeLabel = filter.openAffix
+    ? 'Crafting slots'
+    : filter.derived
+      ? 'Derived threshold'
+      : filter.pseudo
+        ? 'Pseudo sum'
+        : (KIND_LABEL[filter.kind] ?? filter.kind);
   const rows: Array<{ label: string; value: string }> = [{ label: 'Type', value: typeLabel }];
-  if (!filter.pseudo) {
+  if (filter.openAffix) {
+    rows.push({
+      label: 'Filter',
+      value: `At least ${filter.min ?? 1} empty ${filter.openAffix} modifier${(filter.min ?? 1) === 1 ? '' : 's'}`,
+    });
+  } else if (!filter.pseudo) {
     if (filter.tier) rows.push({ label: 'Tier', value: filter.tier });
     if (filter.affix) rows.push({ label: 'Affix', value: filter.affix });
     if (filter.value != null) {

@@ -287,6 +287,9 @@ function parseModLine(
   }
   // Plain copy tags like (augmented) on mod lines are not meaningful.
   work = work.replace(/\s*\((?:augmented|unmet|local)\)\s*$/gi, '').trim();
+  // PoE 2 appends display annotations such as "— Unscalable Value" to mods
+  // with fixed/flag effects (e.g. "Corrupted Blood cannot be inflicted on you").
+  work = work.replace(/\s*[—–-]\s*\(?\s*unscalable value\s*\)?\s*$/gi, '').trim();
 
   let rollRange: [number, number] | undefined;
   // "103(101-110)%" -> value 103 with roll range 101-110.

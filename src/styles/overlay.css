@@ -1553,3 +1553,22 @@ html.overlay-window #root {
     display: none;
   }
 }
+
+/* Open prefix / suffix optional crafting-slot filters stay grayed out until enabled. */
+.hud-affix.is-open-affix:not(.is-on) {
+  opacity: 0.55;
+  border-style: dashed;
+  border-color: var(--border);
+}
+.hud-affix.is-open-affix.is-on {
+  opacity: 1;
+}
+.hud-affix.is-open-affix:not(.is-on).is-expanded {
+  opacity: 1;
+}
+
+.hud-affixes__divider {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--border-strong);
+}

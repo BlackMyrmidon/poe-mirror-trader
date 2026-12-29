@@ -492,10 +492,10 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       const next = prev.map((f) => (f.key === key ? applyFilterUpdate(f, patch) : f));
       filtersRef.current = next;
       setFilters(next);
-      // Ticking (or unticking) a derived DPS / defence / block threshold runs
-      // the search immediately, so the calculated value is in the query and
-      // the official trade-site link reflects it without an extra Apply click.
-      if (target?.derived && typeof patch.enabled === 'boolean') {
+      // Ticking (or unticking) a derived DPS / defence / block threshold or an
+      // open prefix/suffix filter runs the search immediately, so the new
+      // filter is in the query and the trade-site link updates without Apply.
+      if ((target?.derived || target?.openAffix) && typeof patch.enabled === 'boolean') {
         setIsDirty(false);
         const item = parsedRef.current;
         if (item && item.rarity !== 'currency' && item.category !== 'currency') {

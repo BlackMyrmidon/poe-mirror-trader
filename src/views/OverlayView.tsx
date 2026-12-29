@@ -698,15 +698,15 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       }
       return merged;
     });
-    const derivedToggle = Boolean(target?.derived && typeof patch.enabled === 'boolean');
+    const derivedToggle = Boolean((target?.derived || target?.openAffix) && typeof patch.enabled === 'boolean');
     const nextState: QuickState = derivedToggle
       ? { ...prev, filters, isDirty: false }
       : { ...prev, filters, isDirty: true, tolerance: null };
     // Keep the ref in sync immediately so the follow-up search sees the toggle.
     quickRef.current = nextState;
     setQuick(nextState);
-    // Ticking / unticking a derived DPS or defence threshold searches
-    // immediately with that calculated value, updating the trade-site link.
+    // Ticking / unticking a derived DPS/defence threshold or an open
+    // prefix/suffix filter searches immediately, updating the trade-site link.
     if (derivedToggle) {
       const item = prev.parsed;
       if (!item || !prev.rawText) return;

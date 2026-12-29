@@ -74,7 +74,7 @@ Compact overlay with **Price / Alerts / Trades / Tools** tabs:
 
 ### Trade Requests Overlay
 
-A separate compact overlay for manual in-person trade requests, both incoming buyers and outgoing whispers to sellers. Open it from **Trade Tracker → Trade overlay**, the main overlay's **Trades** tab, or the tray menu (**Toggle trade overlay**).
+A separate compact overlay for manual in-person trade requests, both incoming buyers and outgoing whispers to sellers. It automatically opens (without stealing game focus) when a new incoming or outgoing trade whisper is captured - including a direct whisper sent from the official trade site. You can also open it from **Trade Tracker → Trade overlay**, the main overlay's **Trades** tab, or the tray menu (**Toggle trade overlay**).
 
 - **Move and lock:** drag the header to move it anywhere; the overlay remembers its position. Click the lock button (or Settings → **Lock trade overlay position**) to pin it in place. It stays visible when it loses focus, so it keeps working over the game.
 - **Independent transparency:** its own **Trade overlay opacity** slider (40–100%) in Settings, separate from the price-check overlay opacity.

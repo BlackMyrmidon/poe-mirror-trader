@@ -304,6 +304,9 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     if (!tradeOverlayWindow || tradeOverlayWindow.isDestroyed()) createTradeOverlayWindow();
     if (!tradeOverlayWindow) return;
     tradeOverlayVisible = true;
+    // Already visible: leave focus exactly as it is (do not pull it away from
+    // the game or from a user who is clicking the overlay).
+    if (tradeOverlayWindow.isVisible()) return;
     tradeOverlayWindow.showInactive();
     deps.broadcast('trade-overlay:visibility', true);
   }

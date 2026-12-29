@@ -94,7 +94,7 @@ Currency and stackable exchange items skip trade search. The estimate shows the 
 
 ## Trade Requests Overlay
 
-A separate always-on-top overlay window handles manual in-person trade requests while you play. Open or hide it from **Trade Tracker -> Trade overlay**, the main overlay's **Trades** tab, or the tray menu (**Toggle trade overlay**).
+A separate always-on-top overlay window handles manual in-person trade requests while you play. A new incoming or outgoing trade whisper (including direct whispers from the official trade site captured through `Client.txt`) automatically opens the overlay without taking focus from the game; new offers added by the app also open it. You can also toggle it from **Trade Tracker -> Trade overlay**, the main overlay's **Trades** tab, or the tray menu (**Toggle trade overlay**).
 
 - **Incoming requests (you are the seller):** **Invite** (`/invite buyer`), **My Hideout** (`/hideout`), **Still interested?** (`@buyer are you still interested?`), **Trade** (`/tradewith buyer`), **Mark sold** (completes the request and records the sale in the ledger), **Thank buyer** (`@buyer ty`, once, after completion) and **Decline/Dismiss**. Completed requests remain visible for the thank-you until dismissed.
 - **Outgoing requests (you whispered a seller):** **Seller Hideout** (`/hideout seller`), **Still interested?**, **Whisper again** (resends your original trade whisper), **Trade**, **Mark bought**, **Thank seller** after completion and **Cancel/Dismiss**.

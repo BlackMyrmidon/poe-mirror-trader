@@ -1,6 +1,7 @@
 import { buildWhisper } from '../core/whisper';
 import type { GameId, OfferStatus, SaleEntry, TradeOffer } from '../core/types';
 import type { PricedListing } from '../core/pricing';
+import { desktop } from './desktop';
 import { readStored, writeStored } from './storage';
 
 const OFFERS_KEY = 'tracker.offers';
@@ -45,6 +46,12 @@ export function addOffer(offer: Omit<TradeOffer, 'id'> & { id?: string }): Trade
   );
   if (duplicate) return duplicate;
   saveOffers([next, ...offers]);
+  // Show the separate trade-requests overlay without stealing game focus.
+  // Calling this for every new offer covers both Client.txt whispers and
+  // whispers sent from listings/exchange/market views.
+  void desktop()
+    ?.showTradeOverlayInactive?.()
+    .catch(() => undefined);
   return next;
 }
 

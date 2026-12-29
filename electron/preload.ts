@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('poeMirrorTrader', {
   setOverlayLocked: (locked: boolean) => ipcRenderer.invoke('overlay:lock', locked),
   openOverlay: () => ipcRenderer.invoke('overlay:show'),
   openTradeOverlay: () => ipcRenderer.invoke('trade-overlay:show'),
+  showTradeOverlayInactive: () => ipcRenderer.invoke('trade-overlay:show-inactive'),
   hideTradeOverlay: () => ipcRenderer.invoke('trade-overlay:hide'),
   toggleTradeOverlay: () => ipcRenderer.invoke('trade-overlay:toggle'),
   setTradeOverlayLocked: (locked: boolean) => ipcRenderer.invoke('trade-overlay:lock', locked),

@@ -330,19 +330,21 @@ await page.route('**/api/trade/items*', (route) =>
     }),
   }),
 );
-await page.route('**/api/leagues*', (route) =>
-  route.fulfill({
+let mockLeagues = [
+  { id: 'Conquerors of Wraeclast', text: 'Conquerors of Wraeclast' },
+  { id: 'HC Conquerors of Wraeclast', text: 'HC Conquerors of Wraeclast' },
+  { id: 'Standard', text: 'Standard' },
+  { id: 'Hardcore', text: 'Hardcore' },
+];
+let leagueRequests = 0;
+await page.route('**/api/leagues*', (route) => {
+  leagueRequests++;
+  return route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({
-      leagues: [
-        { id: 'Conquerors of Wraeclast', text: 'Conquerors of Wraeclast' },
-        { id: 'Standard', text: 'Standard' },
-      ],
-      source: 'mock',
-    }),
-  }),
-);
+    body: JSON.stringify({ leagues: mockLeagues, source: 'mock' }),
+  });
+});
 const economyCategories = [];
 await page.route('**/api/ninja/economy*', (route) => {
   const category = new URL(route.request().url()).searchParams.get('category') || 'Currency';
@@ -1813,6 +1815,53 @@ try {
       /\+2 div/.test(craftResults) &&
       /\+16\.7%/.test(craftResults),
     'crafting cost calculator computes cost and profit from live exchange rates',
+  );
+
+  console.log('League rollout auto-selection');
+  const activeGame = await page.evaluate(() => JSON.parse(localStorage.getItem('exileTrader.v1.game') || '"poe2"'));
+  const leagueSelect = page.locator('.league-select select');
+  await leagueSelect.selectOption('Standard');
+  await page.waitForTimeout(150);
+  const requestsBeforeRoutineRefresh = leagueRequests;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.waitForTimeout(600);
+  const routineRefresh = await page.evaluate((game) => {
+    const stored = JSON.parse(localStorage.getItem('exileTrader.v1.leagueByGame') || '{}');
+    return { selected: document.querySelector('.league-select select')?.value, stored: stored[game] };
+  }, activeGame);
+  assert(
+    routineRefresh.selected === 'Standard' &&
+      routineRefresh.stored === 'Standard' &&
+      leagueRequests > requestsBeforeRoutineRefresh,
+    'a routine league refresh preserves a manually selected league',
+  );
+
+  mockLeagues = [
+    { id: 'Dawn of the Hunt', text: 'Dawn of the Hunt' },
+    { id: 'HC Dawn of the Hunt', text: 'HC Dawn of the Hunt' },
+    { id: 'Standard', text: 'Standard' },
+    { id: 'Hardcore', text: 'Hardcore' },
+  ];
+  const requestsBeforeRollout = leagueRequests;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.waitForTimeout(700);
+  const rollout = await page.evaluate((game) => {
+    const stored = JSON.parse(localStorage.getItem('exileTrader.v1.leagueByGame') || '{}');
+    const known = JSON.parse(localStorage.getItem('exileTrader.v1.challengeLeagueByGame') || '{}');
+    return {
+      selected: document.querySelector('.league-select select')?.value,
+      options: [...document.querySelectorAll('.league-select select option')].map((option) => option.value),
+      stored: stored[game],
+      known: known[game],
+    };
+  }, activeGame);
+  assert(
+    rollout.selected === 'Dawn of the Hunt' &&
+      rollout.options.includes('Dawn of the Hunt') &&
+      rollout.stored === 'Dawn of the Hunt' &&
+      rollout.known === 'Dawn of the Hunt' &&
+      leagueRequests > requestsBeforeRollout,
+    'a league refresh detects a new challenge league and auto-selects it',
   );
 
   assert(pageErrors.length === 0, 'no uncaught page errors');

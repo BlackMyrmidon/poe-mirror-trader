@@ -1,5 +1,6 @@
 import { AlertTriangle, BookOpen, Database, ExternalLink, SlidersHorizontal, X } from 'lucide-react';
 import { BrandMark } from './Brand';
+import { Spinner } from './Feedback';
 import { GAMES } from '../core/constants';
 import { cx } from '../core/format';
 import { buildLookupLinks, type LookupLinkKind } from '../core/lookup';
@@ -8,6 +9,7 @@ import type { ParsedItem } from '../core/types';
 interface LookupCardProps {
   item: ParsedItem | null;
   error: string | null;
+  resolving?: boolean;
   hotkey?: string;
   onClose: () => void;
   onOpen: (url: string) => void;
@@ -24,8 +26,8 @@ function KindIcon({ kind }: { kind: LookupLinkKind }) {
  * the PoE2DB / PoEDB base-item page and — when the class is known — the class
  * modifiers page (e.g. https://poe2db.tw/us/Daggers#ModifiersCalc).
  */
-export function LookupCard({ item, error, hotkey, onClose, onOpen }: LookupCardProps) {
-  const links = item ? buildLookupLinks(item) : [];
+export function LookupCard({ item, error, resolving = false, hotkey, onClose, onOpen }: LookupCardProps) {
+  const links = item && !resolving ? buildLookupLinks(item) : [];
   return (
     <div className="lookup-card" role="dialog" aria-label="Look up item type" aria-modal="true">
       <header className="lookup-card__head">
@@ -58,7 +60,12 @@ export function LookupCard({ item, error, hotkey, onClose, onOpen }: LookupCardP
             </div>
           </div>
 
-          {links.length > 0 ? (
+          {resolving ? (
+            <div className="lookup-card__empty">
+              <Spinner size={18} />
+              <p>Resolving the Magic item&apos;s base type.</p>
+            </div>
+          ) : links.length > 0 ? (
             <div className="lookup-list">
               {links.map((link, index) => (
                 <button
@@ -89,7 +96,7 @@ export function LookupCard({ item, error, hotkey, onClose, onOpen }: LookupCardP
           )}
 
           <footer className="lookup-card__foot">
-            {links.length > 0 && (
+            {!resolving && links.length > 0 && (
               <>
                 Press <kbd>1</kbd>–<kbd>{links.length}</kbd> or click an option to open it in your browser ·{' '}
               </>

@@ -122,6 +122,8 @@ interface LookupState {
   error: string | null;
   /** True when the overlay was opened just for this lookup (Ctrl + Q from the game). */
   primary: boolean;
+  /** True while a Magic item's real base type is being resolved from the catalog. */
+  resolving?: boolean;
 }
 
 const EMPTY_LOOKUP: LookupState = { open: false, item: null, error: null, primary: false };
@@ -181,6 +183,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   appRef.current = app;
   const lookupRef = useRef<LookupState>(EMPTY_LOOKUP);
   lookupRef.current = lookup;
+  const lookupSeq = useRef(0);
 
   useEffect(() => {
     watchesRef.current = watches;
@@ -188,6 +191,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
 
   const closeLookup = useCallback(() => {
     const primary = lookupRef.current.open && lookupRef.current.primary;
+    lookupSeq.current += 1;
     setLookup(EMPTY_LOOKUP);
     if (primary && mode === 'desktop') bridge?.hideOverlay();
   }, [mode, bridge]);
@@ -215,7 +219,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         return;
       }
       const item = lookupRef.current.item;
-      if (!item || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+      if (!item || lookupRef.current.resolving || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
       const target = e.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       if (!/^[1-9]$/.test(e.key)) return;
@@ -469,6 +473,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       // Clear a chooser opened from the game when the overlay hides on blur so
       // the next overlay open starts from the normal HUD.
       if (!visible) {
+        lookupSeq.current += 1;
         setLookup(EMPTY_LOOKUP);
         setOverlayLocked(false);
       } else {
@@ -478,6 +483,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     const offLocked = bridge.onOverlayLocked((locked) => setOverlayLocked(locked));
     const offLookup = bridge.onLookupItem((payload) => {
       setTab('price');
+      const seq = ++lookupSeq.current;
       const current = quickRef.current.parsed;
       let item: ParsedItem | null = null;
       let error: string | null = null;
@@ -494,7 +500,28 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         error = `Clipboard is empty. Hover an item in-game and press ${settingsRef.current.lookupKey || 'Ctrl+Q'}.`;
       }
       if (item && item.game !== appRef.current.game) appRef.current.setGame(item.game);
-      setLookup({ open: true, item, error, primary: !payload.overlayWasVisible });
+      const primary = !payload.overlayWasVisible;
+      const needsResolution = Boolean(item && item.rarity === 'magic');
+      setLookup({
+        open: true,
+        item,
+        error,
+        primary,
+        ...(needsResolution ? { resolving: true } : {}),
+      });
+      // Ctrl + Q copies the raw Magic display name (prefix + base + suffix)
+      // with no separate base-type line. Resolve it within the item's class
+      // before building lookup links so "Tyrannical Hexed Blade of Assimilation"
+      // links to Hexed Blade instead of the full magic name.
+      if (item && needsResolution) {
+        void loadTradeBaseTypes(item.game)
+          .catch(() => EMPTY_TRADE_BASE_TYPE_CATALOG)
+          .then((baseTypes) => {
+            if (seq !== lookupSeq.current) return;
+            const resolved = withResolvedBaseType(item, baseTypes);
+            setLookup({ open: true, item: resolved, error: null, primary });
+          });
+      }
     });
     const offTradeAuth = bridge.onTradeAuth((state) => {
       if (!state.loggedIn) return;
@@ -1033,6 +1060,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         <LookupCard
           item={lookup.item}
           error={lookup.error}
+          resolving={lookup.resolving}
           hotkey={lookupKeyLabel}
           onClose={closeLookup}
           onOpen={openLookupLink}
@@ -1566,6 +1594,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
           <LookupCard
             item={lookup.item}
             error={lookup.error}
+            resolving={lookup.resolving}
             hotkey={lookupKeyLabel}
             onClose={closeLookup}
             onOpen={openLookupLink}

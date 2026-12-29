@@ -82,6 +82,24 @@ Item Level: 80
 { Prefix Modifier "Virile" (Tier: 5) - Life }
 +98(90-99) to maximum Life`;
 
+const MAGIC_HEXED_BLADE = `Item Class: Daggers
+Rarity: Magic
+Tyrannical Hexed Blade of Assimilation
+--------
+Physical Damage: 54-113 (augmented)
+Cold Damage: 6-14 (cold)
+Critical Hit Chance: 17.50%
+Attacks per Second: 1.80
+--------
+Requires: Level 67, 78 Dex, 57 Int
+--------
+Item Level: 82
+--------
+{ Prefix Modifier "Tyrannical" (Tier: 2) — Damage, Physical, Attack }
+168(155-169)% increased Physical Damage
+{ Suffix Modifier "of Assimilation" (Tier: 1) — Mana }
+Gain 41(36-45) Mana per enemy killed`;
+
 const STORM_DAGGER = `Item Class: Daggers
 Rarity: Rare
 Rapture Needle
@@ -257,7 +275,7 @@ await page.route('**/api/trade/items*', (route) =>
       baseTypes: ['Archon Crown', 'Piercing Crossbow', 'Convalescence'],
       baseTypesByGroup: {
         armour: ['Archon Crown'],
-        weapon: ['Piercing Crossbow'],
+        weapon: ['Piercing Crossbow', 'Hexed Blade'],
         accessory: ["Prospero's Coin"],
         gem: ['Convalescence'],
       },
@@ -634,6 +652,20 @@ try {
       archonSellerQuery?.filters?.trade_filters?.filters?.account?.input === 'InstantSeller#4072' &&
       archonSellerQuery?.stats?.[0]?.filters?.length === 0,
     'Instant Buyout Seller link shows the seller’s Magic helmets (category + rarity) rather than their whole shop',
+  );
+
+  await page.getByRole('button', { name: /Edit text/ }).click();
+  await page.locator('.paste-box textarea').fill(MAGIC_HEXED_BLADE);
+  await page.getByRole('button', { name: /^Check item$/ }).click();
+  await page.waitForTimeout(800);
+  const hexedLookupLinks = await page
+    .locator('.item-panel__links a')
+    .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+  assert(
+    hexedLookupLinks.includes('https://www.poe2wiki.net/wiki/Hexed_Blade') &&
+      hexedLookupLinks.includes('https://poe2db.tw/us/Hexed_Blade') &&
+      !hexedLookupLinks.some((href) => href?.includes('Tyrannical')),
+    'Magic item lookup links resolve Tyrannical Hexed Blade of Assimilation to Hexed Blade',
   );
 
   console.log('General item class lookup and unchecked implicits');

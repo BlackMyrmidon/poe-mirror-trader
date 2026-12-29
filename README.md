@@ -46,7 +46,7 @@ Windows 10/11 is the primary desktop target. Live trade prices and exchange rate
 - **Optional PSEUDO thresholds:** Physical DPS, Elemental DPS, Armour, Evasion Rating, Energy Shield, Runic Ward (PoE 2), Spirit (PoE 2) and Chance to Block. They start off; ticking one fills its calculated value into the min box and searches immediately.
 - **Open prefix / open suffix:** optional **Empty Prefix Modifiers** and **Empty Suffix Modifiers** filters at the bottom of the modifier list, off by default. Tick one to search immediately for listings with at least `1` empty prefix/suffix slot; edit the min box to require `2` or `3`.
 - **Craft of Exile:** copies the advanced item text and opens Craft of Exile for import.
-- **Lookup (`Ctrl + Q`):** copies the hovered item and opens a chooser for its Wiki page, PoE2DB/PoEDB page or class modifiers page.
+- **Lookup (`Ctrl + Q`):** copies the hovered item and opens a chooser for its Wiki page, PoE2DB/PoEDB page or class modifiers page. Magic item display names are resolved to their real base type first (for example `Tyrannical Hexed Blade of Assimilation` links to `Hexed_Blade`, not the full magic name).
 - **Open on trade site / Copy link:** opens the exact search on the official trade site.
 
 ### Price History

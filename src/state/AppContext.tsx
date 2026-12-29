@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_SETTINGS, DEFAULT_TRADE_MESSAGE_TEMPLATES, GAMES } from '../core/constants';
 import { displayOptionsFor } from '../core/format';
+import { resolveLeagueRefresh } from '../core/leagues';
 import type { AppSettings, ExchangeOverview, GameId, LeagueInfo } from '../core/types';
 import { api } from '../lib/api';
 import { clearAllStored, usePersistentState } from '../lib/storage';
@@ -77,6 +78,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     poe1: GAMES.poe1.defaultLeague,
     poe2: GAMES.poe2.defaultLeague,
   });
+  const [knownChallengeByGame, setKnownChallengeByGame] = usePersistentState<Partial<Record<GameId, string>>>(
+    'challengeLeagueByGame',
+    {},
+  );
   const league = leagueByGame[game] || GAMES[game].defaultLeague;
   const setLeague = useCallback(
     (next: string) => {
@@ -101,39 +106,90 @@ export function AppProvider({ children }: { children: ReactNode }) {
     poe1: fallbackLeagues('poe1'),
     poe2: fallbackLeagues('poe2'),
   });
+  const leagueByGameRef = useRef(leagueByGame);
+  leagueByGameRef.current = leagueByGame;
+  const knownChallengeRef = useRef(knownChallengeByGame);
+  knownChallengeRef.current = knownChallengeByGame;
+
+  const applyLeagueList = useCallback(
+    (targetGame: GameId, list: LeagueInfo[]) => {
+      if (!list.length) return;
+      const currentLeague = leagueByGameRef.current[targetGame] || GAMES[targetGame].defaultLeague;
+      const knownChallenge = knownChallengeRef.current[targetGame];
+      const result = resolveLeagueRefresh({
+        leagues: list,
+        currentLeague,
+        knownChallenge,
+        fallbackLeague: GAMES[targetGame].defaultLeague,
+      });
+      setLeaguesByGame((prev) => {
+        const previous = prev[targetGame];
+        const unchanged =
+          previous?.length === list.length &&
+          previous.every((league, index) => league.id === list[index].id && league.text === list[index].text);
+        return unchanged ? prev : { ...prev, [targetGame]: list };
+      });
+      if (result.challengeLeague && result.challengeLeague !== knownChallenge) {
+        const nextChallenge = result.challengeLeague;
+        knownChallengeRef.current = { ...knownChallengeRef.current, [targetGame]: nextChallenge };
+        setKnownChallengeByGame((prev) =>
+          prev[targetGame] === nextChallenge ? prev : { ...prev, [targetGame]: nextChallenge },
+        );
+      }
+      if (result.league && result.league !== currentLeague) {
+        const nextLeague = result.league;
+        leagueByGameRef.current = { ...leagueByGameRef.current, [targetGame]: nextLeague };
+        setLeagueByGame((prev) => (prev[targetGame] === nextLeague ? prev : { ...prev, [targetGame]: nextLeague }));
+      }
+    },
+    [setLeagueByGame, setKnownChallengeByGame],
+  );
+
   const [leaguesLoading, setLeaguesLoading] = useState(false);
   const [leaguesError, setLeaguesError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setLeaguesLoading(true);
-    setLeaguesError(null);
-    api
-      .leagues(game)
-      .then((list) => {
-        if (cancelled) return;
-        if (list.length) {
-          setLeaguesByGame((prev) => ({ ...prev, [game]: list }));
-          const current = leagueByGame[game];
-          if (!list.some((l) => l.id === current)) {
-            const preferred = list.find((l) => l.id === GAMES[game].defaultLeague) ?? list[0];
-            setLeague(preferred.id);
-          }
-        }
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        setLeaguesError(error instanceof Error ? error.message : 'Could not load leagues.');
-      })
-      .finally(() => {
-        if (!cancelled) setLeaguesLoading(false);
-      });
+    let inFlight = false;
+    const refresh = (silent: boolean) => {
+      if (inFlight) return;
+      inFlight = true;
+      if (!silent) {
+        setLeaguesLoading(true);
+        setLeaguesError(null);
+      }
+      api
+        .leagues(game)
+        .then((list) => {
+          if (cancelled) return;
+          setLeaguesError(null);
+          applyLeagueList(game, list);
+        })
+        .catch((error) => {
+          if (cancelled || silent) return;
+          setLeaguesError(error instanceof Error ? error.message : 'Could not load leagues.');
+        })
+        .finally(() => {
+          inFlight = false;
+          if (!cancelled && !silent) setLeaguesLoading(false);
+        });
+    };
+    refresh(false);
+    // Leagues launch months apart, so there is no polling. Check again when the
+    // window is focused or revealed; the server's 10-minute cache limits
+    // upstream requests.
+    const onFocus = () => refresh(true);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refresh(true);
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
-    // leagueByGame intentionally read at effect start; changing league should not refetch leagues.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game]);
+  }, [game, applyLeagueList]);
 
   const [rawSettings, setRawSettings] = usePersistentState<AppSettings>('settings', DEFAULT_SETTINGS);
   const settings = useMemo<AppSettings>(
@@ -194,6 +250,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
               return JSON.stringify(merged) === JSON.stringify(prev) ? prev : merged;
             });
           }
+        } else if (event.key === 'exileTrader.v1.challengeLeagueByGame') {
+          const next = JSON.parse(event.newValue) as Partial<Record<GameId, string>> | null;
+          if (next && typeof next === 'object') {
+            setKnownChallengeByGame((prev) => {
+              const merged = { ...prev, ...next };
+              return JSON.stringify(merged) === JSON.stringify(prev) ? prev : merged;
+            });
+          }
         }
       } catch {
         // ignore malformed storage events
@@ -201,7 +265,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, [setRawSettings, setGameState, setLeagueByGame]);
+  }, [setRawSettings, setGameState, setLeagueByGame, setKnownChallengeByGame]);
 
   const displayCurrencyFor = useCallback(
     (g: GameId) => {

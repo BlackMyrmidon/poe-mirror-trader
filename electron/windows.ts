@@ -18,6 +18,8 @@ export interface WindowManagerDeps {
   broadcast: (channel: string, payload: unknown) => void;
   onShortcutsChanged: () => void;
   onQuitRequested: () => void;
+  /** Windows shutdown/restart/logoff: allow windows to close instead of hiding to tray. */
+  onSessionEnd?: () => void;
   /** Previously saved x/y position for the trade requests overlay. */
   getTradeOverlayBounds?: () => { x: number; y: number } | null;
   /** Persist the trade requests overlay position after the user drags it. */
@@ -87,6 +89,12 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     });
   }
 
+  function bindSessionEnd(win: BrowserWindow): void {
+    const handle = () => deps.onSessionEnd?.();
+    win.on('query-session-end', handle);
+    win.on('session-end', handle);
+  }
+
   function positionOverlay(): void {
     if (!overlayWindow) return;
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
@@ -130,6 +138,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     overlayWindow.setAlwaysOnTop(true, 'screen-saver');
     overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     overlayWindow.setMenu(null);
+    bindSessionEnd(overlayWindow);
     overlayWindow.webContents.setWindowOpenHandler(({ url }) => {
       void shell.openExternal(url);
       return { action: 'deny' };
@@ -269,6 +278,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     tradeOverlayWindow.setAlwaysOnTop(true, 'screen-saver');
     tradeOverlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     tradeOverlayWindow.setMenu(null);
+    bindSessionEnd(tradeOverlayWindow);
     tradeOverlayWindow.webContents.setWindowOpenHandler(({ url }) => {
       void shell.openExternal(url);
       return { action: 'deny' };
@@ -410,6 +420,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
         spellcheck: false,
       },
     });
+    bindSessionEnd(mainWindow);
     mainWindow.once('ready-to-show', () => {
       if (!mainWindow) return;
       mainWindow.show();

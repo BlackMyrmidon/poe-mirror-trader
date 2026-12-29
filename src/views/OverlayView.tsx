@@ -232,7 +232,8 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       if (!item || lookupRef.current.resolving || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
       const target = e.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
-      if (!/^[1-9]$/.test(e.key)) return;
+      // Holding a number key must open one browser tab, not one per key repeat.
+      if (e.repeat || !/^[1-9]$/.test(e.key)) return;
       const link = buildLookupLinks(item)[Number(e.key) - 1];
       if (!link) return;
       e.preventDefault();
@@ -703,6 +704,8 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     const onKey = (e: KeyboardEvent) => {
       if (lookupRef.current.open) return;
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+      // Enter triggers Whisper / Travel / Seller; never repeat it while held.
+      if (e.key === 'Enter' && e.repeat) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
       if (e.key === 'Enter' && target?.closest('button, a')) return;

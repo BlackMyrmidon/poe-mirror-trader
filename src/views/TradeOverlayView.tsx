@@ -19,6 +19,8 @@ import { BrandMark } from '../components/Brand';
 import { ToastHost } from '../components/Feedback';
 import { convertToPrimary, cx, formatPrice, relativeTime } from '../core/format';
 import {
+  isExpiredTradeOffer,
+  isStaleTradeOffer,
   tradeActionCommand,
   tradeActionPatch,
   tradeRequestActions,
@@ -80,25 +82,56 @@ export function TradeOverlayView() {
   const [allOffers, setAllOffers] = useState<TradeOffer[]>(() => loadOffers());
   const [pending, setPending] = useState<string | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const [windowFocused, setWindowFocused] = useState(true);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
   const locked = Boolean(app.settings.tradeOverlayLocked);
   const opacity = Math.min(1, Math.max(0.4, app.settings.tradeOverlayOpacity ?? 1));
   const offers = useMemo(() => visibleTradeOffers(allOffers), [allOffers]);
   const activeCount = offers.filter((offer) => offer.status !== 'completed').length;
+  const latestOfferId = offers[0]?.id;
+  // When the overlay is unfocused and empty, fade almost completely out of the way.
+  const effectiveOpacity = !windowFocused && offers.length === 0 ? Math.min(opacity, 0.15) : opacity;
 
   useEffect(() => {
     const refresh = () => setAllOffers(loadOffers());
     refresh();
     window.addEventListener('poe-mirror-trader:tracker-changed', refresh);
     window.addEventListener('storage', refresh);
-    const ticker = window.setInterval(() => setNowTick(Date.now()), 30_000);
+    const ticker = window.setInterval(() => setNowTick(Date.now()), 15_000);
     return () => {
       window.removeEventListener('poe-mirror-trader:tracker-changed', refresh);
       window.removeEventListener('storage', refresh);
       window.clearInterval(ticker);
     };
   }, []);
+
+  useEffect(() => {
+    if (bridge?.onTradeOverlayFocus) {
+      return bridge.onTradeOverlayFocus((focused) => setWindowFocused(focused));
+    }
+    const onFocus = () => setWindowFocused(true);
+    const onBlur = () => setWindowFocused(false);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [bridge]);
+
+  useEffect(() => {
+    const now = Date.now();
+    const expired = allOffers.filter((offer) => isExpiredTradeOffer(offer, now));
+    if (!expired.length) return;
+    for (const offer of expired) {
+      updateOffer(
+        offer.id,
+        offer.status === 'completed' ? { overlayDismissedAt: now } : { status: 'declined', overlayDismissedAt: now },
+      );
+    }
+    setAllOffers(loadOffers());
+  }, [allOffers, nowTick]);
 
   useEffect(() => {
     if (!bridge) return;
@@ -195,10 +228,18 @@ export function TradeOverlayView() {
   }
 
   const timeAgo = (ms: number) => relativeTime(new Date(ms).toISOString(), nowTick);
-  const style = { '--trade-overlay-opacity': opacity } as CSSProperties;
+  const style = { '--trade-overlay-opacity': effectiveOpacity } as CSSProperties;
 
   return (
-    <div className={cx('trade-overlay-root', locked && 'is-locked')} style={style}>
+    <div
+      className={cx(
+        'trade-overlay-root',
+        locked && 'is-locked',
+        !windowFocused && 'is-blurred',
+        offers.length === 0 && 'is-empty',
+      )}
+      style={style}
+    >
       <div className="trade-overlay__card" ref={cardRef}>
         <header className={cx('trade-overlay__head', !locked && 'is-draggable')}>
           <GripVertical size={14} className="trade-overlay__grip" aria-hidden="true" />
@@ -259,10 +300,16 @@ export function TradeOverlayView() {
             offers.map((offer) => {
               const incoming = offer.direction === 'in';
               const actions = tradeRequestActions(offer);
+              const stale = isStaleTradeOffer(offer, latestOfferId, nowTick);
               return (
                 <article
                   key={offer.id}
-                  className={cx('trade-request', `trade-request--${offer.direction}`, `trade-request--${offer.status}`)}
+                  className={cx(
+                    'trade-request',
+                    `trade-request--${offer.direction}`,
+                    `trade-request--${offer.status}`,
+                    stale && 'is-stale',
+                  )}
                 >
                   <div className="trade-request__head">
                     <span className={cx('direction-badge', incoming ? 'is-in' : 'is-out')}>

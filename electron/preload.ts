@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('poeMirrorTrader', {
   onMacroTrigger: (cb: (payload: { id: string; text: string }) => void) => subscribe('macro:trigger', cb),
   onOpenView: (cb: (payload: { view: string }) => void) => subscribe('app:open-view', cb),
   onTradeAuth: (cb: (payload: unknown) => void) => subscribe('trade-auth', cb),
+  onTradeOverlayFocus: (cb: (focused: boolean) => void) => subscribe('trade-overlay:focus', cb),
   getTradeAuth: () => ipcRenderer.invoke('trade:auth'),
   loginTradeSite: () => ipcRenderer.invoke('trade:login'),
   logoutTradeSite: () => ipcRenderer.invoke('trade:logout'),

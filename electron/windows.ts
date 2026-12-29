@@ -271,6 +271,8 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
       void shell.openExternal(url);
       return { action: 'deny' };
     });
+    tradeOverlayWindow.on('focus', () => deps.broadcast('trade-overlay:focus', true));
+    tradeOverlayWindow.on('blur', () => deps.broadcast('trade-overlay:focus', false));
     tradeOverlayWindow.on('moved', () => {
       if (!tradeOverlayWindow || tradeOverlayWindow.isDestroyed()) return;
       const [x, y] = tradeOverlayWindow.getPosition();

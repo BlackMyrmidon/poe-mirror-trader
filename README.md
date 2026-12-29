@@ -80,6 +80,8 @@ A separate compact overlay for manual in-person trade requests, both incoming bu
 - **Independent transparency:** its own **Trade overlay opacity** slider (40–100%) in Settings, separate from the price-check overlay opacity.
 - **Incoming seller requests:** Invite, My Hideout, Still interested?, Trade, Mark sold (records the sale in the ledger), Thank buyer once completed, Decline/Dismiss.
 - **Outgoing buyer requests:** Seller Hideout (`/hideout seller`), Still interested?, Whisper again, Trade, Mark bought, Thank seller once completed, Cancel/Dismiss.
+- **Decline / Cancel** closes the request locally without sending or copying any message.
+- **Opacity rules:** when unfocused with no requests the overlay fades very low (15% effective); requests older than 5 minutes fade except the newest one; any visible request older than 20 minutes is auto-dismissed.
 - Completed requests stay visible with a one-time thank-you button until dismissed; old tracker history stays out of the overlay.
 
 ### Market & Live Watch

@@ -20,6 +20,7 @@ export interface DesktopBridge {
   onMacroTrigger: (cb: (payload: { id: string; text: string }) => void) => () => void;
   onOpenView: (cb: (payload: { view: string }) => void) => () => void;
   onTradeAuth: (cb: (payload: TradeAuthState) => void) => () => void;
+  onTradeOverlayFocus: (cb: (focused: boolean) => void) => () => void;
   getTradeAuth: () => Promise<TradeAuthState>;
   loginTradeSite: () => Promise<TradeAuthState>;
   logoutTradeSite: () => Promise<TradeAuthState>;

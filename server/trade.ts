@@ -125,20 +125,37 @@ export async function searchTrade(
   const game = requireGame(gameInput);
   const league = requireLeague(leagueInput);
   if (!query || typeof query !== 'object') throw new UpstreamError('A trade query is required.', 400);
-  const { data, headers } = await httpJson<{
-    id: string;
-    total?: number;
-    result?: string[];
-    complexity?: number;
-  }>(tradeSearchUrl(game, league), { method: 'POST', body: query });
-  const rateLimit = noteRateLimit(game, headers);
-  return {
-    id: data.id,
-    total: data.total ?? data.result?.length ?? 0,
-    result: data.result ?? [],
-    complexity: data.complexity,
-    rateLimit,
-  };
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { data, headers } = await httpJson<{
+        id: string;
+        total?: number;
+        result?: string[];
+        complexity?: number;
+      }>(tradeSearchUrl(game, league), { method: 'POST', body: query });
+      const rateLimit = noteRateLimit(game, headers);
+      return {
+        id: data.id,
+        total: data.total ?? data.result?.length ?? 0,
+        result: data.result ?? [],
+        complexity: data.complexity,
+        rateLimit,
+      };
+    } catch (error) {
+      lastError = error;
+      const transient =
+        error instanceof UpstreamError &&
+        typeof error.upstreamStatus === 'number' &&
+        error.upstreamStatus >= 500 &&
+        error.upstreamStatus < 600;
+      if (!transient || attempt === 1) throw error;
+      // GGG occasionally returns a transient 500 "Internal error" for a valid
+      // query; retry once after a short pause before surfacing the failure.
+      await sleep(650);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new UpstreamError('Trade search failed.');
 }
 
 // ───────────────────────── Fetch normalization ─────────────────────────

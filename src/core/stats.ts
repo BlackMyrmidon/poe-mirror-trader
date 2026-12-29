@@ -74,6 +74,11 @@ const PREFERRED_TYPE: Record<ModKind, string[]> = {
   veiled: ['veiled', 'explicit'],
 };
 
+function reducedToIncreasedCanonical(canonical: string): string | null {
+  const match = canonical.match(/^#(%?) reduced (.+)$/);
+  return match ? `#${match[1]} increased ${match[2]}` : null;
+}
+
 export function resolveStat(
   modText: string,
   kind: ModKind,
@@ -83,6 +88,13 @@ export function resolveStat(
   const canonical = canonicalStatText(modText);
   if (!canonical) return undefined;
   let candidates = index.byCanonical.get(canonical);
+  if (!candidates?.length) {
+    // Trade stats often store "reduced X" as "increased X" with negative values
+    // (e.g. 25% reduced Attribute Requirements -> #% increased Attribute
+    // Requirements, value -25).
+    const inverted = reducedToIncreasedCanonical(canonical);
+    if (inverted) candidates = index.byCanonical.get(inverted);
+  }
   if (!candidates?.length) {
     // Some stats include extra qualifiers on the item line; try a loose fallback
     // only for exact "to all elemental resistances" style spelling differences.
@@ -429,6 +441,8 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
     const canonical = canonicalStatText(mod.text);
     const weight = statWeight(canonical, mod, item, weightContext);
     const value = mod.value;
+    const reducedAsNegative = /^#%? reduced /.test(canonical) && /^#%? increased /.test(canonicalStatText(stat.text));
+    const suggested = suggestedMin(value, canonical, factor);
     const filter: StatFilter = {
       key: `stat:${mod.id}`,
       statId: stat.id,
@@ -436,12 +450,13 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
       canonical,
       kind: mod.kind,
       value,
-      min: suggestedMin(value, canonical, factor),
-      max: undefined,
+      min: reducedAsNegative ? undefined : suggested,
+      max: reducedAsNegative && suggested != null ? -suggested : undefined,
       enabled: false,
       weight,
       highValue: mod.kind !== 'rune' && weight >= autoEnableThreshold,
       tier: mod.tier,
+      ...(reducedAsNegative ? { reducedAsNegative: true } : {}),
       ...(mod.affix ? { affix: mod.affix } : {}),
       ...(mod.rollRange ? { rollRange: mod.rollRange } : {}),
     };
@@ -582,6 +597,8 @@ export function applyFilterUpdate(filter: StatFilter, patch: Partial<StatFilter>
       merged.min = merged.value;
     } else if (merged.openAffix) {
       if (merged.min == null && merged.max == null) merged.min = merged.value;
+    } else if (merged.reducedAsNegative) {
+      if (merged.min == null && merged.max == null) merged.max = -merged.value;
     } else if (merged.pseudo && merged.min == null && merged.max == null) {
       merged.min = merged.value;
     }
@@ -622,6 +639,14 @@ export function toleranceMinimum(
 export function applyTolerance(filters: StatFilter[], percent: number): StatFilter[] {
   return filters.map((filter) => {
     if (filter.value == null || filter.openAffix) return { ...filter };
+    if (filter.reducedAsNegative) {
+      const threshold = toleranceMinimum(filter, percent);
+      return {
+        ...filter,
+        min: undefined,
+        max: threshold != null ? -threshold : filter.max,
+      };
+    }
     return {
       ...filter,
       min: toleranceMinimum(filter, percent),

@@ -134,7 +134,24 @@ export function buildTradeQuery(item: ParsedItem, filters: StatFilter[], opts: B
         ...(Object.keys(value).length ? { value } : {}),
       });
     }
-    query.stats = [{ type: 'and', filters: statFilters }];
+    // Multiple item modifiers can map to the same trade stat (e.g. two
+    // "#% more Spell Damage" lines). Merge them into one filter so the query
+    // never sends duplicate stat ids; keep the tightest lower/upper bound.
+    const mergedStats = new Map<string, { id: string; value?: { min?: number; max?: number } }>();
+    for (const entry of statFilters) {
+      const existing = mergedStats.get(entry.id);
+      if (!existing) {
+        mergedStats.set(entry.id, { id: entry.id, ...(entry.value ? { value: { ...entry.value } } : {}) });
+        continue;
+      }
+      if (!entry.value) continue;
+      const prev = existing.value ?? {};
+      const value: { min?: number; max?: number } = { ...prev, ...entry.value };
+      if (prev.min != null && entry.value.min != null) value.min = Math.max(prev.min, entry.value.min);
+      if (prev.max != null && entry.value.max != null) value.max = Math.min(prev.max, entry.value.max);
+      existing.value = value;
+    }
+    query.stats = [{ type: 'and', filters: [...mergedStats.values()] }];
   } else {
     query.stats = [{ type: 'and', filters: [] }];
   }

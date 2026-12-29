@@ -624,21 +624,28 @@ html.overlay-window #root {
     border-color 0.15s ease;
 }
 
-.tol-chip:hover:not(:disabled) {
+.tol-chip:hover:not(:disabled):not(.is-active) {
   color: var(--gold-2);
   border-color: rgba(228, 179, 90, 0.4);
   background: var(--gold-soft);
 }
 
-.tol-chip.is-active {
+.tol-chip.is-active,
+.tol-chip.is-active:hover:not(:disabled) {
   color: #211707;
-  background: linear-gradient(180deg, #f1ca7c, #d8a044);
-  border-color: rgba(255, 226, 160, 0.55);
-  box-shadow: 0 2px 8px rgba(228, 179, 90, 0.22);
+  background: linear-gradient(180deg, #f6d48a, #dfa94b);
+  border-color: rgba(255, 230, 170, 0.8);
+  box-shadow:
+    0 0 0 1px rgba(246, 212, 138, 0.35),
+    0 2px 10px rgba(228, 179, 90, 0.35);
 }
 
 .tol-chip:disabled {
   opacity: 0.45;
+}
+
+.tol-chip.is-active:disabled {
+  opacity: 0.85;
 }
 
 .hud-affixes__list {

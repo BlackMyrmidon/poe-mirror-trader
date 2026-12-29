@@ -32,6 +32,9 @@ export function AffixMeta({ filter }: { filter: StatFilter }) {
   } else if (filter.value != null) {
     rows.push({ label: 'Rolled sum', value: formatDerivedValue(filter.value) });
   }
+  if (filter.reducedAsNegative) {
+    rows.push({ label: 'Trade stat', value: 'Mapped to increased stat (negative = reduced)' });
+  }
 
   const contributors = (filter.contributors ?? []).map((text) => text.trim()).filter(Boolean);
 

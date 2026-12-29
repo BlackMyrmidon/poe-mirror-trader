@@ -763,6 +763,94 @@ try {
   await hudOpenSuffix.locator('input[type=checkbox]').uncheck();
   await page.waitForTimeout(500);
 
+  console.log('Overlay Within tolerance chips');
+  const quickGroup = page.locator('.hud-affixes__quick');
+  const within80 = quickGroup.getByRole('button', { name: '80%', exact: true });
+  const within90 = quickGroup.getByRole('button', { name: '90%', exact: true });
+  const searchesBeforeTolerance = searches.length;
+  await within80.click();
+  await page.waitForTimeout(500);
+  const activeWithin = async (button) =>
+    button.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        active: el.classList.contains('is-active'),
+        pressed: el.getAttribute('aria-pressed'),
+        backgroundImage: style.backgroundImage,
+        boxShadow: style.boxShadow,
+        opacity: style.opacity,
+      };
+    });
+  const within80State = await activeWithin(within80);
+  assert(
+    searches.length === searchesBeforeTolerance + 1 &&
+      searches.at(-1)?.body?.query?.query?.stats?.[0]?.filters?.find((f) => f.id === 'explicit.stat_physical_damage')
+        ?.value?.min === 132,
+    'clicking Within 80% immediately searches with 80% affix minimums',
+  );
+  assert(
+    within80State.active &&
+      within80State.pressed === 'true' &&
+      within80State.backgroundImage.includes('linear-gradient') &&
+      within80State.boxShadow !== 'none',
+    'selected Within chip stays visibly highlighted (gold) while hovered and after searching',
+  );
+  assert(
+    (await page.locator('.hud-affixes__hint').innerText()).includes('Minimums set to 80% of each roll'),
+    'selected Within percentage is shown in the affix ranges footer',
+  );
+
+  // A fresh lookup keeps the chosen Within percentage and highlights it again.
+  await page.locator('.hud-actions button', { hasText: 'Paste text' }).click();
+  await page.locator('.hud-paste textarea').fill(SOUL_SKEWER);
+  await page.locator('.hud-paste button', { hasText: 'Check item' }).click();
+  await page.waitForTimeout(800);
+  assert(
+    searches.at(-1)?.body?.query?.query?.stats?.[0]?.filters?.find((f) => f.id === 'explicit.stat_physical_damage')
+      ?.value?.min === 132,
+    'subsequent overlay lookups carry the selected Within percentage',
+  );
+  const within80AfterLookup = await activeWithin(within80);
+  assert(
+    within80AfterLookup.active && within80AfterLookup.pressed === 'true',
+    'selected Within chip remains highlighted after a subsequent lookup',
+  );
+
+  await within90.click();
+  await page.waitForTimeout(500);
+  const within90State = await activeWithin(within90);
+  const within80AfterChange = await activeWithin(within80);
+  assert(
+    within90State.active &&
+      within90State.pressed === 'true' &&
+      !within80AfterChange.active &&
+      within80AfterChange.pressed === 'false',
+    'changing the Within percentage moves the highlight to the newly selected chip',
+  );
+  assert(
+    searches.at(-1)?.body?.query?.query?.stats?.[0]?.filters?.find((f) => f.id === 'explicit.stat_physical_damage')
+      ?.value?.min === 148,
+    'changing Within to 90% recalculates minimums from the rolled values (148)',
+  );
+
+  // Manually editing a box clears the quick tolerance selection.
+  const hudPhysicalMin = page
+    .locator('.hud-affix')
+    .filter({ hasText: 'increased Physical Damage' })
+    .locator('input[type=number]')
+    .first();
+  await hudPhysicalMin.fill('150');
+  await page.waitForTimeout(150);
+  const withinAfterManualEdit = await quickGroup.evaluate((group) =>
+    [...group.querySelectorAll('.tol-chip')].some(
+      (chip) => chip.classList.contains('is-active') || chip.getAttribute('aria-pressed') === 'true',
+    ),
+  );
+  assert(
+    !withinAfterManualEdit && (await page.locator('.hud-affixes__hint').innerText()).includes('Ranges edited'),
+    'manual range edits clear the Within chip highlight and mark ranges dirty',
+  );
+
   console.log('Overlay affix metadata flyout');
   const arrowCounts = await page.evaluate(() => ({
     rows: document.querySelectorAll('.hud-affix').length,

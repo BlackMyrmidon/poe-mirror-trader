@@ -646,8 +646,9 @@ try {
   assert(
     stormQuery?.type === undefined &&
       stormFilters?.category?.option === 'weapon.dagger' &&
-      stormFilters?.rarity?.option === 'rare',
-    'Storm Dagger lookup searches all Rare Daggers through the general Daggers Item Class instead of only Storm Daggers',
+      stormFilters?.rarity?.option === 'rare' &&
+      stormFilters?.quality === undefined,
+    'Storm Dagger lookup searches all Rare Daggers through the general Daggers Item Class and leaves quality out of the query',
   );
   const stormImplicitRow = page
     .locator('.filter-row')

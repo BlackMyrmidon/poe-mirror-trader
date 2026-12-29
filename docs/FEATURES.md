@@ -47,7 +47,7 @@ This page describes what each part of PoE Mirror Trader does and where the delib
 6. Edit any `min`/`max` value directly; right-click a box to clear it. The **Apply changes & search** button appears when edits are pending.
 7. **Profiles**
    - *Quick Price* — high-impact mods at ~85% of their rolls; no item-level constraint; uses pseudo sums.
-   - *Exact Match* — every matched mod at its exact roll, item level, quality and corruption state.
+   - *Exact Match* - every matched mod at its exact roll, item level and corruption state. Item quality is left out of every trade query/trade-site link; it is only used for displayed DPS/armour calculations.
    - *Broad* — top two mods at ~65%; ignores item level.
    - *Crafting Base* — base type only. PoE 1 searches `nonunique` bases with item level; PoE 2 keeps the item’s current rarity (normal/magic/rare) and item level.
 8. The **estimate panel** shows the trimmed median, a 20th–80th percentile range, confidence, sample count and *what moves the price*. A factor above 1 means listings with that modifier were more expensive among the fetched listings; it is an observed association, not a guarantee.

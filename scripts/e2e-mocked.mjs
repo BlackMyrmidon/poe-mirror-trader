@@ -1176,6 +1176,7 @@ try {
       dotBorder: dotStyle.borderTopColor,
       coreBackground: coreStyle.backgroundImage,
       dotSize: Math.round(dot.getBoundingClientRect().width),
+      dotOpacity: dotStyle.opacity,
     };
   });
   assert(
@@ -1185,8 +1186,9 @@ try {
       dotState.dotBackground.includes('radial-gradient') &&
       dotState.dotBorder.includes('132, 238, 178') &&
       dotState.coreBackground.includes('radial-gradient') &&
-      dotState.dotSize === 30,
-    'empty trade overlay defaults to a compact transparent green dot with a yellow center',
+      dotState.dotSize === 30 &&
+      dotState.dotOpacity === '0.9',
+    'empty trade overlay defaults to a compact transparent green dot with a yellow center at reduced opacity',
   );
   await page.locator('.trade-overlay__dot').click();
   await page.waitForTimeout(180);

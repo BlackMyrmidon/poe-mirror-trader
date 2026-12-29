@@ -46,17 +46,20 @@ html.trade-overlay-window--desktop .trade-overlay-root {
   display: grid;
   place-items: center;
   cursor: pointer;
+  opacity: 0.9;
   transition:
     filter 0.15s ease,
     box-shadow 0.15s ease,
+    opacity 0.15s ease,
     transform 0.08s ease;
 }
 
 .trade-overlay__dot:hover {
-  filter: brightness(1.18);
+  opacity: 0.98;
+  filter: brightness(1.12);
   box-shadow:
-    0 0 15px rgba(103, 223, 160, 0.44),
-    inset 0 0 11px rgba(123, 238, 180, 0.26);
+    0 0 15px rgba(103, 223, 160, 0.4),
+    inset 0 0 11px rgba(123, 238, 180, 0.24);
 }
 
 .trade-overlay__dot:active {

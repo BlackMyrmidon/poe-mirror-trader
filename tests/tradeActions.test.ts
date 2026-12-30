@@ -5,6 +5,7 @@ import {
   isStaleTradeOffer,
   offerStatusLabel,
   offerVisibleInTradeOverlay,
+  sampleGenerationBlocked,
   tradeActionCommand,
   tradeActionPatch,
   tradeRequestActions,
@@ -116,9 +117,11 @@ describe('trade request overlay actions', () => {
     expect(tradeActionCommand(incoming, 'hideout')).toBe('/hideout');
     expect(tradeActionCommand(outgoing, 'hideout')).toBe('/hideout SellerTwo');
     expect(tradeActionCommand(outgoing, 'trade')).toBe('/tradewith SellerTwo');
-    expect(tradeActionCommand(incoming, 'still-interested')).toBe('@BuyerOne are you still interested?');
+    expect(tradeActionCommand(incoming, 'still-interested')).toBe(
+      '@BuyerOne are you still interested in Doom Loop Sapphire Ring for 12 divine?',
+    );
     expect(tradeActionCommand(outgoing, 'still-interested')).toBe(
-      '@SellerTwo is the Headhunter Heavy Belt still for sale?',
+      '@SellerTwo is the Headhunter Heavy Belt for 280 divine still available?',
     );
     expect(tradeActionCommand(outgoing, 'whisper-again')).toBe(outgoing.message);
     expect(tradeActionCommand(outgoing, 'thank')).toBe('@SellerTwo ty');
@@ -196,6 +199,51 @@ describe('trade request overlay actions', () => {
       'done',
       'active',
     ]);
+  });
+
+  it('blocks simulated samples when real active offers exist or the per-game unique sample cap is reached', () => {
+    const realActive = offer({ id: 'real-active', status: 'new' });
+    expect(sampleGenerationBlocked([realActive])).toBe('real-active');
+    expect(sampleGenerationBlocked([offer({ id: 'sample-1', sample: true }), realActive])).toBe('real-active');
+    expect(sampleGenerationBlocked([offer({ id: 'real-done', status: 'completed', completedAt: 1 })])).toBeNull();
+    const samples = Array.from({ length: 8 }, (_, index) =>
+      offer({ id: `sample-${index}`, game: 'poe2', status: 'completed', completedAt: 1, sample: true }),
+    );
+    expect(sampleGenerationBlocked(samples.slice(0, 7), 8, 'poe2')).toBeNull();
+    expect(sampleGenerationBlocked(samples, 8, 'poe2')).toBe('sample-limit');
+    // A full PoE 2 sample set does not block PoE 1 samples, which have their own cap.
+    expect(sampleGenerationBlocked(samples, 7, 'poe1')).toBeNull();
+    expect(
+      sampleGenerationBlocked([...samples.slice(0, 7), offer({ id: 'declined', status: 'declined' })], 7, 'poe1'),
+    ).toBeNull();
+  });
+
+  it('auto-dismisses completed outgoing purchases after 2 minutes but keeps completed incoming sales', () => {
+    const now = 60 * 60_000;
+    const recentPurchase = offer({
+      id: 'recent-buy',
+      direction: 'out',
+      status: 'completed',
+      receivedAt: now - 2 * 60_000,
+      completedAt: now - 60_000,
+    });
+    const oldPurchase = offer({
+      id: 'old-buy',
+      direction: 'out',
+      status: 'completed',
+      receivedAt: now - 5 * 60_000,
+      completedAt: now - 3 * 60_000,
+    });
+    const oldSale = offer({
+      id: 'old-sale',
+      status: 'completed',
+      receivedAt: now - 3 * 60_000,
+      completedAt: now - 3 * 60_000,
+    });
+    expect(isExpiredTradeOffer(recentPurchase, now)).toBe(false);
+    expect(isExpiredTradeOffer(oldPurchase, now)).toBe(true);
+    expect(isExpiredTradeOffer(oldSale, now)).toBe(false);
+    expect(isExpiredTradeOffer({ ...oldPurchase, overlayDismissedAt: now }, now)).toBe(false);
   });
 
   it('fades non-latest requests after 5 minutes and the newest after 10 minutes, expiring after 20', () => {

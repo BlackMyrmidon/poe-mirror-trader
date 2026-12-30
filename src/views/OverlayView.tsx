@@ -65,6 +65,7 @@ import {
 } from '../core/pricing';
 import { SAMPLE_ITEMS } from '../core/sampleItems';
 import { applyFilterUpdate, applyTolerance, buildStatFilters, toleranceMinimum } from '../core/stats';
+import { tradeActionCommand } from '../core/tradeActions';
 import { tradeCategoryOption, tradeRarityOption } from '../core/tradeCategory';
 import { buildTradeQuery } from '../core/tradeQuery';
 import type {
@@ -1073,9 +1074,16 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     if (action === 'sold') {
       if (offer.direction === 'out') {
         // You whispered a seller: completing this is a purchase, not a sale.
+        // Send the same customizable Thank seller message as the Completed
+        // button, while leaving thankedAt unset so the Completed buttons stay
+        // manually usable.
         updateOffer(offer.id, { status: 'completed', completedAt: Date.now() });
         setOffers(loadOffers());
-        pushToast('Marked as bought.', 'success');
+        const thank = tradeActionCommand(offer, 'thank', app.settings.tradeMessageTemplates);
+        const res = thank ? await sendToGame(thank) : 'failed';
+        if (res === 'sent') pushToast('Marked as bought and thanked the seller.', 'success');
+        else if (res === 'copied') pushToast('Marked as bought. Thank-you copied - paste it in game chat.', 'info');
+        else pushToast('Marked as bought.', 'success');
         return;
       }
       const ov = app.overview && app.overview.game === offer.game ? app.overview : null;

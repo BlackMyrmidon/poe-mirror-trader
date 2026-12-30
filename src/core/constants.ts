@@ -325,8 +325,8 @@ export const DEFAULT_TRADE_MESSAGE_TEMPLATES: TradeMessageTemplates = {
   myHideout: '/hideout',
   sellerHideout: '/hideout {player}',
   trade: '/tradewith {player}',
-  stillInterested: '@{player} are you still interested?',
-  stillAvailable: '@{player} is the {item} still for sale?',
+  stillInterested: '@{player} are you still interested in {item} for {price}?',
+  stillAvailable: '@{player} is the {item} for {price} still available?',
   thankBuyer: '@{player} ty',
   thankSeller: '@{player} ty',
   // Blank falls back to resending the original outgoing trade whisper.

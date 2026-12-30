@@ -37,13 +37,17 @@ export function addOffer(offer: Omit<TradeOffer, 'id'> & { id?: string }): Trade
   const offers = loadOffers();
   const next: TradeOffer = { ...offer, id: offer.id ?? uid('offer') };
   // Avoid duplicate log entries (same buyer + message + item within 15s).
-  const duplicate = offers.find(
-    (o) =>
-      o.buyer === next.buyer &&
-      o.item === next.item &&
-      o.message === next.message &&
-      Math.abs(o.receivedAt - next.receivedAt) < 15_000,
-  );
+  // Sample offers are exempt so the Simulate whisper sample cap counts every
+  // generated sample message.
+  const duplicate = next.sample
+    ? undefined
+    : offers.find(
+        (o) =>
+          o.buyer === next.buyer &&
+          o.item === next.item &&
+          o.message === next.message &&
+          Math.abs(o.receivedAt - next.receivedAt) < 15_000,
+      );
   if (duplicate) return duplicate;
   saveOffers([next, ...offers]);
   // Show the separate trade-requests overlay without stealing game focus.

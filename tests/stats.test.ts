@@ -341,7 +341,37 @@ Adds 10(8-12) to 18(15-22) Fire Damage to Spells`);
     expect(addedSpells?.weight).toBeGreaterThanOrEqual(46);
   });
 
-  it('adds a higher weight bonus for T1–T3 rolls while keeping low-impact T1 mods below threshold', () => {
+  it('averages two-number Adds X to Y damage stats for trade thresholds', () => {
+    const wand = parseItem(`Item Class: Wands
+Rarity: Rare
+Doom Bane
+Withered Wand
+--------
+{ Prefix Modifier "Scorching" (Tier: 3) - Spell, Fire }
+Adds 10(8-12) to 18(15-22) Fire Damage to Spells
+{ Prefix Modifier "Blazing" (Tier: 3) - Damage, Elemental, Fire, Attack }
+Adds 30(25-33) to 47(38-54) Fire Damage`);
+    const built = buildStatFilters(wand, STATS, 'quick');
+    const spellFire = built.filters.find((filter) => filter.statId === 'explicit.stat_spell_added_fire');
+    expect(spellFire).toMatchObject({ text: 'Adds 10 to 18 Fire Damage to Spells', value: 14, averaged: true });
+    expect(spellFire?.min).toBe(11);
+    const attackFire = built.filters.find((filter) => filter.statId === 'explicit.stat_709508406');
+    expect(attackFire).toMatchObject({ text: 'Adds 30 to 47 Fire Damage', value: 38.5, averaged: true });
+    expect(attackFire?.min).toBe(32);
+
+    const exact = buildStatFilters(wand, STATS, 'exact');
+    const exactQuery = buildTradeQuery(wand, exact.filters, { profile: 'exact' });
+    expect(exactQuery.query.stats[0].filters).toContainEqual({
+      id: 'explicit.stat_spell_added_fire',
+      value: { min: 14 },
+    });
+    expect(exactQuery.query.stats[0].filters).toContainEqual({
+      id: 'explicit.stat_709508406',
+      value: { min: 38.5 },
+    });
+  });
+
+  it('adds a higher weight bonus for T1-T3 rolls while keeping low-impact T1 mods below threshold', () => {
     const make = (tier: number, text: string) =>
       buildStatFilters(
         parseItem(`Item Class: Rings

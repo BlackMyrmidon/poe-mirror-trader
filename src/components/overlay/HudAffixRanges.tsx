@@ -115,7 +115,9 @@ export function HudAffixRanges({
                   ? 'no numeric roll'
                   : filter.pseudo
                     ? `rolled sum ${filter.value}`
-                    : `rolled ${filter.value}`;
+                    : filter.averaged
+                      ? `average ${filter.value}`
+                      : `rolled ${filter.value}`;
               const title = filter.derived
                 ? `${filter.text} - calculated ${filter.value != null ? formatDerivedValue(filter.value) : '-'} from ${filter.contributors?.join(' ') ?? 'item properties'}. The min box previews the exact calculated value; ticking this row searches with it immediately. Edit min / max or use the Within chips to adjust. ${
                     filter.enabled ? 'Included' : 'Excluded'

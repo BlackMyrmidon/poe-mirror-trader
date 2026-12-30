@@ -23,9 +23,10 @@ interface ClassPage {
 }
 
 /**
- * PoE 2 clipboard items always include `Item Class: ...`, so the class page can
- * be resolved directly. Only pages that actually expose a `#ModifiersCalc`
- * section get that anchor; armour/jewellery/flask list pages link without it.
+ * Current PoE 1 and PoE 2 clipboard items both include `Item Class: ...`, so
+ * the class page can be resolved directly for either game. Only pages that
+ * actually expose a `#ModifiersCalc` section get that anchor;
+ * armour/jewellery/flask list pages link without it.
  */
 const POE2_CLASS_PAGES: Record<string, ClassPage> = {
   daggers: { page: 'Daggers', label: 'Daggers', mods: true },
@@ -67,6 +68,11 @@ const POE2_CLASS_PAGES: Record<string, ClassPage> = {
   'utility flasks': { page: 'Utility_Flasks', label: 'Utility Flasks', mods: false },
   waystones: { page: 'Waystones', label: 'Waystones', mods: false },
   tablets: { page: 'Tablets', label: 'Tablets', mods: false },
+  // PoE 1-only class names
+  'thrusting one hand swords': { page: 'Thrusting_One_Hand_Swords', label: 'Thrusting One Hand Swords', mods: true },
+  'rune daggers': { page: 'Rune_Daggers', label: 'Rune Daggers', mods: true },
+  warstaves: { page: 'Warstaves', label: 'Warstaves', mods: true },
+  tinctures: { page: 'Tinctures', label: 'Tinctures', mods: false },
 };
 
 /** Strip suffixes such as " (Tier 15)" from a base type before building a URL. */
@@ -81,16 +87,17 @@ export function wikiSlug(name: string): string {
   return encodeURIComponent(name.trim().replace(/\s+/g, '_'));
 }
 
-function inferClassPage(game: GameId, itemClass: string | undefined, baseType: string): ClassPage | undefined {
-  if (game === 'poe2' && itemClass) {
+function inferClassPage(itemClass: string | undefined, baseType: string): ClassPage | undefined {
+  if (itemClass) {
     const key = itemClass.trim().toLowerCase();
     const mapped = POE2_CLASS_PAGES[key];
     if (mapped) return mapped;
-    // Currency, gem and card pages on PoE2DB are browse lists rather than
-    // item-type pages, so only the Wiki + direct item page are offered for those.
+    // Currency, gem and card pages on PoE2DB / PoEDB are browse lists rather
+    // than item-type pages, so only the Wiki + direct item page are offered
+    // for those.
     if (/currency|gem|card/i.test(itemClass)) return undefined;
   }
-  // PoE 1 clipboard text has no Item Class line; infer unambiguous suffixes.
+  // Older PoE 1 copies have no Item Class line; infer unambiguous suffixes.
   const b = baseType.toLowerCase();
   if (/\bring$/i.test(b)) return { page: 'Rings', label: 'Rings', mods: true };
   if (/\bamulet$/i.test(b)) return { page: 'Amulets', label: 'Amulets', mods: true };
@@ -156,7 +163,7 @@ export function buildLookupLinks(item: { game: GameId; baseType: string; itemCla
     },
   ];
 
-  const classPage = inferClassPage(game, item.itemClass, typeName);
+  const classPage = inferClassPage(item.itemClass, typeName);
   if (classPage) {
     links.push({
       id: 'poedb-class',

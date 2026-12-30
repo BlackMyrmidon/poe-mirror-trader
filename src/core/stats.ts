@@ -364,6 +364,24 @@ export interface BuildFiltersResult {
   canonicalById: Map<string, string>;
 }
 
+/**
+ * The official trade site compares "Adds X to Y ..." stats by their average
+ * added damage. Use the average of the item's two rolled numbers for the
+ * filter value, so both min and max thresholds match trade-site results.
+ */
+function filterValue(mod: ParsedMod, stat: TradeStat): { value?: number; averaged?: boolean } {
+  if (mod.value == null) return {};
+  if (
+    mod.values.length >= 2 &&
+    /^adds # to # /i.test(canonicalStatText(stat.text)) &&
+    Number.isFinite(mod.values[0]) &&
+    Number.isFinite(mod.values[1])
+  ) {
+    return { value: Number(((mod.values[0] + mod.values[1]) / 2).toFixed(2)), averaged: true };
+  }
+  return { value: mod.value };
+}
+
 /** True for real implicit-mod filters (not pseudo sums or open-slot options). */
 export function isImplicitSlotFilter(filter: StatFilter): boolean {
   return filter.kind === 'implicit' && !filter.pseudo && !filter.openAffix;
@@ -445,7 +463,7 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
     }
     const canonical = canonicalStatText(mod.text);
     const weight = statWeight(canonical, mod, item, weightContext);
-    const value = mod.value;
+    const { value, averaged } = filterValue(mod, stat);
     const reducedAsNegative = /^#%? reduced /.test(canonical) && /^#%? increased /.test(canonicalStatText(stat.text));
     const suggested = suggestedMin(value, canonical, factor);
     const filter: StatFilter = {
@@ -455,6 +473,7 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
       canonical,
       kind: mod.kind,
       value,
+      ...(averaged ? { averaged: true } : {}),
       min: reducedAsNegative ? undefined : suggested,
       max: reducedAsNegative && suggested != null ? -suggested : undefined,
       enabled: false,
@@ -526,7 +545,10 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
   all.sort((a, b) => b.filter.weight - a.filter.weight || a.index - b.index);
 
   if (profile === 'exact') {
-    for (const c of explicitCandidates) c.filter.enabled = c.filter.kind !== 'rune' && c.filter.kind !== 'implicit';
+    for (const c of explicitCandidates) {
+      const poe1Enchant = item.game === 'poe1' && c.filter.kind === 'enchant';
+      c.filter.enabled = c.filter.kind !== 'rune' && c.filter.kind !== 'implicit' && !poe1Enchant;
+    }
     for (const p of pseudoCandidates) p.filter.enabled = false;
   } else {
     let enabledPseudos = 0;
@@ -551,15 +573,22 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
     for (const cand of explicitCandidates) {
       // Implicits stay available as manual filters but are not selected by
       // default, so an item-class search stays broad unless the user opts in.
+      // PoE 1 enchanted mods are also opt-in (they are added by the enchant
+      // bench, not rolled on the item).
       if (cand.filter.kind === 'rune' || cand.filter.kind === 'implicit') continue;
+      if (item.game === 'poe1' && cand.filter.kind === 'enchant') continue;
       cand.filter.enabled = true;
     }
-    // If the item only has rune mods, leave them manual; select a non-implicit
-    // rolled affix as a last resort only if there is nothing else enabled.
+    // If the item only has rune/implicit/enchant mods, leave them manual;
+    // select a rolled affix as a last resort only if nothing else is enabled.
     if (enabledPseudos === 0 && !explicitCandidates.some((c) => c.filter.enabled)) {
+      const isManualOnly = (kind: ModKind | 'pseudo') =>
+        kind === 'implicit' || kind === 'rune' || (item.game === 'poe1' && kind === 'enchant');
       const fallback =
-        explicitCandidates.find((c) => c.filter.kind !== 'implicit' && c.filter.kind !== 'rune') ??
-        explicitCandidates.find((c) => c.filter.kind !== 'implicit');
+        explicitCandidates.find((c) => !isManualOnly(c.filter.kind)) ??
+        explicitCandidates.find(
+          (c) => c.filter.kind !== 'implicit' && !(item.game === 'poe1' && c.filter.kind === 'enchant'),
+        );
       if (fallback) fallback.filter.enabled = true;
     }
   }

@@ -92,6 +92,33 @@ Gain 41(36-45) Mana per enemy killed`);
     expect(helmet.at(-1)?.url).toBe('https://poedb.tw/us/Helmets');
   });
 
+  it('uses Item Class for PoE 1 class pages, including PoE 1-only classes', () => {
+    const staff = buildLookupLinks({ game: 'poe1', baseType: 'Primordial Staff', itemClass: 'Staves' });
+    expect(staff.map((l) => l.url)).toEqual([
+      'https://www.poewiki.net/wiki/Primordial_Staff',
+      'https://poedb.tw/us/Primordial_Staff',
+      'https://poedb.tw/us/Staves#ModifiersCalc',
+    ]);
+    const sword = buildLookupLinks({
+      game: 'poe1',
+      baseType: 'Vaal Rapier',
+      itemClass: 'Thrusting One Hand Swords',
+    });
+    expect(sword.at(-1)?.url).toBe('https://poedb.tw/us/Thrusting_One_Hand_Swords#ModifiersCalc');
+    const tincture = buildLookupLinks({
+      game: 'poe1',
+      baseType: 'Prismatic Tincture',
+      itemClass: 'Tinctures',
+    });
+    expect(tincture.at(-1)?.url).toBe('https://poedb.tw/us/Tinctures');
+    const currency = buildLookupLinks({
+      game: 'poe1',
+      baseType: 'Divine Orb',
+      itemClass: 'Stackable Currency',
+    });
+    expect(currency).toHaveLength(2);
+  });
+
   it('handles PoE 2 flask classes and skips card class pages', () => {
     const lifeFlask = buildLookupLinks({ game: 'poe2', baseType: 'Ultimate Life Flask', itemClass: 'Life Flasks' });
     expect(lifeFlask.at(-1)?.url).toBe('https://poe2db.tw/us/Life_Flasks');

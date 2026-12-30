@@ -105,6 +105,8 @@ export interface StatFilter {
   canonical: string;
   kind: ModKind | 'pseudo';
   value?: number;
+  /** True when `value` is the average of a two-number "Adds X to Y" stat. */
+  averaged?: boolean;
   min?: number;
   max?: number;
   enabled: boolean;

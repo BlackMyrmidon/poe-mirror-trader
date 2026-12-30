@@ -1,5 +1,6 @@
 import { CheckCircle2, Clock3, HandCoins, Home, MonitorUp, UserPlus } from 'lucide-react';
 import { convertToPrimary, cx, formatAmount, primaryToCurrency, shortCurrency } from '../../core/format';
+import { offerStatusLabel } from '../../core/tradeActions';
 import type { TradeOffer } from '../../core/types';
 import { desktop } from '../../lib/desktop';
 import { useApp } from '../../state/AppContext';
@@ -36,7 +37,7 @@ export function OverlayTradesPane({
             return (
               <div className="hud-trade" key={offer.id}>
                 <div className="hud-trade__head">
-                  <span className={cx('status-pill', `status-pill--${offer.status}`)}>{offer.status}</span>
+                  <span className={cx('status-pill', `status-pill--${offer.status}`)}>{offerStatusLabel(offer)}</span>
                   <strong>{offer.buyer}</strong>
                   <span className="hud-trade__price">
                     {disp != null

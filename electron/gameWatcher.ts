@@ -46,6 +46,162 @@ function resolveNativeHelper(): string | null {
   return null;
 }
 
+function runNativeFocus(helperPath: string): Promise<boolean | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: boolean | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+    let child: ChildProcess;
+    try {
+      child = spawn(helperPath, ['--focus'], { windowsHide: true, stdio: ['ignore', 'ignore', 'ignore'] });
+    } catch {
+      resolve(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      try {
+        child.kill();
+      } catch {
+        // ignore
+      }
+      finish(null);
+    }, 2500);
+    child.on('error', () => finish(null));
+    child.on('exit', (code) => finish(code === 0));
+  });
+}
+
+function runPowerShellFocus(): Promise<boolean> {
+  if (process.platform !== 'win32') return Promise.resolve(false);
+  const script = `
+$sig = @"
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+public static class PoEMirrorTraderFocus {
+  private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+  [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowTextLength(IntPtr hWnd);
+  [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
+  [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr hWnd);
+  [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+  [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+  [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+  private static string WindowTitle(IntPtr hWnd) {
+    int length = GetWindowTextLength(hWnd);
+    if (length <= 0) return "";
+    StringBuilder sb = new StringBuilder(length + 1);
+    GetWindowText(hWnd, sb, sb.Capacity);
+    return sb.ToString();
+  }
+  private static bool IsGameTitle(string title) {
+    return title.IndexOf("Path of Exile", StringComparison.OrdinalIgnoreCase) >= 0
+      && title.IndexOf("PoE Mirror Trader", StringComparison.OrdinalIgnoreCase) < 0;
+  }
+  private static bool IsGameWindow(IntPtr hWnd) {
+    if (hWnd == IntPtr.Zero || !IsWindowVisible(hWnd)) return false;
+    if (!IsGameTitle(WindowTitle(hWnd))) return false;
+    uint pid;
+    GetWindowThreadProcessId(hWnd, out pid);
+    if (pid == 0) return false;
+    try {
+      return Process.GetProcessById((int)pid).ProcessName.StartsWith("PathOfExile", StringComparison.OrdinalIgnoreCase);
+    } catch { return false; }
+  }
+  public static bool Focus() {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows(delegate(IntPtr hWnd, IntPtr lParam) {
+      if (!IsGameWindow(hWnd)) return true;
+      found = hWnd;
+      return false;
+    }, IntPtr.Zero);
+    if (found == IntPtr.Zero) return false;
+    if (GetForegroundWindow() == found) return true;
+    IntPtr foreground = GetForegroundWindow();
+    uint foregroundThread = 0;
+    if (foreground != IntPtr.Zero) {
+      uint pid;
+      foregroundThread = GetWindowThreadProcessId(foreground, out pid);
+    }
+    uint currentThread = GetCurrentThreadId();
+    bool attached = false;
+    if (foregroundThread != 0 && foregroundThread != currentThread) {
+      attached = AttachThreadInput(currentThread, foregroundThread, true);
+    }
+    try {
+      ShowWindowAsync(found, 9);
+      BringWindowToTop(found);
+      SetForegroundWindow(found);
+      Thread.Sleep(150);
+    } finally {
+      if (attached) AttachThreadInput(currentThread, foregroundThread, false);
+    }
+    return GetForegroundWindow() == found;
+  }
+}
+"@
+Add-Type -TypeDefinition $sig
+if ([PoEMirrorTraderFocus]::Focus()) { exit 0 } else { exit 1 }
+`;
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+    let child: ChildProcess;
+    try {
+      child = spawn(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-NoLogo', '-ExecutionPolicy', 'Bypass', '-Command', script],
+        { windowsHide: true, stdio: 'ignore' },
+      );
+    } catch {
+      resolve(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      try {
+        child.kill();
+      } catch {
+        // ignore
+      }
+      finish(false);
+    }, 5000);
+    child.on('error', () => finish(false));
+    child.on('exit', (code) => finish(code === 0));
+  });
+}
+
+/**
+ * Bring the Path of Exile / Path of Exile 2 window to the foreground so chat
+ * commands from dashboard/overlay buttons can be sent instead of only copied.
+ * Uses the native helper's one-shot `--focus` mode and falls back to
+ * PowerShell when the helper is unavailable. Returns false when no game window
+ * can be focused (caller then falls back to clipboard copy).
+ */
+export async function focusGameWindow(): Promise<boolean> {
+  if (process.platform !== 'win32') return false;
+  const helperPath = resolveNativeHelper();
+  if (helperPath) {
+    const result = await runNativeFocus(helperPath);
+    if (result !== null) return result;
+  }
+  return runPowerShellFocus();
+}
+
 /**
  * Watches the real Windows foreground window and running game windows.
  * Prefers the tiny compiled helper (a few MB of memory, fast startup) and
@@ -138,16 +294,27 @@ export function createGameWatcher({ onChange, isQuitting }: GameWatcherOptions):
     const script = `
 $sig = @"
 using System;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 public static class PoEMirrorTraderForeground {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
   public static string Title() {
     IntPtr h = GetForegroundWindow();
     StringBuilder sb = new StringBuilder(512);
     GetWindowText(h, sb, sb.Capacity);
-    return sb.ToString();
+    string title = sb.ToString();
+    if (title.IndexOf("Path of Exile", StringComparison.OrdinalIgnoreCase) < 0) return "";
+    if (title.IndexOf("PoE Mirror Trader", StringComparison.OrdinalIgnoreCase) >= 0) return "";
+    uint pid;
+    GetWindowThreadProcessId(h, out pid);
+    if (pid == 0) return "";
+    try {
+      if (!Process.GetProcessById((int)pid).ProcessName.StartsWith("PathOfExile", StringComparison.OrdinalIgnoreCase)) return "";
+    } catch { return ""; }
+    return title;
   }
 }
 "@
@@ -155,7 +322,7 @@ Add-Type -TypeDefinition $sig
 while (Get-Process -Id ${parentPid} -ErrorAction SilentlyContinue) {
   try {
     $fg = [PoEMirrorTraderForeground]::Title()
-    $titles = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -match 'Path of Exile' -and $_.MainWindowTitle -notmatch 'PoE Mirror Trader' } | ForEach-Object { $_.MainWindowTitle })
+    $titles = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'PathOfExile*' -and $_.MainWindowTitle -match 'Path of Exile' -and $_.MainWindowTitle -notmatch 'PoE Mirror Trader' } | ForEach-Object { $_.MainWindowTitle })
     $payload = @{ fg = $fg; titles = $titles } | ConvertTo-Json -Compress
     [Console]::Out.WriteLine($payload)
   } catch {

@@ -5,7 +5,7 @@ import { uIOhook } from 'uiohook-napi';
 import { startPoeMirrorTraderServer } from '../server/standalone';
 import type { GameId } from '../src/core/types';
 import { ClientLogWatcher, type LogStatus } from './clientLog';
-import { createGameWatcher } from './gameWatcher';
+import { createGameWatcher, focusGameWindow } from './gameWatcher';
 import {
   createInputService,
   createShortcutManager,
@@ -146,6 +146,7 @@ const input = createInputService({
   isTradeOverlayVisible: () => windows.isTradeOverlayVisible(),
   hideTradeOverlay: () => windows.hideTradeOverlay(),
   showTradeOverlayInactive: () => windows.showTradeOverlayInactive(),
+  focusGameWindow,
   onMacroTrigger: (id, text) => {
     try {
       windows.getMainWindow()?.webContents.send('macro:trigger', { id, text });

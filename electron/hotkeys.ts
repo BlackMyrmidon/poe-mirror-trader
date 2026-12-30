@@ -81,6 +81,8 @@ export interface InputDeps {
   isTradeOverlayVisible: () => boolean;
   hideTradeOverlay: () => void;
   showTradeOverlayInactive: () => void;
+  /** Bring the running game window to the foreground before sending chat. */
+  focusGameWindow: () => Promise<boolean>;
   onMacroTrigger: (id: string, text: string) => void;
 }
 
@@ -96,9 +98,9 @@ export interface InputService {
 }
 
 /**
- * Conservative keyboard simulation for clipboard copy and single chat-line
- * macros. Nothing is ever typed unless Path of Exile has focus (or the overlay
- * was opened on top of the game); otherwise text only goes to the clipboard.
+ * Keyboard simulation for clipboard copy and single chat-line commands. Chat
+ * commands focus the running game window first when needed; if the game is not
+ * running or cannot be focused, text goes to the clipboard as a safe fallback.
  */
 export function createInputService(deps: InputDeps): InputService {
   // All synthetic key sequences share one queue so Ctrl+D / Ctrl+Q copies and
@@ -181,33 +183,37 @@ export function createInputService(deps: InputDeps): InputService {
     const run = async (): Promise<'sent' | 'copied' | 'failed'> => {
       let restoreTradeOverlay = false;
       try {
-        let needFocusCheck = false;
         const state = deps.getGameState();
-        if (deps.isTradeOverlayVisible() && state.gameRunning) {
-          // The trade overlay stays on screen while playing. Hide it just long
-          // enough for focus to return to the game, then show it again without
-          // stealing focus back from the game.
-          deps.hideTradeOverlay();
-          restoreTradeOverlay = true;
-          needFocusCheck = true;
-        } else if (deps.isOverlayVisible()) {
-          // Only hide the overlay and type into the game when the overlay was
-          // opened on top of the game. If it was opened from the dashboard or a
-          // browser, copying to the clipboard is the only safe action.
-          const openedOverGame = deps.isOverlayShownOverGame();
-          deps.hideOverlay();
-          if (!openedOverGame || !state.gameRunning) {
-            clipboard.writeText(text);
-            return 'copied';
-          }
-          // Wait for Windows to hand focus back to the game underneath.
-          needFocusCheck = true;
-        } else if (!state.gameActive || !state.gameRunning) {
-          // Never inject keys into a browser, the dashboard or another app.
+        if (!state.gameRunning) {
+          // No game window to talk to; keep the clipboard fallback.
           clipboard.writeText(text);
           return 'copied';
         }
-        if (needFocusCheck && !(await waitForGameFocus(1200))) {
+        let hidOverlay = false;
+        if (deps.isTradeOverlayVisible()) {
+          // The trade overlay stays on screen while playing. Hide it just long
+          // enough to focus the game, then show it again without stealing
+          // focus back from the game.
+          deps.hideTradeOverlay();
+          restoreTradeOverlay = true;
+          hidOverlay = true;
+        } else if (deps.isOverlayVisible()) {
+          deps.hideOverlay();
+          hidOverlay = true;
+        }
+        // Buttons in the dashboard, trade overlay or pinned HUD focus the app
+        // window instead of the game. Explicitly bring the game to the
+        // foreground before injecting chat, and keep clipboard copy as the
+        // fallback when no game window can be focused.
+        if (hidOverlay || !deps.getGameState().gameActive) {
+          const focused = await deps.focusGameWindow();
+          if (!focused) {
+            clipboard.writeText(text);
+            return 'copied';
+          }
+          // Let Windows finish the foreground handoff before synthetic keys.
+          await sleep(90);
+        } else if (!(await waitForGameFocus(600))) {
           clipboard.writeText(text);
           return 'copied';
         }

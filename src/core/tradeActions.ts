@@ -14,6 +14,24 @@ export interface TradeRequestAction {
   disabled?: boolean;
 }
 
+const OFFER_STATUS_LABELS: Record<TradeOffer['status'], string> = {
+  new: 'New whisper',
+  invited: 'Invited',
+  trading: 'Trading',
+  completed: 'Completed',
+  declined: 'Declined',
+};
+
+/**
+ * Display label for an offer status. Outgoing whispers start in the internal
+ * `invited` stage so the trade pipeline works, but show "Whispered" because
+ * the seller has not invited the buyer yet.
+ */
+export function offerStatusLabel(offer: Pick<TradeOffer, 'direction' | 'status'>): string {
+  if (offer.direction === 'out' && offer.status === 'invited') return 'Whispered';
+  return OFFER_STATUS_LABELS[offer.status] ?? offer.status;
+}
+
 /** Non-latest requests older than this are faded while the overlay is visible. */
 export const TRADE_REQUEST_STALE_MS = 5 * 60 * 1000;
 /** Even the newest request fades after this threshold. */

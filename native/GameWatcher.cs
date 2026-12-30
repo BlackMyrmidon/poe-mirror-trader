@@ -24,7 +24,26 @@ internal static class Program
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    [DllImport("user32.dll")]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
     private const int PollIntervalMs = 350;
+    private const int SwRestore = 9;
 
     private static string WindowTitle(IntPtr hWnd)
     {
@@ -39,6 +58,24 @@ internal static class Program
     {
         return title.IndexOf("Path of Exile", StringComparison.OrdinalIgnoreCase) >= 0
             && title.IndexOf("PoE Mirror Trader", StringComparison.OrdinalIgnoreCase) < 0;
+    }
+
+    private static bool IsGameWindow(IntPtr hWnd)
+    {
+        if (hWnd == IntPtr.Zero || !IsWindowVisible(hWnd)) return false;
+        if (!IsGameTitle(WindowTitle(hWnd))) return false;
+        uint pid;
+        GetWindowThreadProcessId(hWnd, out pid);
+        if (pid == 0) return false;
+        try
+        {
+            Process process = Process.GetProcessById((int)pid);
+            return process.ProcessName.StartsWith("PathOfExile", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static string EscapeJson(string value)
@@ -70,6 +107,50 @@ internal static class Program
         return sb.ToString();
     }
 
+    private static IntPtr FindGameWindow()
+    {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
+        {
+            if (!IsGameWindow(hWnd)) return true;
+            found = hWnd;
+            return false;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    private static int FocusGameWindow()
+    {
+        IntPtr hWnd = FindGameWindow();
+        if (hWnd == IntPtr.Zero) return 1;
+        if (GetForegroundWindow() == hWnd) return 0;
+        IntPtr foreground = GetForegroundWindow();
+        uint foregroundThread = 0;
+        if (foreground != IntPtr.Zero)
+        {
+            uint foregroundPid;
+            foregroundThread = GetWindowThreadProcessId(foreground, out foregroundPid);
+        }
+        uint currentThread = GetCurrentThreadId();
+        bool attached = false;
+        if (foregroundThread != 0 && foregroundThread != currentThread)
+        {
+            attached = AttachThreadInput(currentThread, foregroundThread, true);
+        }
+        try
+        {
+            ShowWindowAsync(hWnd, SwRestore);
+            BringWindowToTop(hWnd);
+            SetForegroundWindow(hWnd);
+            Thread.Sleep(150);
+        }
+        finally
+        {
+            if (attached) AttachThreadInput(currentThread, foregroundThread, false);
+        }
+        return GetForegroundWindow() == hWnd ? 0 : 1;
+    }
+
     private static bool ParentAlive(int pid)
     {
         if (pid <= 0) return true;
@@ -90,15 +171,14 @@ internal static class Program
 
     private static void Emit()
     {
-        string foreground = WindowTitle(GetForegroundWindow());
+        IntPtr fgWindow = GetForegroundWindow();
+        string foreground = IsGameWindow(fgWindow) ? WindowTitle(fgWindow) : string.Empty;
         List<string> titles = new List<string>();
         EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
         {
-            if (!IsWindowVisible(hWnd)) return true;
-            string title = WindowTitle(hWnd);
-            if (IsGameTitle(title))
+            if (IsGameWindow(hWnd))
             {
-                titles.Add(title);
+                titles.Add(WindowTitle(hWnd));
             }
             return true;
         }, IntPtr.Zero);
@@ -127,6 +207,10 @@ internal static class Program
         catch
         {
             // Keep the default encoding if stdout is not available.
+        }
+        if (args.Length > 0 && string.Equals(args[0], "--focus", StringComparison.OrdinalIgnoreCase))
+        {
+            return FocusGameWindow();
         }
         int parentPid = 0;
         if (args.Length > 0) int.TryParse(args[0], out parentPid);

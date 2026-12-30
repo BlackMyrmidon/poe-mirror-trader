@@ -25,7 +25,8 @@ import {
   primaryToCurrency,
   shortCurrency,
 } from '../core/format';
-import type { GameId, OfferStatus, SaleEntry, TradeOffer } from '../core/types';
+import { offerStatusLabel } from '../core/tradeActions';
+import type { GameId, SaleEntry, TradeOffer } from '../core/types';
 import { parseWhisperLine, offerFromWhisper } from '../core/whisper';
 import { copyText, playAlertTone, sendToGame } from '../lib/clipboard';
 import { desktop } from '../lib/desktop';
@@ -59,14 +60,6 @@ const DEMO_WHISPERS: Record<GameId, string[]> = {
     '@To ExileMerchant: Hi, I would like to buy your Stygian Vise listed for 4 divine in Covens',
     "@From BulkBuyer: Hi, I'd like to buy your 190 Chaos Orb for my 10 Divine Orb in Covens",
   ],
-};
-
-const STATUS_LABEL: Record<OfferStatus, string> = {
-  new: 'New whisper',
-  invited: 'Invited',
-  trading: 'Trading',
-  completed: 'Completed',
-  declined: 'Declined',
 };
 
 type TabId = 'active' | 'history' | 'all';
@@ -527,7 +520,7 @@ export function TrackerView() {
                       </div>
                       <div className="offer-card__status">
                         <span className={cx('status-pill', `status-pill--${offer.status}`)}>
-                          {STATUS_LABEL[offer.status]}
+                          {offerStatusLabel(offer)}
                         </span>
                         <button
                           type="button"

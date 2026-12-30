@@ -22,6 +22,7 @@ import { convertToPrimary, cx, formatPrice, relativeTime } from '../core/format'
 import {
   isExpiredTradeOffer,
   isStaleTradeOffer,
+  offerStatusLabel,
   tradeActionCommand,
   tradeActionPatch,
   tradeRequestActions,
@@ -29,7 +30,7 @@ import {
   type TradeRequestActionId,
   type TradeRequestActionTone,
 } from '../core/tradeActions';
-import type { ExchangeOverview, OfferStatus, TradeOffer } from '../core/types';
+import type { ExchangeOverview, TradeOffer } from '../core/types';
 import { offerFromWhisper, parseWhisperLine } from '../core/whisper';
 import { api } from '../lib/api';
 import { sendToGame } from '../lib/clipboard';
@@ -40,14 +41,6 @@ import { useToast } from '../state/ToastContext';
 
 const TRADE_OVERLAY_WINDOW_WIDTH = 392;
 const TRADE_OVERLAY_DOT_WINDOW_SIZE = 42;
-
-const STATUS_LABEL: Record<OfferStatus, string> = {
-  new: 'New whisper',
-  invited: 'Invited',
-  trading: 'Trading',
-  completed: 'Completed',
-  declined: 'Declined',
-};
 
 function toneClass(tone: TradeRequestActionTone): string {
   if (tone === 'primary') return 'btn--gold';
@@ -403,7 +396,7 @@ export function TradeOverlayView() {
                         </span>
                       )}
                       <span className={cx('status-pill', `status-pill--${offer.status}`)}>
-                        {STATUS_LABEL[offer.status]}
+                        {offerStatusLabel(offer)}
                       </span>
                       <span>{timeAgo(offer.receivedAt)}</span>
                       {offer.stillInterestedAt && <span>asked {timeAgo(offer.stillInterestedAt)}</span>}

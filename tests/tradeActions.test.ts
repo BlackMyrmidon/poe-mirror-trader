@@ -3,6 +3,7 @@ import { DEFAULT_TRADE_MESSAGE_TEMPLATES } from '../src/core/constants';
 import {
   isExpiredTradeOffer,
   isStaleTradeOffer,
+  offerStatusLabel,
   offerVisibleInTradeOverlay,
   tradeActionCommand,
   tradeActionPatch,
@@ -77,6 +78,13 @@ describe('trade request overlay actions', () => {
       'hideout',
       'decline',
     ]);
+  });
+
+  it('labels outgoing whisper-stage offers as Whispered instead of Invited', () => {
+    expect(offerStatusLabel(offer({ status: 'invited' }))).toBe('Invited');
+    expect(offerStatusLabel(offer({ direction: 'out', status: 'invited' }))).toBe('Whispered');
+    expect(offerStatusLabel(offer({ direction: 'out', status: 'trading' }))).toBe('Trading');
+    expect(offerStatusLabel(offer({ direction: 'out', status: 'completed' }))).toBe('Completed');
   });
 
   it('shows a post-completion thank-you action until it has been sent', () => {

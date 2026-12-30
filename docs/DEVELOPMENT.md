@@ -25,7 +25,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (196 tests)
+# Unit tests (197 tests)
 npm test
 
 # Optional formatting check (Prettier)
@@ -59,7 +59,7 @@ Global hotkeys must only fire while Path of Exile (or the overlay) is focused. O
 - Behaviour: tied to the Electron PID, it calls `user32!GetForegroundWindow` / `GetWindowText` plus `EnumWindows` every ~350 ms and writes one JSON line per sample. It exits when the parent process does.
 - Memory: ~15 MB working set / ~12 MB private, versus ~135 MB working set / ~123 MB private for the old PowerShell helper (saving ~110 MB private). Steady-state CPU is about 0.5% of one core.
 - **Fallback:** if the helper binary is missing, fails to spawn or exits before reporting, `gameWatcher.ts` automatically starts the built-in PowerShell helper (same JSON protocol, 850 ms polling). This also covers non-Windows builds (which keep hotkeys registered).
-- Both helpers report the foreground window title and visible window titles matching “Path of Exile”; `gameWatcher.ts` applies the same `IS_GAME_TITLE` / `IS_OUR_TITLE` filtering.
+- Both helpers report the foreground game window and visible game windows matching a `PathOfExile*` process plus a “Path of Exile” title (so browser tabs with similar titles are ignored); `gameWatcher.ts` applies the same `IS_GAME_TITLE` / `IS_OUR_TITLE` filtering. They also support one-shot `--focus` (native) / PowerShell focus to bring the running game to the foreground before chat commands.
 
 ### Other desktop details
 
@@ -166,7 +166,7 @@ In the desktop app, **Settings → Path of Exile account → Sign in** opens `ht
 | What is detected | How it works |
 | --- | --- |
 | **Which game an item belongs to** | Foreground game window (`Path of Exile` vs `Path of Exile 2`) passed with the hotkey event, plus clipboard format markers: `Requires: Level …` vs `Requirements:`/`Level:`/`Str:` lines, game-only item classes, PoE 1 R/G/B/W vs PoE 2 S sockets and `Map Tier` vs `Waystone Tier`. Current PoE 1 copies also include `Item Class:`; the workspace switches game/league automatically. |
-| **Overlay and hotkeys (`Shift + Space`, `Ctrl + D`, `Ctrl + Q`, `F5`, macros)** | Foreground window title: `Path of Exile` or `Path of Exile 2` via the native helper (PowerShell fallback). Hotkeys only register while the game is foreground (or overlay open). |
+| **Overlay and hotkeys (`Shift + Space`, `Ctrl + D`, `Ctrl + Q`, `F5`, macros)** | Foreground `PathOfExile*` game window with title `Path of Exile` or `Path of Exile 2` via the native helper (PowerShell fallback). Hotkeys only register while the game is foreground (or overlay open). Chat buttons from the dashboard/overlays can focus the running game before sending, falling back to clipboard copy. |
 | **Automatic whisper capture (`Client.txt`)** | Every existing `logs\Client.txt` for both games/install sources is tailed: standalone defaults (`Program Files (x86)\Grinding Gear Games\...`, `Program Files`, local programs, drive roots) and Steam libraries (`steamapps\libraryfolders.vdf`). |
 | **Later-launched clients / second install source** | Logs are re-scanned about every 4.5 seconds; new logs are read from the end, so old history is not imported. |
 
@@ -251,7 +251,7 @@ scripts/         esbuild scripts, native helper build, dev Electron launcher, ic
 ## Testing & CI
 
 ```bash
-npm test          # 196 unit tests, no network required
+npm test          # 197 unit tests, no network required
 npm run typecheck
 npm run format:check
 
@@ -259,7 +259,7 @@ npm run build            # required first: E2E suites run the built app
 npm run test:e2e         # mocked browser UI (156 assertions)
 npm run test:e2e:electron # desktop shell (31 assertions)
 npm run test:e2e:all     # both suites
-npm run ci               # format check + typecheck + 196 unit tests + build + mocked browser E2E
+npm run ci               # format check + typecheck + 197 unit tests + build + mocked browser E2E
 ```
 
 - `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes; deterministic and offline-safe. Uses Edge/Chrome locally or Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).

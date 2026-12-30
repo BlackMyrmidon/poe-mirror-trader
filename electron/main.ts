@@ -3,6 +3,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { uIOhook } from 'uiohook-napi';
 import { startPoeMirrorTraderServer } from '../server/standalone';
+import type { GameId } from '../src/core/types';
 import { ClientLogWatcher, type LogStatus } from './clientLog';
 import { createGameWatcher } from './gameWatcher';
 import {
@@ -46,6 +47,7 @@ let logWatcher: ClientLogWatcher | null = null;
 let logStatus: LogStatus = { found: false, logPath: null, files: [] };
 let gameActive = false;
 let gameRunning = false;
+let activeGame: GameId | null = null;
 let quitting = false;
 const extraInfo: Record<string, unknown> = { logPath: null, logFound: false };
 const VITE_DEV_URL = process.env.VITE_DEV_SERVER_URL || '';
@@ -159,6 +161,7 @@ const gameWatcher = createGameWatcher({
   isQuitting: () => quitting,
   onChange: (state) => {
     gameRunning = state.gameRunning;
+    activeGame = state.gameActive ? state.activeGame : null;
     if (gameActive !== state.gameActive) {
       gameActive = state.gameActive;
       shortcuts?.sync();
@@ -188,7 +191,12 @@ async function priceCheckHotkey(): Promise<void> {
     const text = gameActive ? await input.copyHoveredItemText() : await readClipboardSafe();
     windows.showOverlay();
     await windows.waitForOverlayReady(2500);
-    windows.getOverlayWindow()?.webContents.send('overlay:clipboard-item', { text, pinned: true, at: Date.now() });
+    windows.getOverlayWindow()?.webContents.send('overlay:clipboard-item', {
+      text,
+      pinned: true,
+      at: Date.now(),
+      game: gameActive ? (activeGame ?? undefined) : undefined,
+    });
   } finally {
     priceCheckBusy = false;
   }
@@ -214,6 +222,7 @@ async function lookupHotkey(): Promise<void> {
       fromGame,
       overlayWasVisible,
       at: Date.now(),
+      game: fromGame ? (activeGame ?? undefined) : undefined,
     });
   } finally {
     lookupBusy = false;

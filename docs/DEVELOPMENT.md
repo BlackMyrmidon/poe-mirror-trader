@@ -25,7 +25,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (178 tests)
+# Unit tests (184 tests)
 npm test
 
 # Optional formatting check (Prettier)
@@ -165,7 +165,7 @@ In the desktop app, **Settings → Path of Exile account → Sign in** opens `ht
 
 | What is detected | How it works |
 | --- | --- |
-| **Which game an item belongs to** | Clipboard text: PoE 2 copies begin with `Item Class:`; PoE 1 copies start with `Rarity:`. The workspace switches game/league automatically. |
+| **Which game an item belongs to** | Foreground game window (`Path of Exile` vs `Path of Exile 2`) passed with the hotkey event, plus clipboard format markers: `Requires: Level …` vs `Requirements:`/`Level:`/`Str:` lines, game-only item classes, PoE 1 R/G/B/W vs PoE 2 S sockets and `Map Tier` vs `Waystone Tier`. Current PoE 1 copies also include `Item Class:`; the workspace switches game/league automatically. |
 | **Overlay and hotkeys (`Shift + Space`, `Ctrl + D`, `Ctrl + Q`, `F5`, macros)** | Foreground window title: `Path of Exile` or `Path of Exile 2` via the native helper (PowerShell fallback). Hotkeys only register while the game is foreground (or overlay open). |
 | **Automatic whisper capture (`Client.txt`)** | Every existing `logs\Client.txt` for both games/install sources is tailed: standalone defaults (`Program Files (x86)\Grinding Gear Games\...`, `Program Files`, local programs, drive roots) and Steam libraries (`steamapps\libraryfolders.vdf`). |
 | **Later-launched clients / second install source** | Logs are re-scanned about every 4.5 seconds; new logs are read from the end, so old history is not imported. |
@@ -251,15 +251,15 @@ scripts/         esbuild scripts, native helper build, dev Electron launcher, ic
 ## Testing & CI
 
 ```bash
-npm test          # 178 unit tests, no network required
+npm test          # 184 unit tests, no network required
 npm run typecheck
 npm run format:check
 
 npm run build            # required first: E2E suites run the built app
-npm run test:e2e         # mocked browser UI (155 assertions)
+npm run test:e2e         # mocked browser UI (156 assertions)
 npm run test:e2e:electron # desktop shell (31 assertions)
 npm run test:e2e:all     # both suites
-npm run ci               # format check + typecheck + 178 unit tests + build + mocked browser E2E
+npm run ci               # format check + typecheck + 184 unit tests + build + mocked browser E2E
 ```
 
 - `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes; deterministic and offline-safe. Uses Edge/Chrome locally or Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).

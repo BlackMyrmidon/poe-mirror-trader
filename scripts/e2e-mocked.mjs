@@ -2065,6 +2065,44 @@ try {
     'a league refresh detects a new challenge league and auto-selects it',
   );
 
+  console.log('PoE 1 copy with Item Class auto-switches game');
+  await page.goto(`${server.url}/?view=price-check`, { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => localStorage.setItem('exileTrader.v1.game', JSON.stringify('poe2')));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: /Edit text/ }).click();
+  await page.locator('.paste-box textarea').fill(`Item Class: Rings
+Rarity: Rare
+Doom Loop
+Sapphire Ring
+--------
+Requirements:
+Level: 64
+--------
+Item Level: 85
+--------
+{ Implicit Modifier - Resistance, Cold }
++22(20-30)% to Cold Resistance
+--------
+{ Prefix Modifier "Flaring" (Tier: 3) - Life }
++64(60-69) to maximum Life`);
+  await page.getByRole('button', { name: /^Check item$/ }).click();
+  await page.waitForTimeout(900);
+  const poe1Switch = await page.evaluate(() => ({
+    selected: [...document.querySelectorAll('.game-switch__btn')]
+      .find((button) => button.getAttribute('aria-selected') === 'true')
+      ?.textContent?.trim(),
+    stored: JSON.parse(localStorage.getItem('exileTrader.v1.game') || 'null'),
+  }));
+  const poe1Search = searches.at(-1)?.body;
+  assert(
+    poe1Switch.selected === 'PoE 1' &&
+      poe1Switch.stored === 'poe1' &&
+      poe1Search?.game === 'poe1' &&
+      poe1Search?.query?.query?.type === 'Sapphire Ring',
+    'a PoE 1 copy with an Item Class line auto-switches the workspace to PoE 1 and keeps the base-type query',
+  );
+
   assert(
     cspViolations.length === 0,
     `no Content Security Policy violations${cspViolations.length ? `: ${cspViolations.join(' | ')}` : ''}`,

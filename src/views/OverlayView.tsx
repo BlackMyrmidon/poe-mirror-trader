@@ -403,7 +403,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   );
 
   const checkItem = useCallback(
-    async (text: string, profileOverride?: ProfileId, recordHistory = true) => {
+    async (text: string, profileOverride?: ProfileId, recordHistory = true, foregroundGame?: GameId) => {
       const token = ++runToken.current;
       const preferred = profileOverride ?? (settingsRef.current.defaultProfile as ProfileId) ?? 'quick';
       // The overlay always needs affix filters so the HUD can show roll ranges.
@@ -413,7 +413,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       setQuick({ ...emptyQuick(), rawText: text, stage: 'parsing', tolerance: carriedTolerance });
       let item: ParsedItem;
       try {
-        item = parseItem(text, { game: app.game });
+        item = parseItem(text, { game: app.game, foregroundGame });
       } catch (err) {
         setQuick({
           ...emptyQuick(),
@@ -487,7 +487,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     if (!bridge) return;
     const offClip = bridge.onClipboardItem((payload) => {
       setTab('price');
-      void checkItem(payload.text);
+      void checkItem(payload.text, undefined, true, payload.game);
     });
     const offVisibility = bridge.onOverlayVisibility((visible) => {
       // Clear a chooser opened from the game when the overlay hides on blur so
@@ -512,7 +512,10 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         item = current;
       } else if (payload.text?.trim()) {
         try {
-          item = parseItem(payload.text, { game: appRef.current.game });
+          item = parseItem(payload.text, {
+            game: appRef.current.game,
+            foregroundGame: payload.game,
+          });
         } catch (err) {
           error = err instanceof Error ? err.message : 'Clipboard does not contain a readable item.';
         }

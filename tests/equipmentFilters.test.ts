@@ -268,6 +268,8 @@ Evasion Rating: 102 (augmented)
 Energy Shield: 45 (augmented)
 Block chance: 25%
 --------
+Requires: Level 70
+--------
 Item Level: 82`);
     expect(shield.properties.find((p) => /block/i.test(p.label))?.value).toBe('25%');
     const derived = deriveEquipmentFilters(shield, 'quick');
@@ -334,6 +336,8 @@ Runic Ward: 185 (augmented)
 Spirit: 120 (augmented)
 Block chance: 25%
 --------
+Requires: Level 70
+--------
 Item Level: 82`);
     expect(item.properties.find((p) => p.label === 'Runic Ward')?.value).toBe('185');
     expect(item.properties.find((p) => p.label === 'Spirit')?.value).toBe('120');
@@ -358,7 +362,8 @@ Item Level: 82`);
       block: { min: 25 },
     });
     // PoE 1 does not derive the PoE 2-only Runic Ward / Spirit thresholds.
-    const poe1 = parseItem(`Rarity: Rare
+    const poe1 = parseItem(
+      `Rarity: Rare
 Doom Wall
 Grand Targe
 --------
@@ -366,7 +371,9 @@ Armour: 112
 Spirit: 50
 Runic Ward: 20
 --------
-Item Level: 82`);
+Item Level: 82`,
+      { foregroundGame: 'poe1' },
+    );
     expect(deriveEquipmentFilters(poe1, 'quick').map((f) => f.tradeFilterId)).toEqual(['ar']);
   });
 

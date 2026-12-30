@@ -12,9 +12,9 @@ export interface DesktopBridge {
   }>;
   onOverlayVisibility: (cb: (visible: boolean) => void) => () => void;
   onOverlayLocked: (cb: (locked: boolean) => void) => () => void;
-  onClipboardItem: (cb: (payload: { text: string; pinned?: boolean; at: number }) => void) => () => void;
+  onClipboardItem: (cb: (payload: { text: string; pinned?: boolean; at: number; game?: GameId }) => void) => () => void;
   onLookupItem: (
-    cb: (payload: { text: string; fromGame?: boolean; overlayWasVisible?: boolean; at: number }) => void,
+    cb: (payload: { text: string; fromGame?: boolean; overlayWasVisible?: boolean; at: number; game?: GameId }) => void,
   ) => () => void;
   onWhisperLine: (cb: (payload: { line: string; at: number; game?: GameId }) => void) => () => void;
   onMacroTrigger: (cb: (payload: { id: string; text: string }) => void) => () => void;

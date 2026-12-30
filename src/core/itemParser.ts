@@ -97,10 +97,52 @@ const INFLUENCE_LINES: Record<string, string> = {
   'warlord item': 'Warlord',
 };
 
+// Current PoE 1 copies also include an `Item Class:` line, so the line alone
+// no longer distinguishes the games. Use format markers and game-only classes.
+const POE2_ONLY_CLASSES = new Set([
+  'wombgifts',
+  'traps',
+  'waystones',
+  'tablets',
+  'coin',
+  'crossbows',
+  'quarterstaves',
+  'spears',
+  'flails',
+  'focus',
+  'charms',
+  'lineage support gems',
+]);
+
+const POE1_ONLY_CLASSES = new Set([
+  'maps',
+  'map fragments',
+  'rune daggers',
+  'thrusting one hand swords',
+  'warstaves',
+  'fishing rods',
+]);
+
 export function detectGame(text: string): GameId | null {
   const normalized = normalizeText(text);
-  if (/^Item Class:/m.test(normalized)) return 'poe2';
-  if (/^Rarity:/m.test(normalized)) return 'poe1';
+  const itemClass =
+    normalized
+      .match(/^Item Class:\s*(.+)$/m)?.[1]
+      ?.trim()
+      .toLowerCase() ?? '';
+  if (POE2_ONLY_CLASSES.has(itemClass)) return 'poe2';
+  if (POE1_ONLY_CLASSES.has(itemClass)) return 'poe1';
+  // PoE 2 equipment uses `Requires: Level N, ...`; PoE 1 uses a `Requirements:`
+  // section with separate Level/Str/Dex/Int lines.
+  if (/^Requires:\s*Level\b/im.test(normalized)) return 'poe2';
+  if (/^Requirements:\s*$/im.test(normalized)) return 'poe1';
+  if (/^Waystone Tier:/im.test(normalized)) return 'poe2';
+  if (/^Map Tier:/im.test(normalized)) return 'poe1';
+  if (/^(?:Runic Ward|Spirit|Charm Slots|Rune Sockets):/im.test(normalized)) return 'poe2';
+  // PoE 1 coloured sockets use R/G/B/W; PoE 2 rune sockets use S.
+  if (/^Sockets:.*\b[RGW]\b/m.test(normalized)) return 'poe1';
+  // Older PoE 1 copies (and some panels) omit Item Class entirely.
+  if (!itemClass && /^Rarity:/m.test(normalized)) return 'poe1';
   return null;
 }
 
@@ -150,12 +192,14 @@ function parseRequires(lines: string[]): ParsedItem['requirements'] {
   const reqs: ParsedItem['requirements'] = {};
   const level = text.match(/Level:?\s*(\d+)/i);
   if (level) reqs.level = Number(level[1]);
-  // Attribute values can include a trailing annotation such as "51 (augmented) Int".
-  const str = text.match(/(\d+)\s*(?:\([^)]*\)\s*)?Str\b/i);
+  // PoE 2 uses "121 Str" while PoE 1 uses "Str: 121"; values can also include
+  // a trailing annotation such as "51 (augmented) Int". Try the label-first
+  // form first so a level value does not match the next line's "Str".
+  const str = text.match(/\bStr:\s*(\d+)/i) ?? text.match(/(\d+)\s*(?:\([^)]*\)\s*)?Str\b/i);
   if (str) reqs.str = Number(str[1]);
-  const dex = text.match(/(\d+)\s*(?:\([^)]*\)\s*)?Dex\b/i);
+  const dex = text.match(/\bDex:\s*(\d+)/i) ?? text.match(/(\d+)\s*(?:\([^)]*\)\s*)?Dex\b/i);
   if (dex) reqs.dex = Number(dex[1]);
-  const int = text.match(/(\d+)\s*(?:\([^)]*\)\s*)?Int\b/i);
+  const int = text.match(/\bInt:\s*(\d+)/i) ?? text.match(/(\d+)\s*(?:\([^)]*\)\s*)?Int\b/i);
   if (int) reqs.int = Number(int[1]);
   return Object.keys(reqs).length ? reqs : undefined;
 }
@@ -406,7 +450,7 @@ function inferCategory(
   return 'other';
 }
 
-export function parseItem(rawInput: string, opts?: { game?: GameId }): ParsedItem {
+export function parseItem(rawInput: string, opts?: { game?: GameId; foregroundGame?: GameId }): ParsedItem {
   const rawText = normalizeText(rawInput ?? '');
   if (!rawText) throw new Error('Clipboard is empty. Hover an item in-game and press your price-check hotkey.');
   const sections = splitSections(rawText);
@@ -429,7 +473,7 @@ export function parseItem(rawInput: string, opts?: { game?: GameId }): ParsedIte
     throw new Error('Not a Path of Exile item: missing "Rarity:" line.');
   }
   const detected = detectGame(rawText);
-  const game: GameId = detected ?? opts?.game ?? 'poe1';
+  const game: GameId = opts?.foregroundGame ?? detected ?? opts?.game ?? 'poe1';
   const rarityKey = rarityLine.toLowerCase().replace(/\s+/g, ' ');
   const rarity: Rarity = RARITY_MAP[rarityKey] ?? 'other';
 
@@ -495,6 +539,7 @@ export function parseItem(rawInput: string, opts?: { game?: GameId }): ParsedIte
 
   const rawMods: RawModLine[] = [];
   let modSectionCounter = 0;
+  let sawModMetadata = false;
 
   for (let s = 1; s < sections.length; s++) {
     const lines = sections[s];
@@ -519,24 +564,28 @@ export function parseItem(rawInput: string, opts?: { game?: GameId }): ParsedIte
       continue;
     }
 
-    // Property section: every line is a known "Label: value" property.
-    const props: Array<{ label: string; value: string; kind: ItemProperty['kind'] }> = [];
-    let allProps = true;
-    for (const line of lines) {
-      const m = line.match(/^([^:]{2,40}):\s*(.+)$/);
-      if (!m) {
-        allProps = false;
-        break;
+    // Property section: every line is a known "Label: value" property. PoE 1
+    // weapon/armour copy puts a bare base archetype line first (for example
+    // "Staff" or "Two Handed Axe"); ignore that line when the rest parse as
+    // properties.
+    const parseProperties = (candidate: string[]) => {
+      const parsed: Array<{ label: string; value: string; kind: ItemProperty['kind'] }> = [];
+      for (const line of candidate) {
+        const m = line.match(/^([^:]{2,40}):\s*(.+)$/);
+        if (!m) return null;
+        const prop = parsePropertyLine(m[1], m[2]);
+        if (!prop) return null;
+        parsed.push(prop);
       }
-      const prop = parsePropertyLine(m[1], m[2]);
-      if (!prop) {
-        allProps = false;
-        break;
-      }
-      props.push(prop);
+      return parsed;
+    };
+    let props = parseProperties(lines);
+    if (!props && lines.length > 1 && !lines[0].includes(':')) {
+      const withoutArchetype = parseProperties(lines.slice(1));
+      if (withoutArchetype?.length) props = withoutArchetype;
     }
 
-    if (allProps && props.length) {
+    if (props?.length) {
       for (const prop of props) {
         const lower = prop.label.toLowerCase();
         if (lower === 'item level') {
@@ -585,6 +634,13 @@ export function parseItem(rawInput: string, opts?: { game?: GameId }): ParsedIte
       continue;
     }
 
+    // Unique flavour text follows the modifier sections in advanced copies
+    // and has no metadata braces. Keep it out of the explicit modifier list.
+    if (rarity === 'unique' && sawModMetadata && rawMods.length > 0 && !lines.some((line) => /^\{.*\}$/.test(line))) {
+      item.flavourText.push(...lines);
+      continue;
+    }
+
     // Mod section.
     const sectionIndex = modSectionCounter++;
     const sectionMods: RawModLine[] = [];
@@ -593,6 +649,7 @@ export function parseItem(rawInput: string, opts?: { game?: GameId }): ParsedIte
     const localFlags: string[] = [];
     for (const line of lines) {
       if (/^\{.*\}$/.test(line)) {
+        sawModMetadata = true;
         pending = kindFromMetadata(line.slice(1, -1));
         continue;
       }

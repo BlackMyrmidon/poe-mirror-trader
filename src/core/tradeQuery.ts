@@ -60,7 +60,8 @@ export function buildTradeQuery(item: ParsedItem, filters: StatFilter[], opts: B
   // "Daggers" for a Storm Dagger). Search the specific general class instead
   // of the exact base type so a lookup expands to all matching class items;
   // the user can still opt into the base-specific implicit filter.
-  const itemClassCategory = !isUnique && profile !== 'crafting' && item.itemClass ? tradeCategoryOption(item) : null;
+  const itemClassCategory =
+    item.game === 'poe2' && !isUnique && profile !== 'crafting' && item.itemClass ? tradeCategoryOption(item) : null;
   const useItemClassCategory = Boolean(
     itemClassCategory &&
     itemClassCategory.includes('.') &&

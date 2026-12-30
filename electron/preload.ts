@@ -14,10 +14,16 @@ contextBridge.exposeInMainWorld('poeMirrorTrader', {
   getAppInfo: () => ipcRenderer.invoke('app:info'),
   onOverlayVisibility: (cb: (visible: boolean) => void) => subscribe('overlay:visibility', cb),
   onOverlayLocked: (cb: (locked: boolean) => void) => subscribe('overlay:locked', cb),
-  onClipboardItem: (cb: (payload: { text: string; pinned?: boolean; at: number }) => void) =>
+  onClipboardItem: (cb: (payload: { text: string; pinned?: boolean; at: number; game?: 'poe1' | 'poe2' }) => void) =>
     subscribe('overlay:clipboard-item', cb),
   onLookupItem: (
-    cb: (payload: { text: string; fromGame?: boolean; overlayWasVisible?: boolean; at: number }) => void,
+    cb: (payload: {
+      text: string;
+      fromGame?: boolean;
+      overlayWasVisible?: boolean;
+      at: number;
+      game?: 'poe1' | 'poe2';
+    }) => void,
   ) => subscribe('overlay:lookup-item', cb),
   onWhisperLine: (cb: (payload: { line: string; at: number; game?: 'poe1' | 'poe2' }) => void) =>
     subscribe('log:whisper', cb),

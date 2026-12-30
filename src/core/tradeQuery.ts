@@ -56,15 +56,18 @@ export function buildTradeQuery(item: ParsedItem, filters: StatFilter[], opts: B
   const isMagic = item.rarity === 'magic';
   const isNormal = item.rarity === 'normal';
 
-  // PoE 2 clipboard copies include the general Item Class (for example
-  // "Daggers" for a Storm Dagger). Search the specific general class instead
-  // of the exact base type so a lookup expands to all matching class items;
-  // the user can still opt into the base-specific implicit filter.
-  const itemClassCategory =
-    item.game === 'poe2' && !isUnique && profile !== 'crafting' && item.itemClass ? tradeCategoryOption(item) : null;
+  // Current clipboard copies in both games include the general Item Class
+  // (for example "Daggers" for a Storm Dagger or "Staves" for a PoE 1 staff).
+  // Search that specific trade category instead of the exact base type so a
+  // lookup expands to comparable items of the same class. Older PoE 1 copies
+  // without an Item Class line can still infer an unambiguous category from
+  // the base type. Broad categories (for example `weapon` or `flask`),
+  // non-equipment classes and ambiguous base types keep the exact base type.
+  const categoryCandidate =
+    !isUnique && profile !== 'crafting' && (item.game === 'poe1' || item.itemClass) ? tradeCategoryOption(item) : null;
   const useItemClassCategory = Boolean(
-    itemClassCategory &&
-    itemClassCategory.includes('.') &&
+    categoryCandidate &&
+    categoryCandidate.includes('.') &&
     ['weapon', 'armour', 'accessory', 'jewel', 'flask', 'quiver'].includes(item.category),
   );
 
@@ -88,8 +91,8 @@ export function buildTradeQuery(item: ParsedItem, filters: StatFilter[], opts: B
       typeFilters.rarity = { option: isRare ? 'rare' : isMagic ? 'magic' : 'normal' };
     }
   }
-  if (useItemClassCategory && itemClassCategory) {
-    typeFilters.category = { option: itemClassCategory };
+  if (useItemClassCategory && categoryCandidate) {
+    typeFilters.category = { option: categoryCandidate };
   } else if (!isUnique && !isRare && !isMagic && !isNormal) {
     const category =
       item.category === 'currency' && item.itemClass && /^wombgifts?$/i.test(item.itemClass.trim())

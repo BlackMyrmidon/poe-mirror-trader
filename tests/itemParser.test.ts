@@ -3,9 +3,14 @@ import { detectGame, parseItem } from '../src/core/itemParser';
 import { SAMPLE_ITEMS, SAMPLE_MAPS } from '../src/core/sampleItems';
 
 describe('detectGame', () => {
-  it('detects PoE 2 from Item Class and PoE 1 from Rarity alone', () => {
+  it('distinguishes PoE 1 and PoE 2 copies even when both include Item Class', () => {
+    const poe1WithClass = `Item Class: Rings\n${SAMPLE_ITEMS.poe1[0].text}`;
     expect(detectGame(SAMPLE_ITEMS.poe2[0].text)).toBe('poe2');
+    expect(detectGame(poe1WithClass)).toBe('poe1');
     expect(detectGame(SAMPLE_ITEMS.poe1[0].text)).toBe('poe1');
+    // Stackable currency headers are shared between both games; callers use
+    // the current/foreground game as fallback when no marker is present.
+    expect(detectGame(SAMPLE_ITEMS.poe2[2].text)).toBeNull();
     expect(detectGame('just some text')).toBeNull();
   });
 });
@@ -42,8 +47,9 @@ describe('parseItem — Path of Exile 2', () => {
     expect(item.isCorrupted).toBe(false);
   });
 
-  it('parses a currency stack', () => {
-    const item = parseItem(SAMPLE_ITEMS.poe2[2].text);
+  it('parses a currency stack using the current game fallback', () => {
+    const item = parseItem(SAMPLE_ITEMS.poe2[2].text, { game: 'poe2' });
+    expect(item.game).toBe('poe2');
     expect(item.rarity).toBe('currency');
     expect(item.category).toBe('currency');
     expect(item.baseType).toBe('Divine Orb');
@@ -77,6 +83,27 @@ describe('parseItem — Path of Exile 1', () => {
     expect(item.explicitMods).toContain('+48 to maximum Mana');
     expect(item.mods.find((m) => m.text.includes('maximum Life'))?.value).toBe(64);
     expect(item.mods.find((m) => m.text.includes('maximum Life'))?.rollRange).toEqual([60, 69]);
+  });
+
+  it('parses current PoE 1 copies that include an Item Class line', () => {
+    const item = parseItem(`Item Class: Rings\n${SAMPLE_ITEMS.poe1[0].text}`);
+    expect(item.game).toBe('poe1');
+    expect(item.itemClass).toBe('Rings');
+    expect(item.name).toBe('Doom Loop');
+    expect(item.baseType).toBe('Sapphire Ring');
+    expect(item.explicitMods).toHaveLength(5);
+  });
+
+  it('uses the foreground game hint for copies without a format marker', () => {
+    const ambiguous = `Item Class: Stackable Currency
+Rarity: Currency
+Divine Orb
+--------
+Stack Size: 1/10
+--------
+Right click this item then left click on a magic or rare item to apply it.`;
+    expect(parseItem(ambiguous, { foregroundGame: 'poe1' }).game).toBe('poe1');
+    expect(parseItem(ambiguous, { foregroundGame: 'poe2' }).game).toBe('poe2');
   });
 
   it('parses a PoE 1 currency stack', () => {

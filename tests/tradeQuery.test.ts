@@ -85,7 +85,7 @@ describe('buildTradeQuery — item price checks', () => {
   });
 
   it('uses category for currency and keeps stack size out of the query', () => {
-    const currency = parseItem(SAMPLE_ITEMS.poe2[2].text);
+    const currency = parseItem(SAMPLE_ITEMS.poe2[2].text, { game: 'poe2' });
     const query = buildTradeQuery(currency, [], { profile: 'quick', listingType: 'online' });
     expect(query.query.type).toBe('Divine Orb');
     expect(query.query.name).toBeUndefined();
@@ -197,11 +197,15 @@ Adds 2(1-4) to 70(63-82) Lightning Damage
     const typeFilters = (query.query.filters as any).type_filters.filters;
     expect(typeFilters.category.option).toBe('weapon.dagger');
     expect(typeFilters.rarity.option).toBe('rare');
-    // PoE 1 copies have no Item Class line and keep their exact base type.
+    // PoE 1 copies keep their exact base type even when Item Class is present.
     const poe1Ring = parseItem(SAMPLE_ITEMS.poe1[0].text);
     const poe1Query = buildTradeQuery(poe1Ring, [], { profile: 'quick' });
     expect(poe1Query.query.type).toBe('Sapphire Ring');
     expect((poe1Query.query.filters as any).type_filters.filters.category).toBeUndefined();
+    const classedPoe1Ring = parseItem(`Item Class: Rings\n${SAMPLE_ITEMS.poe1[0].text}`);
+    const classedQuery = buildTradeQuery(classedPoe1Ring, [], { profile: 'quick' });
+    expect(classedQuery.query.type).toBe('Sapphire Ring');
+    expect((classedQuery.query.filters as any).type_filters.filters.category).toBeUndefined();
   });
 
   it('never sends item quality in the lookup query or trade-site link', () => {

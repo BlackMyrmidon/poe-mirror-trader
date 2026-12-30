@@ -1,10 +1,13 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { GameId } from '../src/core/types';
 
 export interface GameWatcherState {
   gameActive: boolean;
   gameRunning: boolean;
+  /** Foreground game window, when it can be identified from its title. */
+  activeGame: GameId | null;
 }
 
 export interface GameWatcherOptions {
@@ -20,6 +23,12 @@ export interface GameWatcherService {
 const IS_GAME_TITLE = /Path of Exile/i;
 const IS_OUR_TITLE = /PoE Mirror Trader/i;
 const HELPER_NAME = 'poe-mirror-trader-watcher.exe';
+
+/** Identify the foreground game from its window title (PoE 1 vs PoE 2). */
+export function gameFromWindowTitle(title: string): GameId | null {
+  if (!IS_GAME_TITLE.test(title) || IS_OUR_TITLE.test(title)) return null;
+  return /Path of Exile\s*2\b/i.test(title) ? 'poe2' : 'poe1';
+}
 
 function resolveNativeHelper(): string | null {
   if (process.platform !== 'win32') return null;
@@ -56,8 +65,9 @@ export function createGameWatcher({ onChange, isQuitting }: GameWatcherOptions):
       const titles = Array.isArray(data.titles) ? data.titles : data.titles ? [data.titles] : [];
       const gameRunning = titles.some((t) => IS_GAME_TITLE.test(t) && !IS_OUR_TITLE.test(t));
       const fg = String(data.fg ?? '');
-      const gameActive = IS_GAME_TITLE.test(fg) && !IS_OUR_TITLE.test(fg);
-      onChange({ gameActive, gameRunning });
+      const activeGame = gameFromWindowTitle(fg);
+      const gameActive = activeGame !== null;
+      onChange({ gameActive, gameRunning, activeGame });
     } catch {
       // Ignore partial/non-JSON lines from the helper.
     }
@@ -183,7 +193,7 @@ while (Get-Process -Id ${parentPid} -ErrorAction SilentlyContinue) {
     if (stopped || proc) return;
     if (process.platform !== 'win32') {
       // Window-title APIs differ on Linux/macOS; keep hotkeys available there.
-      onChange({ gameActive: true, gameRunning: true });
+      onChange({ gameActive: true, gameRunning: true, activeGame: null });
       return;
     }
     const helperPath = resolveNativeHelper();

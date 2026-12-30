@@ -85,8 +85,7 @@ Rarity: Rare
 Doom Loop
 Sapphire Ring
 --------
-Requirements:
-Level: 65
+Requires: Level 65
 --------
 Item Level: 82
 --------
@@ -115,8 +114,7 @@ Rarity: Unique
 Headhunter
 Heavy Belt
 --------
-Requirements:
-Level: 50
+Requires: Level 50
 --------
 Item Level: 79
 --------

@@ -25,7 +25,7 @@ Live prices need an internet connection. Your settings and data stay on your PC.
 
 ## Quick start
 
-1. **Open PoE Mirror Trader** and choose your game and league in the top bar.
+1. **Open PoE Mirror Trader** and choose your game and league in the top bar. PoE 1 and PoE 2 switch automatically when you check an item from the other game.
 2. **Hover an item in Path of Exile and press `Ctrl + D`**. The overlay opens with the price check.
    - You can also copy an item with `Ctrl + C` and click **Paste clipboard**, or paste text into **Price Check → Edit text**. Use **Preview overlay** in the top bar to explore without launching the game.
 3. **Read the estimate and listings**. Use **Whisper** to message a seller, **Travel** for Instant Buyout (optional sign-in), or **Seller** to open the seller on the official trade site.

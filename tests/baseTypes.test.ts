@@ -153,7 +153,7 @@ describe('magic item base type resolution', () => {
   });
 
   it('rewrites a magic ring base type before building the trade query', () => {
-    const item = parseItem(MAGIC_RING_TEXT);
+    const item = parseItem(MAGIC_RING_TEXT, { game: 'poe2' });
     expect(item.baseType).toBe('Frosted Amethyst Ring of the Salamander');
     const resolved = withResolvedBaseType(item, baseTypes);
     expect(resolved.baseType).toBe('Amethyst Ring');
@@ -169,7 +169,7 @@ describe('magic item base type resolution', () => {
   it('leaves non-magic items and unmatched magic items unchanged', () => {
     const rare = parseItem(`Item Class: Rings\nRarity: Rare\nDoom Loop\nSapphire Ring\n--------\nItem Level: 82`);
     expect(withResolvedBaseType(rare, baseTypes)).toBe(rare);
-    const magic = parseItem(MAGIC_RING_TEXT);
+    const magic = parseItem(MAGIC_RING_TEXT, { game: 'poe2' });
     expect(withResolvedBaseType(magic, ['Some Other Base'])).toBe(magic);
     expect(withResolvedBaseType(magic, [])).toBe(magic);
   });

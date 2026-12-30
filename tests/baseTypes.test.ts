@@ -263,6 +263,9 @@ describe('magic item base type resolution', () => {
     expect(hatchet.category).toBe('armour');
     const resolved = withResolvedBaseType(hatchet, catalog);
     expect(resolved.baseType).toBe('Rusted Hatchet');
-    expect(buildTradeQuery(resolved, [], { profile: 'quick' }).query.type).toBe('Rusted Hatchet');
+    const query = buildTradeQuery(resolved, [], { profile: 'quick' });
+    expect(query.query.type).toBeUndefined();
+    expect((query.query.filters as any).type_filters.filters.category.option).toBe('weapon.oneaxe');
+    expect((query.query.filters as any).type_filters.filters.rarity.option).toBe('magic');
   });
 });

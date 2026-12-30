@@ -69,7 +69,7 @@ export function FiltersPanel({
           className="empty-state--compact"
           icon={<Search size={20} />}
           title="No modifier filters"
-          description="No modifier could be matched to the official trade stat table. The search still uses the item name, base type, rarity and item level."
+          description="No modifier could be matched to the official trade stat table. The search still uses the item name, base type/category, rarity and item level."
         />
       ) : (
         <div className="filter-list">

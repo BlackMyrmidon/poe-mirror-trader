@@ -37,7 +37,7 @@ Live prices need an internet connection. Your settings and data stay on your PC.
 
 ## What you can do
 
-- **Price Check:** paste or copy items, compare live listings, adjust seller/age/price filters and affix ranges, use optional DPS/defence filters, copy to Craft of Exile, look up Wiki/PoEDB pages and open trade searches. PoE 2 items search their general item class by default; implicits and PoE 1 enchantments start unticked so you choose whether to narrow the search.
+- **Price Check:** paste or copy items, compare live listings, adjust seller/age/price filters and affix ranges, use optional DPS/defence filters, copy to Craft of Exile, look up Wiki/PoEDB pages and open trade searches. Rare and Magic equipment searches its general item class by default in both games (for example any Rare Staff rather than one exact base type); uniques and crafting bases keep the exact item type. Implicits and PoE 1 enchantments start unticked so you choose whether to narrow the search.
 - **Leagues:** updates automatically on launch, game switch and focus. A new challenge league is selected when it launches; manually chosen Standard/Hardcore/Ruthless stays selected.
 - **Price History:** save past checks, star items, compare repeated checks and re-check with one click.
 - **Overlay:** price check, live alerts, trade actions and tools in a compact HUD. Use arrow keys to highlight a listing and Enter for its main action. After stopping a live watch, **Clear alerts** removes its alerts and stopped watch.

@@ -2095,12 +2095,14 @@ Item Level: 85
     stored: JSON.parse(localStorage.getItem('exileTrader.v1.game') || 'null'),
   }));
   const poe1Search = searches.at(-1)?.body;
+  const poe1Query = poe1Search?.query?.query;
   assert(
     poe1Switch.selected === 'PoE 1' &&
       poe1Switch.stored === 'poe1' &&
       poe1Search?.game === 'poe1' &&
-      poe1Search?.query?.query?.type === 'Sapphire Ring',
-    'a PoE 1 copy with an Item Class line auto-switches the workspace to PoE 1 and keeps the base-type query',
+      poe1Query?.type === undefined &&
+      poe1Query?.filters?.type_filters?.filters?.category?.option === 'accessory.ring',
+    'a PoE 1 copy with an Item Class line auto-switches to PoE 1 and searches the general Rings category',
   );
 
   assert(

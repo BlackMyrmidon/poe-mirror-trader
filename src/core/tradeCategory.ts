@@ -17,9 +17,10 @@ const CLASS_TRADE_CATEGORY: Record<GameId, Record<string, string>> = {
   poe1: {
     claws: 'weapon.claw',
     daggers: 'weapon.dagger',
+    'rune daggers': 'weapon.runedagger',
     wands: 'weapon.wand',
     'one hand swords': 'weapon.onesword',
-    'thrusting one hand swords': 'weapon.onesword',
+    'thrusting one hand swords': 'weapon.rapier',
     'one hand axes': 'weapon.oneaxe',
     'one hand maces': 'weapon.onemace',
     sceptres: 'weapon.sceptre',
@@ -40,7 +41,7 @@ const CLASS_TRADE_CATEGORY: Record<GameId, Record<string, string>> = {
     amulets: 'accessory.amulet',
     belts: 'accessory.belt',
     trinkets: 'accessory.trinket',
-    jewels: 'jewel',
+    jewels: 'jewel.base',
     'abyss jewels': 'jewel.abyss',
     'cluster jewels': 'jewel.cluster',
     'life flasks': 'flask',
@@ -191,7 +192,9 @@ function inferCategoryFromBaseType(game: GameId, baseType: string | undefined): 
   ) {
     return 'armour.chest';
   }
-  if (/\b(jewel|emerald|diamond|ruby|sapphire|timeless jewel)$/.test(b)) return 'jewel';
+  if (/\b(jewel|emerald|diamond|ruby|sapphire|timeless jewel)$/.test(b)) {
+    return game === 'poe1' ? 'jewel.base' : 'jewel';
+  }
   if (/\bflask$/.test(b)) return 'flask';
   if (/\btincture$/.test(b)) return 'tincture';
   if (/\bdagger$/.test(b) || /\b(knife|kris|dirk|shank)$/.test(b)) return 'weapon.dagger';

@@ -85,6 +85,35 @@ describe('trade category for the Instant Buyout Seller link', () => {
     expect(tradeRarityOption({ game: 'poe2', rarity: 'currency' })).toBeNull();
   });
 
+  it('maps PoE 1 item classes to the official PoE 1 trade categories', () => {
+    const cases: Array<[string, string]> = [
+      ['Rings', 'accessory.ring'],
+      ['Amulets', 'accessory.amulet'],
+      ['Belts', 'accessory.belt'],
+      ['Staves', 'weapon.staff'],
+      ['Warstaves', 'weapon.warstaff'],
+      ['Thrusting One Hand Swords', 'weapon.rapier'],
+      ['Rune Daggers', 'weapon.runedagger'],
+      ['Daggers', 'weapon.dagger'],
+      ['One Hand Axes', 'weapon.oneaxe'],
+      ['Helmets', 'armour.helmet'],
+      ['Body Armours', 'armour.chest'],
+      ['Gloves', 'armour.gloves'],
+      ['Boots', 'armour.boots'],
+      ['Shields', 'armour.shield'],
+      ['Quivers', 'armour.quiver'],
+      ['Jewels', 'jewel.base'],
+      ['Abyss Jewels', 'jewel.abyss'],
+      ['Cluster Jewels', 'jewel.cluster'],
+      ['Life Flasks', 'flask'],
+      ['Tinctures', 'tincture'],
+      ['Maps', 'map'],
+    ];
+    for (const [itemClass, expected] of cases) {
+      expect(tradeCategoryOption({ game: 'poe1', itemClass }), itemClass).toBe(expected);
+    }
+  });
+
   it('falls back safely for PoE 1 base types without an Item Class', () => {
     expect(tradeCategoryOption({ game: 'poe1', baseType: 'Amethyst Ring', category: 'accessory' })).toBe(
       'accessory.ring',
@@ -93,8 +122,9 @@ describe('trade category for the Instant Buyout Seller link', () => {
     expect(tradeCategoryOption({ game: 'poe1', baseType: 'Hubris Circlet', category: 'armour' })).toBe('armour.helmet');
     expect(tradeCategoryOption({ game: 'poe1', baseType: 'Rusted Hatchet', category: 'armour' })).toBe('weapon.oneaxe');
     expect(tradeCategoryOption({ game: 'poe1', baseType: 'Ornate Knife', category: 'weapon' })).toBe('weapon.dagger');
+    expect(tradeCategoryOption({ game: 'poe1', baseType: 'Cobalt Jewel', category: 'jewel' })).toBe('jewel.base');
     // Ambiguous one/two-handed base names stay at the broad weapon category.
-    expect(tradeCategoryOption({ game: 'poe1', baseType: 'Headman’s Sword', category: 'weapon' })).toBe('weapon');
+    expect(tradeCategoryOption({ game: 'poe1', baseType: "Headman's Sword", category: 'weapon' })).toBe('weapon');
     expect(tradeCategoryOption({ game: 'poe1', baseType: 'Mystery Thing', category: 'armour' })).toBe('armour');
   });
 

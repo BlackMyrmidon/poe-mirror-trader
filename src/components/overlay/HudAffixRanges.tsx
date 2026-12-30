@@ -98,7 +98,7 @@ export function HudAffixRanges({
 
       {!hasFilters ? (
         <div className="hud-affixes__empty">
-          No trade affixes matched this item. The search uses its name, base type and rarity only.
+          No trade affixes matched this item. The search uses its name, base type/category and rarity only.
         </div>
       ) : (
         <>

@@ -125,6 +125,9 @@ describe('PoE 1 advanced item copy', () => {
     const pdps = filters.find((filter) => filter.tradeFilterId === 'pdps');
     expect(pdps).toMatchObject({ derived: true, enabled: false, tradeGroup: 'weapon_filters' });
     expect(pdps?.value).toBeCloseTo(((55 + 165) / 2) * 1.15, 2);
+    const query = buildTradeQuery(item, filters, { profile: 'quick' });
+    expect(query.query.type).toBeUndefined();
+    expect((query.query.filters as any).type_filters.filters.category.option).toBe('weapon.staff');
   });
 
   it('leaves PoE 1 enchanted modifiers unchecked and out of trade queries in every profile', () => {

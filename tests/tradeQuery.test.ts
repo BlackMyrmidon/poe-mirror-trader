@@ -42,8 +42,10 @@ describe('buildTradeQuery — item price checks', () => {
     const poe1Item = parseItem(SAMPLE_ITEMS.poe1[0].text);
     const query = buildTradeQuery(poe1Item, [], { profile: 'crafting', listingType: 'online' });
     expect(query.query.stats[0].filters).toHaveLength(0);
+    expect(query.query.type).toBe('Sapphire Ring');
     const typeFilters = (query.query.filters as any).type_filters.filters;
     expect(typeFilters.rarity.option).toBe('nonunique');
+    expect(typeFilters.category).toBeUndefined();
     expect(typeFilters.ilvl.min).toBe(85);
     // Crafting base never forces corrupted=false.
     expect((query.query.filters as any).misc_filters).toBeUndefined();
@@ -167,7 +169,7 @@ describe('buildTradeQuery — item price checks', () => {
     expect(query.query.stats[0].filters).toEqual([{ id: 'explicit.stat_2886964002', value: { min: 44 } }]);
   });
 
-  it('uses the general Item Class category instead of the base type for PoE 2 equipment', () => {
+  it('uses the general Item Class category instead of the base type for equipment in both games', () => {
     const stormDagger = parseItem(`Item Class: Daggers
 Rarity: Rare
 Rapture Needle
@@ -197,15 +199,72 @@ Adds 2(1-4) to 70(63-82) Lightning Damage
     const typeFilters = (query.query.filters as any).type_filters.filters;
     expect(typeFilters.category.option).toBe('weapon.dagger');
     expect(typeFilters.rarity.option).toBe('rare');
-    // PoE 1 copies keep their exact base type even when Item Class is present.
+
     const poe1Ring = parseItem(SAMPLE_ITEMS.poe1[0].text);
     const poe1Query = buildTradeQuery(poe1Ring, [], { profile: 'quick' });
-    expect(poe1Query.query.type).toBe('Sapphire Ring');
-    expect((poe1Query.query.filters as any).type_filters.filters.category).toBeUndefined();
+    expect(poe1Query.query.type).toBeUndefined();
+    expect((poe1Query.query.filters as any).type_filters.filters.category.option).toBe('accessory.ring');
+
     const classedPoe1Ring = parseItem(`Item Class: Rings\n${SAMPLE_ITEMS.poe1[0].text}`);
     const classedQuery = buildTradeQuery(classedPoe1Ring, [], { profile: 'quick' });
-    expect(classedQuery.query.type).toBe('Sapphire Ring');
-    expect((classedQuery.query.filters as any).type_filters.filters.category).toBeUndefined();
+    expect(classedQuery.query.type).toBeUndefined();
+    expect((classedQuery.query.filters as any).type_filters.filters.category.option).toBe('accessory.ring');
+
+    const poe1Staff = parseItem(`Item Class: Staves
+Rarity: Rare
+Pandemonium Weaver
+Primordial Staff
+--------
+Staff
+Physical Damage: 55-165
+Critical Strike Chance: 8.00%
+Attacks per Second: 1.15
+--------
+Requirements:
+Level: 64
+Str: 121`);
+    const staffQuery = buildTradeQuery(poe1Staff, [], { profile: 'quick' });
+    expect(staffQuery.query.type).toBeUndefined();
+    expect((staffQuery.query.filters as any).type_filters.filters.category.option).toBe('weapon.staff');
+  });
+
+  it('keeps the base type for PoE 1 uniques, broad categories and ambiguous legacy copies', () => {
+    const unique = parseItem(SAMPLE_ITEMS.poe1[1].text);
+    const uniqueQuery = buildTradeQuery(unique, [], { profile: 'quick' });
+    expect(uniqueQuery.query.name).toBe('Headhunter');
+    expect(uniqueQuery.query.type).toBe('Leather Belt');
+    expect((uniqueQuery.query.filters as any).type_filters.filters.category).toBeUndefined();
+
+    const map = parseItem(`Item Class: Maps
+Rarity: Rare
+Strand
+Strand Map
+--------
+Map Tier: 16
+--------
+Item Level: 83
+--------
+{ Prefix Modifier "Overgrown" (Tier: 1) - Map }
+Area contains many Totems`);
+    const mapQuery = buildTradeQuery(map, [], { profile: 'quick' });
+    expect(mapQuery.query.type).toBe('Strand Map');
+    expect((mapQuery.query.filters as any).type_filters.filters.category).toBeUndefined();
+
+    const ambiguousLegacy = parseItem(`Rarity: Rare
+Doom Edge
+Headman's Sword
+--------
+One Handed Sword
+Physical Damage: 20-60
+Attacks per Second: 1.50
+--------
+Requirements:
+Level: 60
+Str: 113
+Dex: 113`);
+    const ambiguousQuery = buildTradeQuery(ambiguousLegacy, [], { profile: 'quick' });
+    expect(ambiguousQuery.query.type).toBe("Headman's Sword");
+    expect((ambiguousQuery.query.filters as any).type_filters.filters.category).toBeUndefined();
   });
 
   it('never sends item quality in the lookup query or trade-site link', () => {

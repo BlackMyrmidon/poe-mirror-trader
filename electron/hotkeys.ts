@@ -1,5 +1,6 @@
 import { clipboard, globalShortcut } from 'electron';
 import { uIOhook, UiohookKey } from 'uiohook-napi';
+import { waitForClipboardChange } from '../src/core/clipboardWait';
 import { isReservedHotkey } from '../src/core/hotkeys';
 
 export interface HostMacro {
@@ -155,9 +156,12 @@ export function createInputService(deps: InputDeps): InputService {
 
   async function copyHoveredItemText(): Promise<string> {
     return enqueue(async () => {
+      const baseline = await readClipboardSafe();
       await simulateCopyItem();
-      await sleep(180);
-      return readClipboardSafe();
+      // Wait for the game's asynchronous copy to replace the previous clipboard
+      // text instead of reading after a fixed delay (which could return the
+      // previously checked item when the game is busy).
+      return waitForClipboardChange(readClipboardSafe, baseline);
     });
   }
 

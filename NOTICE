@@ -9,6 +9,28 @@ API and format references
 - Grinding Gear Games' public game output and trade API documentation define
   the clipboard item-text format, trade stat names and trade endpoints used by
   PoE Mirror Trader. PoE Mirror Trader is an original implementation.
+- Localized trade-whisper patterns in src/core/whisper.ts are adapted from
+  SlimTrade (https://github.com/zmilla93/SlimTrade, MIT License, Copyright (c)
+  2020 zmilla93) and poe-price-tool (MIT License), with updated templates from
+  real trade-API whispers.
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+  IN THE SOFTWARE.
 
 Bundled open-source packages
 ----------------------------

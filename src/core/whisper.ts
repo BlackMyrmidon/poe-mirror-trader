@@ -46,60 +46,200 @@ export function currencyNameToId(name: string): string {
 }
 
 function parseAmount(value: string): number {
-  const n = Number(value.replace(/,/g, ''));
+  const raw = value.trim();
+  if (!raw) return 0;
+  let normalized = raw;
+  if (raw.includes(',') && raw.includes('.')) {
+    const lastComma = raw.lastIndexOf(',');
+    const lastDot = raw.lastIndexOf('.');
+    normalized = lastComma > lastDot ? raw.replace(/\./g, '').replace(',', '.') : raw.replace(/,/g, '');
+  } else if (raw.includes(',')) {
+    // English uses commas as thousands separators ("1,250"); most other
+    // locales use a comma as the decimal separator ("1,5").
+    normalized = /^\d{1,3}(,\d{3})+$/.test(raw) ? raw.replace(/,/g, '') : raw.replace(',', '.');
+  }
+  const n = Number(normalized);
   return Number.isFinite(n) ? n : 0;
 }
 
-function extractWhisper(line: string): string | null {
-  const idx = line.search(/@(From|To) /);
-  if (idx < 0) return null;
-  return line.slice(idx).trim();
+const FROM_MARKERS = ['from', 'von', 'de', 'от кого', '來自', '来自', '差出人', 'จาก', '보낸 사람'];
+const TO_MARKERS = ['to', 'an', 'à', 'para', 'кому', '向', '宛先', 'ถึง', '받는 사람'];
+const MARKER_DIRECTIONS = new Map<string, 'in' | 'out'>([
+  ...FROM_MARKERS.map((marker) => [marker, 'in'] as const),
+  ...TO_MARKERS.map((marker) => [marker, 'out'] as const),
+]);
+const WHISPER_MARKER_RE = new RegExp(
+  `@(${[...MARKER_DIRECTIONS.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map((marker) => marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|')})(?=\\s|<|$)`,
+  'i',
+);
+
+/** True when a Client.txt line has a whisper direction marker (any language). */
+export function looksLikeWhisperLine(line: string): boolean {
+  return WHISPER_MARKER_RE.test(line);
+}
+
+interface WhisperEnvelope {
+  direction: 'in' | 'out';
+  partner: string;
+  message: string;
+}
+
+function parseWhisperEnvelope(line: string): WhisperEnvelope | null {
+  const marker = WHISPER_MARKER_RE.exec(line);
+  if (!marker) return null;
+  const direction = MARKER_DIRECTIONS.get(marker[1].toLowerCase());
+  if (!direction) return null;
+  let rest = line.slice(marker.index + marker[0].length).trimStart();
+  // Optional guild tags such as "<Guild> Player: message".
+  for (let i = 0; i < 3; i++) {
+    const tag = rest.match(/^<[^>]*>\s*/);
+    if (!tag) break;
+    rest = rest.slice(tag[0].length);
+  }
+  const body = rest.match(/^([\s\S]*?):\s*([\s\S]*)$/);
+  if (!body) return null;
+  const partner = body[1].trim();
+  if (!partner) return null;
+  return { direction, partner, message: body[2].trim() };
+}
+
+interface TradeMessageFields {
+  item: string;
+  priceAmount: number;
+  priceCurrency: string;
+  league?: string;
+}
+
+interface TradeWhisperPattern {
+  re: RegExp;
+  bulk?: boolean;
+}
+
+/**
+ * Trade-site direct-whisper templates for all supported PoE client languages
+ * (English, German, French, Spanish, Portuguese, Russian, Thai, Traditional /
+ * Simplified Chinese, Korean, Japanese). The patterns are adapted from
+ * SlimTrade's LangRegex.java (MIT, Copyright (c) 2020 zmilla93) and
+ * poe-price-tool's whisper.mjs, with updated wording from real trade-API
+ * whispers (for example Spanish "listado por" and Korean/Japanese forms).
+ */
+const TRADE_WHISPER_PATTERNS: TradeWhisperPattern[] = [
+  // English single item.
+  {
+    re: /^(?:Hi|Hello|Hey),?\s+(?:I would like to buy|I'd like to buy|I want to buy|can I buy) your (?<name>.+?)(?: listed)? for (?<price>[\d.,]+) (?<currency>.+?) in (?<league>.+?)(?: \(stash tab \\?"[^"]*\\?"; position: left \d+, top \d+\))?\.?$/i,
+  },
+  // German single item.
+  {
+    re: /^Hi, ich möchte '(?<name>.+?)' zum angebotenen Preis von (?<price>\d+(?:[.,]\d+)?) (?<currency>.+?) in der '?(?<league>.+?)'?-Liga kaufen(?: \(Truhenfach \\?"[^"]*\\?"; Position: \d+ von links, \d+ von oben\))?\.?$/s,
+  },
+  // French single item.
+  {
+    re: /^Bonjour, je souhaiterais t'acheter (?<name>.+?) pour (?<price>\d+(?:[.,]\d+)?) (?<currency>.+?) dans la ligue (?<league>.+?)(?: \(onglet de réserve \\?"[^"]*\\?" ; \d+e en partant de la gauche, \d+e en partant du haut\))?\.?$/s,
+  },
+  // Spanish single item.
+  {
+    re: /^Hola, quisiera comprar tu (?<name>.+?) listado por (?<price>\d+(?:[.,]\d+)?) (?<currency>.+?) en (?<league>.+?)(?: \(pestaña de alijo \\?"[^"]*\\?"; posición: izquierda\s*\d+, arriba \d+\))?\.?$/s,
+  },
+  // Portuguese single item.
+  {
+    re: /^Olá, eu gostaria de comprar o seu item (?<name>.+?) listado por (?<price>\d+(?:[.,]\d+)?) (?<currency>.+?) na (?<league>.+?)(?: \(aba do baú: \\?"[^"]*\\?"; posição: esquerda \d+, topo \d+\))?\.?$/s,
+  },
+  // Russian single item.
+  {
+    re: /^Здравствуйте, хочу купить у вас (?<name>.+?) за (?<price>\d+(?:[.,]\d+)?) (?<currency>.+?) в лиге (?<league>.+?)(?: \(секция \\?"[^"]*\\?"; позиция: \d+ столбец, \d+ ряд\))?\.?$/s,
+  },
+  // Korean single item (price first / league-second form).
+  {
+    re: /^안녕하세요,\s*(?<price>\d+(?:[.,]\d+)?)\s+(?<currency>.+?)(?:\(으\))?로 올려놓은 (?<league>.+?) 리그의 (?<name>.+?)(?:\(을\))?를 구매하고 싶습니다\s*\(보관함 탭 \\?"[^"]*\\?"\s*,\s*위치: 왼쪽 \d+,\s*상단 \d+\)\.?$/s,
+  },
+  // Korean single item (league/stash first form).
+  {
+    re: /^안녕하세요,\s*(?<league>.+?)\(보관함 탭 \\?"[^"]*\\?"\s*,\s*위치: 왼쪽 \d+,\s*상단 \d+\)에\s*(?<price>\d+(?:[.,]\d+)?)\s+(?<currency>.+?)(?:\(으\))?로 올려놓은\s*(?<name>.+?)(?:\(을\))?를 구매하고 싶습니다\.?$/s,
+  },
+  // Japanese single item.
+  {
+    re: /^こんにちは、\s*(?<league>.+?)\s*リーグで\s*(?<price>\d+(?:[.,]\d+)?)\s+(?<currency>.+?)\s*で売っている、あなたの\s*(?<name>.+?)\s*を購入したいです\s*\(スタッシュタブ \\?"[^"]*\\?";\s*位置: 左から \d+,\s*上から \d+\)\.?$/s,
+  },
+  // Chinese (Traditional and Simplified) single item.
+  {
+    re: /^你好[，,]\s*我想[購购][買买]\s*(?<name>.+?)\s*[標标][價价]\s*(?<price>\d+(?:[.,]\d+)?)\s+(?<currency>.+?)\s*在\s*(?<league>.+?)\s*\([倉仓][庫库][頁页]\s*\\?"[^"]*\\?"\s*;\s*位置:\s*左\s*\d+,\s*上\s*\d+\)\.?$/s,
+  },
+  // Thai single item.
+  {
+    re: /^สวัสดี,?\s*เราต้องการจะ[ชซ]ื้อของคุณ\s*(?<name>.+?)\s*ใน\s*ราคา\s*(?<price>\d+(?:[.,]\d+)?)\s+(?<currency>.+?)\s*ใน\s*(?<league>.+?)\s*\(stash tab\s*\\?"[^"]*\\?";\s*ตำแหน่ง:\s*ซ้าย\s*\d+,\s*บน\s*\d+\)\.?$/s,
+  },
+  // English bulk exchange.
+  {
+    bulk: true,
+    re: /^(?:Hi|Hello|Hey),?\s+(?:I'd like to buy|I would like to buy) your (?<qty>[\d.,]+) (?<name>.+?) for my (?<price>[\d.,]+) (?<currency>.+?) in (?<league>.+?)\.?$/i,
+  },
+  // German bulk exchange.
+  {
+    bulk: true,
+    re: /^Hi, ich möchte '(?<qty>\d+(?:[.,]\d+)?) (?<name>.+?)' zum angebotenen Preis von '?(?<price>\d+(?:[.,]\d+)?) (?<currency>.+?)'? in der '?(?<league>.+?)'?-Liga kaufen\.?$/s,
+  },
+  // French bulk exchange.
+  {
+    bulk: true,
+    re: /^Bonjour, je voudrais t'acheter (?<qty>\d+(?:[.,]\d+)?) (?<name>.+?) contre (?<price>\d+(?:[.,]\d+)?) (?<currency>.+?) dans la ligue (?<league>.+?)\.?$/s,
+  },
+  // Spanish bulk exchange.
+  {
+    bulk: true,
+    re: /^Hola, me gustaría comprar tu\(s\) (?<qty>\d+(?:[.,]\d+)?) (?<name>.+?) por mi (?<price>\d+(?:[.,]\d+)?) (?<currency>.+?) en (?<league>.+?)\.?$/s,
+  },
+  // Portuguese bulk exchange.
+  {
+    bulk: true,
+    re: /^Olá, eu gostaria de comprar seu\(s\) (?<qty>\d+(?:[.,]\d+)?) (?<name>.+?) pelo\(s\) meu\(s\) (?<price>\d+(?:[.,]\d+)?) (?<currency>.+?) na (?<league>.+?)\.?$/s,
+  },
+  // Russian bulk exchange.
+  {
+    bulk: true,
+    re: /^Здравствуйте, хочу купить у вас (?<qty>\d+(?:[.,]\d+)?) (?<name>.+?) за (?<price>\d+(?:[.,]\d+)?) (?<currency>.+?) в лиге (?<league>.+?)\.?$/s,
+  },
+  // Korean bulk exchange.
+  {
+    bulk: true,
+    re: /^안녕하세요,\s*(?<league>.+?)에 올려놓은\s*(?<qty>\d+(?:[.,]\d+)?) (?<name>.+?)\s*(?:\(을\))?를 제 (?<price>\d+(?:[.,]\d+)?) (?<currency>.+?)\s*(?:\(으\))?로 구매하고 싶습니다\.?$/s,
+  },
+  // Thai bulk exchange.
+  {
+    bulk: true,
+    re: /^สวัสดี\s+เรามีความต้องการจะ[ชซ]ื้อ\s+(?<qty>\d+(?:[.,]\d+)?) (?<name>.+?) ของคุณ ฉันมี (?<price>\d+(?:[.,]\d+)?) (?<currency>.+?) ใน (?<league>.+?)\.?$/s,
+  },
+];
+
+function parseTradeMessage(message: string): TradeMessageFields | null {
+  for (const pattern of TRADE_WHISPER_PATTERNS) {
+    const match = pattern.re.exec(message);
+    const groups = match?.groups;
+    if (!groups) continue;
+    const amount = parseAmount(groups.price ?? '');
+    if (!Number.isFinite(amount)) continue;
+    const item = `${groups.qty ? `${groups.qty.trim()} ` : ''}${(groups.name ?? '').trim()}`.trim();
+    if (!item) continue;
+    const league = groups.league?.trim().replace(/\.$/, '');
+    return {
+      item,
+      priceAmount: amount,
+      priceCurrency: currencyNameToId(groups.currency ?? ''),
+      ...(league ? { league } : {}),
+    };
+  }
+  return null;
 }
 
 /** Parse a Client.txt / chat line containing a whisper. */
 export function parseWhisperLine(line: string): ParsedWhisper | null {
-  const text = extractWhisper(line);
-  if (!text) return null;
-  const generic = text.match(/^@(From|To) ([^:]+):\s*(.*)$/);
-  if (!generic) return null;
-  const direction = generic[1] === 'From' ? 'in' : 'out';
-  const partner = generic[2].trim();
-  const message = generic[3].trim();
-  const base: ParsedWhisper = { direction, partner, message };
-
-  // Standard trade whisper:
-  // "Hi, I would like to buy your Item listed for 10 divine in League (stash tab ...)".
-  let m = message.match(
-    /^(?:Hi|Hello|Hey),? (?:I would like to buy|I'd like to buy|I want to buy|can I buy) your (.+?)(?: listed)? for ([\d.,]+) ([\w'’\- ]+?) in (.+?)(?: \(stash tab "[^"]*"; position: left \d+, top \d+\))?\.?$/i,
-  );
-  if (m) {
-    const stashIdx = m[4].indexOf(' (stash tab');
-    const league = stashIdx >= 0 ? m[4].slice(0, stashIdx) : m[4];
-    return {
-      ...base,
-      item: m[1].trim(),
-      priceAmount: parseAmount(m[2]),
-      priceCurrency: currencyNameToId(m[3]),
-      league: league.trim(),
-    };
-  }
-
-  // Bulk exchange whisper:
-  // "Hi, I'd like to buy your 190 Chaos Orb for my 10 Divine Orb in League".
-  m = message.match(
-    /^(?:Hi|Hello|Hey),? (?:I'd like to buy|I would like to buy) your ([\d.,]+) (.+?) for my ([\d.,]+) (.+?) in (.+?)\.?$/i,
-  );
-  if (m) {
-    return {
-      ...base,
-      item: `${parseAmount(m[1])} ${m[2].replace(/\s+orbs?$/i, ' Orb')}`,
-      priceAmount: parseAmount(m[3]),
-      priceCurrency: currencyNameToId(m[4]),
-      league: m[5].trim(),
-    };
-  }
-
-  return base;
+  const envelope = parseWhisperEnvelope(line);
+  if (!envelope) return null;
+  const base: ParsedWhisper = { ...envelope };
+  const trade = parseTradeMessage(envelope.message);
+  return trade ? { ...base, ...trade } : base;
 }
 
 export function offerFromWhisper(

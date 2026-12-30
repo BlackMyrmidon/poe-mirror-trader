@@ -25,7 +25,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (193 tests)
+# Unit tests (196 tests)
 npm test
 
 # Optional formatting check (Prettier)
@@ -251,7 +251,7 @@ scripts/         esbuild scripts, native helper build, dev Electron launcher, ic
 ## Testing & CI
 
 ```bash
-npm test          # 193 unit tests, no network required
+npm test          # 196 unit tests, no network required
 npm run typecheck
 npm run format:check
 
@@ -259,7 +259,7 @@ npm run build            # required first: E2E suites run the built app
 npm run test:e2e         # mocked browser UI (156 assertions)
 npm run test:e2e:electron # desktop shell (31 assertions)
 npm run test:e2e:all     # both suites
-npm run ci               # format check + typecheck + 193 unit tests + build + mocked browser E2E
+npm run ci               # format check + typecheck + 196 unit tests + build + mocked browser E2E
 ```
 
 - `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes; deterministic and offline-safe. Uses Edge/Chrome locally or Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).
@@ -278,6 +278,6 @@ Honest scope notes:
 - **Service Board** is not included.
 - **Live Watch uses 15-second polling** rather than the private trade-site WebSocket.
 - **PoE 2 has no public stash API**, so Stash Tracker relies on Price Check / manual entries / sample stash.
-- **Localization** is English-only in 1.0.0.
+- **Localization:** the app UI and item-copy/stat parser are English-only. Incoming and outgoing in-person trade whispers (including official trade-site Direct Whisper templates) are parsed in all supported PoE client languages, so the Trade Tracker and trade requests overlay work for buyers using English, German, French, Spanish, Portuguese, Russian, Thai, Traditional/Simplified Chinese, Korean or Japanese clients.
 - **Windows builds are currently unsigned**; Windows SmartScreen may warn on first launch.
-- Planned: multi-language item parser, saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional private-league account features, OCR/screenshot scanners.
+- Planned: multi-language item copy parser, saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional private-league account features, OCR/screenshot scanners.

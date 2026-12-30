@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { GameId } from '../src/core/types';
+import { looksLikeWhisperLine } from '../src/core/whisper';
 
 export interface LogWatcherOptions {
   clientLogPath?: string;
@@ -273,7 +274,7 @@ export class ClientLogWatcher {
         for (const rawLine of lines) {
           const line = rawLine.trim();
           if (!line) continue;
-          if (line.includes('@From ') || line.includes('@To ')) {
+          if (looksLikeWhisperLine(line)) {
             this.onWhisper(line, file.game);
           }
         }

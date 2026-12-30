@@ -75,7 +75,7 @@ function ActionIcon({ id }: { id: TradeRequestActionId }) {
 
 export function TradeOverlayView() {
   const app = useApp();
-  const { pushToast } = useToast();
+  const { pushToast, toasts } = useToast();
   const bridge = desktop();
   const [allOffers, setAllOffers] = useState<TradeOffer[]>(() => loadOffers());
   const [pending, setPending] = useState<string | null>(null);
@@ -92,7 +92,7 @@ export function TradeOverlayView() {
   // Active incoming/outgoing requests always expand the overlay. Once none
   // remain (completed, declined, dismissed, cleared or expired), return to the
   // user's saved Dot/Full toggle state (Auto behaves like Dot when idle).
-  const isDot = activeCount === 0 && displaySetting !== 'full';
+  const isDot = activeCount === 0 && displaySetting !== 'full' && toasts.length === 0;
   // When the full overlay is unfocused and empty, fade almost completely out of the way.
   const effectiveOpacity = !windowFocused && offers.length === 0 ? Math.min(opacity, 0.15) : opacity;
 
@@ -170,8 +170,9 @@ export function TradeOverlayView() {
     if (!el) return;
     const resize = () => {
       // The stack contains the card plus any action notification below it, so
-      // the native window grows/shrinks to keep both fully visible.
-      const height = Math.ceil(el.getBoundingClientRect().height) + 16;
+      // the native window grows/shrinks to keep both fully visible (8px top
+      // padding + 1px bottom padding).
+      const height = Math.ceil(el.getBoundingClientRect().height) + 9;
       void bridge.resizeTradeOverlay?.(TRADE_OVERLAY_WINDOW_WIDTH, height).catch(() => undefined);
     };
     resize();
@@ -240,6 +241,18 @@ export function TradeOverlayView() {
           note: `Buyer: ${offer.buyer}`,
         });
         pushToast(`Sale recorded: ${offer.item}.`, 'success', 'Marked sold');
+      } else if (actionId === 'complete' && offer.direction === 'out') {
+        // Completing a purchase also sends the customizable Thank seller
+        // message. Do not set thankedAt: the Completed state keeps its manual
+        // Thank seller / Dismiss buttons untouched.
+        const patch = tradeActionPatch(offer, actionId) ?? { status: 'completed', completedAt: Date.now() };
+        updateOffer(offer.id, patch);
+        setAllOffers(loadOffers());
+        const thank = tradeActionCommand(offer, 'thank', app.settings.tradeMessageTemplates);
+        const result = thank ? await sendToGame(thank) : 'failed';
+        if (result === 'sent') pushToast('Marked as bought and thanked the seller.', 'success');
+        else if (result === 'copied') pushToast('Marked as bought. Thank-you copied - paste it in game chat.', 'info');
+        else pushToast('Marked as bought.', 'success');
       } else {
         const patch = tradeActionPatch(offer, actionId);
         if (patch) updateOffer(offer.id, patch);
@@ -399,7 +412,18 @@ export function TradeOverlayView() {
                         {offerStatusLabel(offer)}
                       </span>
                       <span>{timeAgo(offer.receivedAt)}</span>
-                      {offer.stillInterestedAt && <span>asked {timeAgo(offer.stillInterestedAt)}</span>}
+                      {offer.stillInterestedAt &&
+                        (incoming ? (
+                          <span>
+                            asked if still interested in {offer.item} for{' '}
+                            {formatPrice(offer.priceAmount, offer.priceCurrency)} - {timeAgo(offer.stillInterestedAt)}
+                          </span>
+                        ) : (
+                          <span>
+                            asked if {offer.item} for {formatPrice(offer.priceAmount, offer.priceCurrency)} is still
+                            available - {timeAgo(offer.stillInterestedAt)}
+                          </span>
+                        ))}
                       {offer.thankedAt && <span>thanked</span>}
                     </div>
                     <div className="trade-request__actions">

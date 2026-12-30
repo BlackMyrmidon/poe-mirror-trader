@@ -22,10 +22,11 @@ import {
   displayOptionsFor,
   formatAmount,
   formatDateTime,
+  formatPrice,
   primaryToCurrency,
   shortCurrency,
 } from '../core/format';
-import { offerStatusLabel } from '../core/tradeActions';
+import { offerStatusLabel, sampleGenerationBlocked, tradeActionCommand } from '../core/tradeActions';
 import type { GameId, SaleEntry, TradeOffer } from '../core/types';
 import { parseWhisperLine, offerFromWhisper } from '../core/whisper';
 import { copyText, playAlertTone, sendToGame } from '../lib/clipboard';
@@ -46,19 +47,66 @@ import { useToast } from '../state/ToastContext';
 
 const DEMO_WHISPERS: Record<GameId, string[]> = {
   poe2: [
-    '@From Kayn_Buyer: Hi, I would like to buy your Headhunter Heavy Belt listed for 280 divine in Conquerors of Wraeclast (stash tab "sales"; position: left 7, top 7)',
-    '@To SellerZephyr: Hi, I would like to buy your Wraithwail Crossbow listed for 15 exalted in Conquerors of Wraeclast',
-    '@From VaalCollector: Hi, I would like to buy your Doom Loop Sapphire Ring listed for 12 divine in Conquerors of Wraeclast (stash tab "rings"; position: left 3, top 2)',
-    '@To ExileMerchant: Hi, I would like to buy your Sinister Collar Amulet listed for 9 divine in Conquerors of Wraeclast',
-    "@From TradeEnjoyer: Hi, I'd like to buy your 190 Chaos Orb for my 10 Divine Orb in Conquerors of Wraeclast",
-    "@To BulkSeller: Hi, I'd like to buy your 10 Divine Orb for my 190 Chaos Orb in Conquerors of Wraeclast",
+    '@From PMT_Kayn_User: Hi, I would like to buy your Headhunter Heavy Belt listed for 280 divine in Conquerors of Wraeclast (stash tab "sales"; position: left 7, top 7)',
+    '@To PMT_Zephyr_User: Hi, I would like to buy your Wraithwail Crossbow listed for 15 exalted in Conquerors of Wraeclast',
+    '@From PMT_Vaal_User: Hi, I would like to buy your Doom Loop Sapphire Ring listed for 12 divine in Conquerors of Wraeclast (stash tab "rings"; position: left 3, top 2)',
+    '@To PMT_Exile_User: Hi, I would like to buy your Sinister Collar Amulet listed for 9 divine in Conquerors of Wraeclast',
+    "@From PMT_Trade_User: Hi, I'd like to buy your 190 Chaos Orb for my 10 Divine Orb in Conquerors of Wraeclast",
+    "@To PMT_BulkSeller_User: Hi, I'd like to buy your 10 Divine Orb for my 190 Chaos Orb in Conquerors of Wraeclast",
   ],
   poe1: [
-    '@From WraeclastFan: Hi, I would like to buy your Headhunter Leather Belt listed for 180 divine in Covens (stash tab "uniques"; position: left 2, top 4)',
-    '@To CovensSeller: Hi, I would like to buy your Headhunter Leather Belt listed for 175 divine in Covens',
-    '@From MagebloodSeeker: Hi, I would like to buy your Doom Loop Opal Ring listed for 8 divine in Covens (stash tab "dump"; position: left 5, top 1)',
-    '@To ExileMerchant: Hi, I would like to buy your Stygian Vise listed for 4 divine in Covens',
-    "@From BulkBuyer: Hi, I'd like to buy your 190 Chaos Orb for my 10 Divine Orb in Covens",
+    '@From PMT_Wraeclast_User: Hi, I would like to buy your Headhunter Leather Belt listed for 180 divine in Covens (stash tab "uniques"; position: left 2, top 4)',
+    '@To PMT_Covens_User: Hi, I would like to buy your Headhunter Leather Belt listed for 175 divine in Covens',
+    '@From PMT_Mageblood_User: Hi, I would like to buy your Doom Loop Opal Ring listed for 8 divine in Covens (stash tab "dump"; position: left 5, top 1)',
+    '@To PMT_Exile_User: Hi, I would like to buy your Stygian Vise listed for 4 divine in Covens',
+    "@From PMT_BulkBuyer_User: Hi, I'd like to buy your 190 Chaos Orb for my 10 Divine Orb in Covens",
+  ],
+};
+
+/** Completed sale/purchase samples added after the active sample whispers. */
+const DEMO_COMPLETED_OFFERS: Record<
+  GameId,
+  Array<Pick<TradeOffer, 'direction' | 'buyer' | 'item' | 'priceAmount' | 'priceCurrency' | 'message'>>
+> = {
+  poe2: [
+    {
+      direction: 'in',
+      buyer: 'PMT_SampleBuyer_User',
+      item: 'Headhunter Heavy Belt',
+      priceAmount: 280,
+      priceCurrency: 'divine',
+      message:
+        '@From PMT_SampleBuyer_User: Hi, I would like to buy your Headhunter Heavy Belt listed for 280 divine in Conquerors of Wraeclast',
+    },
+    {
+      direction: 'out',
+      buyer: 'PMT_SampleSeller_User',
+      item: 'Wraithwail Crossbow',
+      priceAmount: 15,
+      priceCurrency: 'exalted',
+      message:
+        '@To PMT_SampleSeller_User: Hi, I would like to buy your Wraithwail Crossbow listed for 15 exalted in Conquerors of Wraeclast',
+    },
+  ],
+  poe1: [
+    {
+      direction: 'in',
+      buyer: 'PMT_SampleBuyer_User',
+      item: 'Headhunter Leather Belt',
+      priceAmount: 180,
+      priceCurrency: 'divine',
+      message:
+        '@From PMT_SampleBuyer_User: Hi, I would like to buy your Headhunter Leather Belt listed for 180 divine in Covens',
+    },
+    {
+      direction: 'out',
+      buyer: 'PMT_SampleSeller_User',
+      item: 'Headhunter Leather Belt',
+      priceAmount: 175,
+      priceCurrency: 'divine',
+      message:
+        '@To PMT_SampleSeller_User: Hi, I would like to buy your Headhunter Leather Belt listed for 175 divine in Covens',
+    },
   ],
 };
 
@@ -74,7 +122,6 @@ export function TrackerView() {
   const [showPaste, setShowPaste] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [showSale, setShowSale] = useState(false);
-  const demoCounter = useRef(0);
   const [costDrafts, setCostDrafts] = useState<Record<string, string>>({});
 
   const displayCurrency = app.displayCurrencyFor(game);
@@ -221,11 +268,15 @@ export function TrackerView() {
     return offer.costPrimary ?? 0;
   }
 
-  function completeOffer(offer: TradeOffer) {
+  async function completeOffer(offer: TradeOffer) {
     if (offer.direction === 'out') {
       updateOffer(offer.id, { status: 'completed', completedAt: Date.now() });
       refresh();
-      pushToast('Marked as bought.', 'success');
+      const thank = tradeActionCommand(offer, 'thank', app.settings.tradeMessageTemplates);
+      const res = thank ? await sendToGame(thank) : 'failed';
+      if (res === 'sent') pushToast('Marked as bought and thanked the seller.', 'success');
+      else if (res === 'copied') pushToast('Marked as bought. Thank-you copied - paste it in game chat.', 'info');
+      else pushToast('Marked as bought.', 'success');
       return;
     }
     const revenue = offerPrimary(offer);
@@ -249,12 +300,52 @@ export function TrackerView() {
     pushToast(`Sale recorded: ${offer.item}.`, 'success', 'Marked as sold');
   }
 
+  const sampleLimit = DEMO_WHISPERS[game].length + DEMO_COMPLETED_OFFERS[game].length;
+  const sampleBlock = sampleGenerationBlocked(offers, sampleLimit, game);
+  const simulateDisabled = sampleBlock !== null;
+  const simulateTitle =
+    sampleBlock === 'real-active'
+      ? 'Simulate whisper is unavailable while you have real active trade requests'
+      : sampleBlock === 'sample-limit'
+        ? `Sample limit reached (${sampleLimit} simulated messages for this game)`
+        : 'Add a realistic test whisper to try the pipeline';
+
   function simulateWhisper() {
+    const liveOffers = loadOffers();
+    const blocked = sampleGenerationBlocked(liveOffers, sampleLimit, game);
+    if (blocked) {
+      refresh();
+      if (blocked === 'real-active') {
+        pushToast('Simulate whisper is disabled while you have real active trade requests.', 'info');
+      } else {
+        pushToast(`Sample limit reached (${sampleLimit} simulated messages for this game).`, 'info');
+      }
+      return;
+    }
     const list = DEMO_WHISPERS[game];
-    const line = list[demoCounter.current % list.length];
-    demoCounter.current++;
-    intakeLineRef.current(line, game, true);
-    if (tab !== 'active') setTab('active');
+    const index = liveOffers.filter((offer) => offer.sample && offer.game === game).length;
+    if (index < list.length) {
+      intakeLineRef.current(list[index], game, true);
+      if (tab !== 'active') setTab('active');
+      return;
+    }
+    const completedSamples = DEMO_COMPLETED_OFFERS[game];
+    const sample = completedSamples[index - list.length];
+    if (!sample) return;
+    const now = Date.now();
+    addOffer({
+      ...sample,
+      game,
+      league: app.leagueFor(game),
+      receivedAt: now,
+      status: 'completed',
+      completedAt: now,
+      source: 'log',
+      sample: true,
+    });
+    refresh();
+    setTab('history');
+    pushToast(`${sample.buyer}: ${sample.item} - completed sample`, 'success', 'Sample completed sale');
   }
 
   function pasteWhisper() {
@@ -391,7 +482,8 @@ export function TrackerView() {
                 type="button"
                 className="btn btn--outline btn--sm"
                 onClick={simulateWhisper}
-                title="Add a realistic test whisper to try the pipeline"
+                disabled={simulateDisabled}
+                title={simulateTitle}
               >
                 <FlaskConical size={14} /> Simulate whisper
               </button>
@@ -480,7 +572,13 @@ export function TrackerView() {
                   : 'Trade activity for this league will show up here.'
               }
             >
-              <button type="button" className="btn btn--gold btn--sm" onClick={simulateWhisper}>
+              <button
+                type="button"
+                className="btn btn--gold btn--sm"
+                onClick={simulateWhisper}
+                disabled={simulateDisabled}
+                title={simulateTitle}
+              >
                 <FlaskConical size={14} /> Try a sample whisper
               </button>
             </EmptyState>
@@ -542,6 +640,14 @@ export function TrackerView() {
                         <div className="offer-card__message" title={offer.message}>
                           {offer.message}
                         </div>
+                        {offer.stillInterestedAt && (
+                          <div className="offer-card__still">
+                            {isIncoming
+                              ? `Asked if still interested in ${offer.item} for ${formatPrice(offer.priceAmount, offer.priceCurrency)}`
+                              : `Asked if ${offer.item} for ${formatPrice(offer.priceAmount, offer.priceCurrency)} is still available`}{' '}
+                            - {formatDateTime(offer.stillInterestedAt)}
+                          </div>
+                        )}
                       </div>
                       <div className="offer-card__price">
                         <div className="offer-card__price-main">
@@ -625,12 +731,20 @@ export function TrackerView() {
                         </>
                       )}
                       {offer.status === 'trading' && isIncoming && (
-                        <button type="button" className="btn btn--gold btn--sm" onClick={() => completeOffer(offer)}>
+                        <button
+                          type="button"
+                          className="btn btn--gold btn--sm"
+                          onClick={() => void completeOffer(offer)}
+                        >
                           <CheckCircle2 size={13} /> Mark sold
                         </button>
                       )}
                       {offer.status === 'trading' && !isIncoming && (
-                        <button type="button" className="btn btn--gold btn--sm" onClick={() => completeOffer(offer)}>
+                        <button
+                          type="button"
+                          className="btn btn--gold btn--sm"
+                          onClick={() => void completeOffer(offer)}
+                        >
                           <CheckCircle2 size={13} /> Mark bought
                         </button>
                       )}
@@ -640,7 +754,7 @@ export function TrackerView() {
                             <button
                               type="button"
                               className="btn btn--ghost btn--sm"
-                              onClick={() => completeOffer(offer)}
+                              onClick={() => void completeOffer(offer)}
                               title="Skip the pipeline and record the sale now"
                             >
                               <CheckCircle2 size={13} /> Sold

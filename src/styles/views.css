@@ -2221,6 +2221,14 @@
   white-space: nowrap;
 }
 
+.offer-card__still {
+  margin-top: 4px;
+  font-size: 0.68rem;
+  color: var(--gold-2);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
 .offer-card__price {
   flex: none;
   text-align: right;

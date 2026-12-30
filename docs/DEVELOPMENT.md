@@ -25,7 +25,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (197 tests)
+# Unit tests (199 tests)
 npm test
 
 # Optional formatting check (Prettier)
@@ -251,15 +251,15 @@ scripts/         esbuild scripts, native helper build, dev Electron launcher, ic
 ## Testing & CI
 
 ```bash
-npm test          # 197 unit tests, no network required
+npm test          # 199 unit tests, no network required
 npm run typecheck
 npm run format:check
 
 npm run build            # required first: E2E suites run the built app
-npm run test:e2e         # mocked browser UI (156 assertions)
+npm run test:e2e         # mocked browser UI (160 assertions)
 npm run test:e2e:electron # desktop shell (31 assertions)
 npm run test:e2e:all     # both suites
-npm run ci               # format check + typecheck + 197 unit tests + build + mocked browser E2E
+npm run ci               # format check + typecheck + 199 unit tests + build + mocked browser E2E
 ```
 
 - `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes; deterministic and offline-safe. Uses Edge/Chrome locally or Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).

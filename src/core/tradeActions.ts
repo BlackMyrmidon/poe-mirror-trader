@@ -38,6 +38,32 @@ export const TRADE_REQUEST_STALE_MS = 5 * 60 * 1000;
 export const TRADE_REQUEST_LATEST_STALE_MS = 10 * 60 * 1000;
 /** Any visible request older than this is automatically dismissed from the overlay. */
 export const TRADE_REQUEST_AUTO_DISMISS_MS = 20 * 60 * 1000;
+/** Completed purchases (outgoing, Mark bought) are dismissed from the overlay after 2 minutes. */
+export const OUTGOING_COMPLETE_AUTO_DISMISS_MS = 2 * 60 * 1000;
+/** Maximum number of simulated sample offers that can be generated. */
+export const DEMO_SAMPLE_LIMIT = 8;
+
+/** True for offers still in the active trade pipeline. */
+export function isActiveOfferStatus(status: TradeOffer['status']): boolean {
+  return status === 'new' || status === 'invited' || status === 'trading';
+}
+
+/**
+ * Why sample generation is currently unavailable. Real active trade requests
+ * always win over sample generation; otherwise the sample cap applies (per
+ * game when `game` is provided, so every unique sample message can appear
+ * once).
+ */
+export function sampleGenerationBlocked(
+  offers: TradeOffer[],
+  limit = DEMO_SAMPLE_LIMIT,
+  game?: TradeOffer['game'],
+): 'real-active' | 'sample-limit' | null {
+  if (offers.some((offer) => !offer.sample && isActiveOfferStatus(offer.status))) return 'real-active';
+  const sampleCount = offers.filter((offer) => offer.sample && (!game || offer.game === game)).length;
+  if (sampleCount >= limit) return 'sample-limit';
+  return null;
+}
 
 /**
  * Requests shown in the separate trade-requests overlay: active incoming or
@@ -61,9 +87,13 @@ export function isStaleTradeOffer(offer: TradeOffer, latestOfferId: string | und
   return now - offer.receivedAt > threshold;
 }
 
-/** True for visible requests that hit the 20-minute auto-dismiss cutoff. */
+/** True for visible requests that hit their auto-dismiss cutoff. */
 export function isExpiredTradeOffer(offer: TradeOffer, now = Date.now()): boolean {
-  return offerVisibleInTradeOverlay(offer) && now - offer.receivedAt > TRADE_REQUEST_AUTO_DISMISS_MS;
+  if (!offerVisibleInTradeOverlay(offer)) return false;
+  if (offer.direction === 'out' && offer.status === 'completed') {
+    return now - (offer.completedAt ?? offer.receivedAt) > OUTGOING_COMPLETE_AUTO_DISMISS_MS;
+  }
+  return now - offer.receivedAt > TRADE_REQUEST_AUTO_DISMISS_MS;
 }
 
 export function tradeRequestActions(offer: TradeOffer): TradeRequestAction[] {

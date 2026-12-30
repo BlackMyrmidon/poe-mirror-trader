@@ -1415,11 +1415,13 @@ try {
   );
   await page.getByLabel('Still available message template').fill('@{player} is {item} still for sale in {league}?');
   await page.getByLabel('Thank buyer message template').fill('@{player} thank you for buying {item}!');
+  await page.getByLabel('Thank seller message template').fill('@{player} thanks for the trade!');
   await page.waitForTimeout(180);
   const savedTemplates = await page.evaluate(() => JSON.parse(localStorage.getItem('exileTrader.v1.settings') || '{}'));
   assert(
     savedTemplates.tradeMessageTemplates?.stillAvailable === '@{player} is {item} still for sale in {league}?' &&
-      savedTemplates.tradeMessageTemplates?.thankBuyer === '@{player} thank you for buying {item}!',
+      savedTemplates.tradeMessageTemplates?.thankBuyer === '@{player} thank you for buying {item}!' &&
+      savedTemplates.tradeMessageTemplates?.thankSeller === '@{player} thanks for the trade!',
     'trade overlay message templates persist in settings',
   );
   const scaleSlider = page.getByLabel('Overlay scale');
@@ -1657,9 +1659,10 @@ try {
   await inNewCard.getByRole('button', { name: /Still interested\?/ }).click();
   await page.waitForTimeout(200);
   assert(
-    (await clipboardText()) === '@BuyerOne are you still interested?' &&
-      typeof (await storedOffer('in-new')).stillInterestedAt === 'number',
-    'Still interested? sends the follow-up whisper and records when it was asked',
+    (await clipboardText()) === '@BuyerOne are you still interested in Doom Loop Sapphire Ring for 12 divine?' &&
+      typeof (await storedOffer('in-new')).stillInterestedAt === 'number' &&
+      (await inNewCard.innerText()).includes('asked if still interested in Doom Loop Sapphire Ring for 12 div'),
+    'Still interested? sends item/price follow-up and shows the asked state',
   );
   await inNewCard.getByRole('button', { name: /My Hideout/ }).click();
   await page.waitForTimeout(200);
@@ -1701,8 +1704,9 @@ try {
   await outInvCard.getByRole('button', { name: /Still available\?/ }).click();
   await page.waitForTimeout(200);
   assert(
-    (await clipboardText()) === '@SellerTwo is Headhunter Heavy Belt still for sale in Conquerors of Wraeclast?',
-    'Still available? asks the seller about the item using the customized outgoing template',
+    (await clipboardText()) === '@SellerTwo is Headhunter Heavy Belt still for sale in Conquerors of Wraeclast?' &&
+      (await outInvCard.innerText()).includes('asked if Headhunter Heavy Belt for 280 div is still available'),
+    'Still available? asks the seller with the customized template and shows the asked state',
   );
   await outInvCard.getByRole('button', { name: /Whisper again/ }).click();
   await page.waitForTimeout(200);
@@ -1719,19 +1723,25 @@ try {
     'outgoing Trade advances to trading with Mark bought and Cancel',
   );
   await outInvCard.getByRole('button', { name: /^Mark bought$/ }).click();
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(350);
+  const boughtOffer = await storedOffer('out-inv');
   assert(
-    (await storedOffer('out-inv')).status === 'completed' &&
-      typeof (await storedOffer('out-inv')).completedAt === 'number',
-    'Mark bought completes the outgoing request',
+    boughtOffer.status === 'completed' &&
+      typeof boughtOffer.completedAt === 'number' &&
+      boughtOffer.thankedAt == null &&
+      (await clipboardText()) === '@SellerTwo thanks for the trade!' &&
+      (await outInvCard.getByRole('button', { name: /Thank seller/ }).count()) === 1 &&
+      !(await outInvCard.getByRole('button', { name: /Thank seller/ }).isDisabled()) &&
+      (await outInvCard.getByRole('button', { name: /Dismiss/ }).count()) === 1,
+    'Mark bought sends the customized Thank seller message and leaves the Completed buttons manually usable',
   );
   await outInvCard.getByRole('button', { name: /Thank seller/ }).click();
   await page.waitForTimeout(250);
   assert(
-    (await clipboardText()) === '@SellerTwo ty' &&
+    (await clipboardText()) === '@SellerTwo thanks for the trade!' &&
       typeof (await storedOffer('out-inv')).thankedAt === 'number' &&
       (await outInvCard.getByRole('button', { name: /Thanks sent/ }).isDisabled()),
-    'completed outgoing request can send a thank-you once',
+    'completed outgoing request can still manually send a thank-you once',
   );
 
   await inDoneCard.getByRole('button', { name: /Thank buyer/ }).click();
@@ -1866,7 +1876,7 @@ try {
       priceAmount: 1,
       priceCurrency: 'divine',
       message: '@From LatestOld: latest old request',
-      receivedAt: timedNow - 6 * 60_000,
+      receivedAt: timedNow - 30_000,
       status: 'new',
       source: 'log',
     },
@@ -1898,6 +1908,51 @@ try {
       status: 'new',
       source: 'log',
     },
+    {
+      id: 'timed-out-recent-done',
+      game: 'poe2',
+      league: 'Conquerors of Wraeclast',
+      direction: 'out',
+      buyer: 'RecentBought',
+      item: 'Recently Bought Ring',
+      priceAmount: 1,
+      priceCurrency: 'divine',
+      message: '@To RecentBought: recent completed purchase',
+      receivedAt: timedNow - 2 * 60_000,
+      status: 'completed',
+      completedAt: timedNow - 60_000,
+      source: 'log',
+    },
+    {
+      id: 'timed-out-old-done',
+      game: 'poe2',
+      league: 'Conquerors of Wraeclast',
+      direction: 'out',
+      buyer: 'OldBought',
+      item: 'Old Bought Ring',
+      priceAmount: 1,
+      priceCurrency: 'divine',
+      message: '@To OldBought: old completed purchase',
+      receivedAt: timedNow - 4 * 60_000,
+      status: 'completed',
+      completedAt: timedNow - 3 * 60_000,
+      source: 'log',
+    },
+    {
+      id: 'timed-in-recent-done',
+      game: 'poe2',
+      league: 'Conquerors of Wraeclast',
+      direction: 'in',
+      buyer: 'IncomingDone',
+      item: 'Completed Sale Ring',
+      priceAmount: 1,
+      priceCurrency: 'divine',
+      message: '@From IncomingDone: completed incoming sale',
+      receivedAt: timedNow - 3 * 60_000,
+      status: 'completed',
+      completedAt: timedNow - 3 * 60_000,
+      source: 'log',
+    },
   ];
   await page.evaluate((offers) => {
     localStorage.setItem('exileTrader.v1.tracker.offers', JSON.stringify(offers));
@@ -1915,6 +1970,9 @@ try {
   const latestOldCard = timedState.cards.find((card) => card.text.includes('LatestOld'));
   const olderSixCard = timedState.cards.find((card) => card.text.includes('OlderEight'));
   const expiredStored = timedState.offers.find((offer) => offer.id === 'timed-expired');
+  const recentBoughtStored = timedState.offers.find((offer) => offer.id === 'timed-out-recent-done');
+  const oldBoughtStored = timedState.offers.find((offer) => offer.id === 'timed-out-old-done');
+  const incomingDoneStored = timedState.offers.find((offer) => offer.id === 'timed-in-recent-done');
   assert(
     Boolean(latestOldCard) && !latestOldCard.stale && latestOldCard.opacity === '1',
     'latest request stays fully visible before the 10 minute threshold',
@@ -1928,6 +1986,15 @@ try {
       expiredStored?.status === 'declined' &&
       typeof expiredStored?.overlayDismissedAt === 'number',
     'requests older than 20 minutes are automatically dismissed without sending a message',
+  );
+  assert(
+    timedState.cards.some((card) => card.text.includes('RecentBought')) &&
+      typeof recentBoughtStored?.completedAt === 'number' &&
+      recentBoughtStored.overlayDismissedAt == null &&
+      !timedState.cards.some((card) => card.text.includes('OldBought')) &&
+      typeof oldBoughtStored?.overlayDismissedAt === 'number' &&
+      timedState.cards.some((card) => card.text.includes('IncomingDone')),
+    'completed outgoing purchases auto-dismiss after 2 minutes while completed incoming sales stay visible',
   );
   await page.evaluate((offer) => {
     localStorage.setItem(
@@ -1975,6 +2042,40 @@ try {
   await page.evaluate(() => localStorage.removeItem('exileTrader.v1.tracker.offers'));
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    const now = Date.now();
+    localStorage.setItem(
+      'exileTrader.v1.tracker.offers',
+      JSON.stringify([
+        {
+          id: 'real-active-sample-block',
+          game: 'poe2',
+          league: 'Conquerors of Wraeclast',
+          direction: 'in',
+          buyer: 'PMT_RealBuyer_User',
+          item: 'Real Active Ring',
+          priceAmount: 1,
+          priceCurrency: 'divine',
+          message: '@From PMT_RealBuyer_User: hi',
+          receivedAt: now,
+          status: 'new',
+          source: 'log',
+        },
+      ]),
+    );
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(400);
+  assert(
+    await page
+      .getByRole('button', { name: /Simulate whisper/ })
+      .first()
+      .isDisabled(),
+    'Simulate whisper is disabled while real active trade requests exist',
+  );
+  await page.evaluate(() => localStorage.removeItem('exileTrader.v1.tracker.offers'));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(500);
   const simulateWhisper = page.getByRole('button', { name: /Simulate whisper/ }).first();
   for (let i = 0; i < 5; i++) {
     await simulateWhisper.click();
@@ -1989,6 +2090,30 @@ try {
       simulatedOffers.every((offer) => offer.sample === true) &&
       (await page.locator('.offer-card.is-sample .sample-badge').count()) > 0,
     'Simulate whisper cycles through incoming and outgoing trade requests marked as SAMPLE',
+  );
+  for (let i = 0; i < 2; i++) {
+    await simulateWhisper.click();
+    await page.waitForTimeout(120);
+  }
+  const simulatedWithCompleted = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('exileTrader.v1.tracker.offers') || '[]'),
+  );
+  assert(
+    simulatedWithCompleted.some(
+      (offer) => offer.sample === true && offer.status === 'completed' && typeof offer.completedAt === 'number',
+    ),
+    'Simulate whisper also adds completed sale samples marked as SAMPLE',
+  );
+  for (let i = 0; i < 5 && !(await simulateWhisper.isDisabled()); i++) {
+    await simulateWhisper.click();
+    await page.waitForTimeout(80);
+  }
+  const finalSampleOffers = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('exileTrader.v1.tracker.offers') || '[]').filter((offer) => offer.sample),
+  );
+  assert(
+    (await simulateWhisper.isDisabled()) && finalSampleOffers.length === 8,
+    'Simulate whisper disables after all 8 unique PoE 2 sample messages are generated',
   );
   await page.goto(`${server.url}/?tradeOverlay=1`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(800);

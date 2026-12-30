@@ -25,7 +25,10 @@ export function AffixMeta({ filter }: { filter: StatFilter }) {
     if (filter.affix) rows.push({ label: 'Affix', value: filter.affix });
     if (filter.value != null) {
       const range = filter.rollRange ? ` (${filter.rollRange[0]}–${filter.rollRange[1]})` : '';
-      rows.push({ label: 'Roll', value: `${formatDerivedValue(filter.value)}${range}` });
+      rows.push({
+        label: filter.averaged ? 'Average' : 'Roll',
+        value: `${formatDerivedValue(filter.value)}${range}`,
+      });
     }
   } else if (filter.derived) {
     if (filter.value != null) rows.push({ label: 'Calculated', value: formatDerivedValue(filter.value) });

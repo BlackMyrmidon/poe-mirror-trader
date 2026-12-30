@@ -115,9 +115,69 @@ describe('PoE 1 advanced item copy', () => {
       expect(byId.get(id)?.enabled).toBe(true);
     }
     expect(byId.get('implicit.stat_block_spells')?.enabled).toBe(false);
+    expect(byId.get('enchant.stat_no_phys_quality')?.enabled).toBe(false);
+    expect(byId.get('enchant.stat_ele_quality')?.enabled).toBe(false);
+    expect(byId.get('fractured.stat_spell_lightning')).toMatchObject({
+      value: 225.5,
+      averaged: true,
+      min: 191,
+    });
     const pdps = filters.find((filter) => filter.tradeFilterId === 'pdps');
     expect(pdps).toMatchObject({ derived: true, enabled: false, tradeGroup: 'weapon_filters' });
     expect(pdps?.value).toBeCloseTo(((55 + 165) / 2) * 1.15, 2);
+  });
+
+  it('leaves PoE 1 enchanted modifiers unchecked and out of trade queries in every profile', () => {
+    const item = parseItem(POE1_STAFF);
+    for (const profile of ['quick', 'broad', 'exact'] as const) {
+      const { filters } = buildStatFilters(item, POE1_STAFF_STATS, profile);
+      const byId = new Map(filters.map((filter) => [filter.statId, filter]));
+      expect(byId.get('enchant.stat_no_phys_quality')?.enabled, profile).toBe(false);
+      expect(byId.get('enchant.stat_ele_quality')?.enabled, profile).toBe(false);
+      expect(byId.get('explicit.stat_cast_speed')?.enabled, profile).toBe(true);
+      const query = buildTradeQuery(item, filters, { profile });
+      const statIds = query.query.stats[0].filters.map((filter) => filter.id);
+      expect(statIds).not.toContain('enchant.stat_no_phys_quality');
+      expect(statIds).not.toContain('enchant.stat_ele_quality');
+      expect(statIds).toContain('explicit.stat_cast_speed');
+      const spellLightning = query.query.stats[0].filters.find(
+        (filter) => filter.id === 'fractured.stat_spell_lightning',
+      );
+      const expectedMin = profile === 'exact' ? 225.5 : profile === 'quick' ? 191 : 146;
+      expect(spellLightning?.value?.min).toBe(expectedMin);
+    }
+  });
+
+  it('does not auto-enable a PoE 1 enchant when the item has no rolled affixes', () => {
+    const item = parseItem(`Item Class: Staves
+Rarity: Normal
+Primordial Staff
+--------
+Staff
+Quality: +20% (augmented)
+Physical Damage: 55-165
+Critical Strike Chance: 8.00%
+Attacks per Second: 1.15
+Weapon Range: 1.3 metres
+--------
+Requirements:
+Level: 64
+Str: 121
+Dex: 51
+Int: 121
+--------
+Sockets: B-W-R-R-W W 
+--------
+Item Level: 86
+--------
+Quality does not increase Physical Damage (enchant)
+Grants 1% increased Elemental Damage per 2% Quality (enchant)
+--------
+{ Implicit Modifier }
++25% Chance to Block Spell Damage`);
+    const { filters } = buildStatFilters(item, POE1_STAFF_STATS, 'quick');
+    expect(filters.some((filter) => filter.kind === 'enchant' && filter.enabled)).toBe(false);
+    expect(filters.some((filter) => filter.kind === 'implicit' && filter.enabled)).toBe(false);
   });
 
   it('keeps unique flavour text out of modifiers and builds a unique trade query', () => {

@@ -186,16 +186,22 @@ async function priceCheckHotkey(): Promise<void> {
   if (priceCheckBusy) return;
   priceCheckBusy = true;
   try {
+    // If the overlay is still visible while returning to the game, the window
+    // watcher may not have reported the game as foreground yet. Wait briefly
+    // before deciding whether to copy a hovered item or read the clipboard, so
+    // a fast Ctrl+D cannot re-open the previously checked item.
+    const copyFromGame =
+      gameActive || (gameRunning && windows.isOverlayVisible() && (await input.waitForGameFocus(600)));
     // Copy the hovered item (advanced Ctrl+Alt+C) while the game still has
     // focus, then show the overlay.
-    const text = gameActive ? await input.copyHoveredItemText() : await readClipboardSafe();
+    const text = copyFromGame ? await input.copyHoveredItemText() : await readClipboardSafe();
     windows.showOverlay();
     await windows.waitForOverlayReady(2500);
     windows.getOverlayWindow()?.webContents.send('overlay:clipboard-item', {
       text,
       pinned: true,
       at: Date.now(),
-      game: gameActive ? (activeGame ?? undefined) : undefined,
+      game: copyFromGame ? (activeGame ?? undefined) : undefined,
     });
   } finally {
     priceCheckBusy = false;

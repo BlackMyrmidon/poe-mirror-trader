@@ -6,7 +6,7 @@ PoE Mirror Trader uses GitHub Actions for pull-request validation and for buildi
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `.github/workflows/ci.yml` | Pull requests to `master`, pushes to `master`, manual runs, and called by the release workflow | Ubuntu: `format:check`, typecheck, 193 unit tests, production build, mocked browser E2E. Windows: production build and Electron shell E2E. |
+| `.github/workflows/ci.yml` | Pull requests to `master`, pushes to `master`, manual runs, and called by the release workflow | Ubuntu: `format:check`, typecheck, 196 unit tests, production build, mocked browser E2E. Windows: production build and Electron shell E2E. |
 | `.github/workflows/release.yml` | Tags matching `v*`, or manual run with an existing tag | Runs the full CI workflow, verifies the tag matches `package.json`, packages the Windows installer and portable exe with `electron-builder`, then creates or updates the GitHub Release with the generated notes and artifacts. |
 
 A release is only published when both CI jobs pass. Pre-release tags such as `v1.0.0-rc.1` are published as GitHub pre-releases; plain tags such as `v1.0.0` are published as latest. Release artifacts are currently unsigned; Windows SmartScreen may warn on first launch.

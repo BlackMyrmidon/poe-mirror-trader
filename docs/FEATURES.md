@@ -98,7 +98,7 @@ Currency and stackable exchange items skip trade search. The estimate shows the 
 
 ## Trade Requests Overlay
 
-A separate always-on-top overlay window handles manual in-person trade requests while you play. A new incoming or outgoing trade whisper (including direct whispers from the official trade site captured through `Client.txt`) automatically opens the overlay without taking focus from the game; new offers added by the app also open it. You can also toggle it from **Trade Tracker -> Trade overlay**, the main overlay's **Trades** tab, or the tray menu (**Toggle trade overlay**).
+A separate always-on-top overlay window handles manual in-person trade requests while you play. A new incoming or outgoing trade whisper (including direct whispers from the official trade site in any supported client language — English, German, French, Spanish, Portuguese, Russian, Thai, Traditional/Simplified Chinese, Korean or Japanese — captured through `Client.txt`) automatically opens the overlay without taking focus from the game; new offers added by the app also open it. You can also toggle it from **Trade Tracker -> Trade overlay**, the main overlay's **Trades** tab, or the tray menu (**Toggle trade overlay**).
 
 - **Incoming requests (you are the seller):** **Invite** (`/invite buyer`), **My Hideout** (`/hideout`), **Still interested?** (`@buyer are you still interested?`), **Trade** (`/tradewith buyer`), **Mark sold** (completes the request and records the sale in the ledger), **Thank buyer** (`@buyer ty`, once, after completion) and **Decline/Dismiss**. Completed requests remain visible for the thank-you until dismissed.
 - **Outgoing requests (you whispered a seller):** **Seller Hideout** (`/hideout seller`), **Still available?** (`@seller is the {item} still for sale?`), **Whisper again** (resends your original trade whisper unless a custom template is set), **Trade**, **Mark bought**, **Thank seller** after completion and **Cancel/Dismiss**.
@@ -195,6 +195,6 @@ A separate always-on-top overlay window handles manual in-person trade requests 
 | Service Board | Not included | Needs a moderated backend, provider accounts and reputation. |
 | Live search transport | 15 s polling + SSE | Reliable without trade-site cookies; below the rate-limit budget; WebSocket could be an opt-in later. |
 | PoE 2 stash import | Manual / Price Check tracking | GGG does not expose a public PoE 2 stash API. |
-| Multi-language parsing | English only | The parser is text-pattern based and can be extended with per-language section labels and stat tables. |
+| Multi-language parsing | Trade whispers: all supported client languages. Item copy/stat parsing and UI: English only. | Trade-whisper templates are text-pattern based and now cover every PoE client language; item copy parsing still needs per-language section labels and stat tables. |
 | Price history beyond 7 days | 7-day sparkline | poe.ninja overview endpoints expose the 7-day sparkline; longer history needs a local snapshot recorder. |
 | Login-required trade features | Optional sign-in is used only for Travel to Hideout | Private leagues can still be queried by selecting the league; other account-only site features stay on pathofexile.com. |

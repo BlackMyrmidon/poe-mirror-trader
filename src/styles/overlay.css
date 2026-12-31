@@ -615,6 +615,130 @@ html.overlay-window #root {
   color: var(--faint);
 }
 
+.hud-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 9px;
+  border-radius: 11px;
+  border: 1px solid rgba(228, 179, 90, 0.24);
+  background: rgba(228, 179, 90, 0.035);
+}
+
+.hud-compare__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.hud-compare__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-2);
+}
+
+.hud-compare__head .icon-btn {
+  width: 22px;
+  height: 22px;
+}
+
+.hud-compare__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.hud-compare__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 5px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.hud-compare__item > span {
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.hud-compare__item > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.74rem;
+  color: var(--text);
+}
+
+.hud-compare__item > small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 0.66rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-compare__item em,
+.hud-compare__metrics em {
+  font-style: normal;
+  font-weight: 700;
+}
+
+.hud-compare .is-up em,
+.hud-compare__item .is-up {
+  color: var(--green);
+}
+
+.hud-compare .is-down em,
+.hud-compare__item .is-down {
+  color: var(--red);
+}
+
+.hud-compare__metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 0.64rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-compare__metrics > span {
+  white-space: nowrap;
+}
+
+.hud-compare__metrics em {
+  margin-left: 3px;
+}
+
+.hud-compare__metrics .is-up em,
+.hud-compare__metrics .is-down em {
+  font-style: normal;
+}
+
+.hud-compare__shared,
+.hud-compare__hint {
+  font-size: 0.64rem;
+  line-height: 1.4;
+  color: var(--faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Affix range editor */
 
 .hud-affixes {

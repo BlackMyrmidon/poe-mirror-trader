@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TRADE_MESSAGE_TEMPLATES } from '../src/core/constants';
 import {
+  alreadySoldCommand,
+  areaEventPatch,
   isExpiredTradeOffer,
   isStaleTradeOffer,
   offerStatusLabel,
   offerVisibleInTradeOverlay,
+  replyEventPatch,
   sampleGenerationBlocked,
   tradeActionCommand,
   tradeActionPatch,
@@ -171,6 +174,50 @@ describe('trade request overlay actions', () => {
     );
   });
 
+  it('builds an automatic already-sold reply for a new incoming whisper about a completed sale', () => {
+    const sold = offer({ id: 'sold', status: 'completed', completedAt: 20_000 });
+    const inquiry = offer({
+      id: 'inquiry',
+      buyer: 'SecondBuyer',
+      item: '  Doom Loop   Sapphire Ring ',
+      message: '@From SecondBuyer: Hi, I would like to buy your Doom Loop Sapphire Ring listed for 12 divine',
+    });
+    expect(alreadySoldCommand(inquiry, [sold], [], DEFAULT_TRADE_MESSAGE_TEMPLATES)).toBe(
+      '@SecondBuyer Sorry, Doom Loop Sapphire Ring has already sold.',
+    );
+    expect(
+      alreadySoldCommand(
+        inquiry,
+        [],
+        [
+          {
+            id: 'sale-1',
+            game: 'poe2',
+            league: 'Conquerors of Wraeclast',
+            item: 'Doom Loop Sapphire Ring',
+            quantity: 1,
+            revenuePrimary: 12,
+            costPrimary: 0,
+            createdAt: 20_000,
+          },
+        ],
+        { ...DEFAULT_TRADE_MESSAGE_TEMPLATES, alreadySold: '@{player} {item} sold - sorry!' },
+      ),
+    ).toBe('@SecondBuyer Doom Loop Sapphire Ring sold - sorry!');
+    expect(alreadySoldCommand(inquiry, [], [], DEFAULT_TRADE_MESSAGE_TEMPLATES)).toBeNull();
+    // Samples, other leagues/games, outgoing whispers and other items do not trigger it.
+    expect(alreadySoldCommand(inquiry, [{ ...sold, sample: true }], [], DEFAULT_TRADE_MESSAGE_TEMPLATES)).toBeNull();
+    expect(
+      alreadySoldCommand(inquiry, [{ ...sold, league: 'Standard' }], [], DEFAULT_TRADE_MESSAGE_TEMPLATES),
+    ).toBeNull();
+    expect(
+      alreadySoldCommand({ ...inquiry, direction: 'out' }, [sold], [], DEFAULT_TRADE_MESSAGE_TEMPLATES),
+    ).toBeNull();
+    expect(
+      alreadySoldCommand({ ...inquiry, item: 'Other Sapphire Ring' }, [sold], [], DEFAULT_TRADE_MESSAGE_TEMPLATES),
+    ).toBeNull();
+  });
+
   it('returns state patches for pipeline, thank-you and dismiss actions', () => {
     const incoming = offer();
     expect(tradeActionPatch(incoming, 'invite')).toEqual({ status: 'invited' });
@@ -199,6 +246,33 @@ describe('trade request overlay actions', () => {
       'done',
       'active',
     ]);
+  });
+
+  it('auto-advances matching active offers from area join/leave and reply log events', () => {
+    const offered = offer({ id: 'incoming', buyer: 'PMT_Buyer_User', status: 'new' });
+    expect(areaEventPatch(offered, { kind: 'joined', player: 'pmt_buyer_user' }, 5_000)).toEqual({
+      joinedAreaAt: 5_000,
+      leftAreaAt: undefined,
+      status: 'invited',
+    });
+    expect(
+      areaEventPatch({ ...offered, status: 'invited' }, { kind: 'joined', player: 'PMT_Buyer_User' }, 6_000),
+    ).toEqual({
+      joinedAreaAt: 6_000,
+      leftAreaAt: undefined,
+      status: 'trading',
+    });
+    expect(
+      areaEventPatch({ ...offered, status: 'trading' }, { kind: 'left', player: 'PMT_Buyer_User' }, 7_000),
+    ).toEqual({
+      leftAreaAt: 7_000,
+    });
+    expect(areaEventPatch(offered, { kind: 'joined', player: 'SomeoneElse' }, 8_000)).toBeNull();
+    expect(
+      areaEventPatch({ ...offered, status: 'completed' }, { kind: 'joined', player: 'PMT_Buyer_User' }, 8_000),
+    ).toBeNull();
+    expect(replyEventPatch(offered, 'PMT_Buyer_User', 9_000)).toEqual({ lastReplyAt: 9_000 });
+    expect(replyEventPatch(offered, 'SomeoneElse', 9_000)).toBeNull();
   });
 
   it('blocks simulated samples when real active offers exist or the per-game unique sample cap is reached', () => {

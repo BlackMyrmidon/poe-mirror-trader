@@ -142,10 +142,9 @@ const input = createInputService({
   getGameState: () => ({ gameActive, gameRunning }),
   isOverlayVisible: () => windows.isOverlayVisible(),
   isOverlayShownOverGame: () => windows.isOverlayShownOverGame(),
-  hideOverlay: () => windows.hideOverlay(),
+  fadeOverlayForChat: (faded) => windows.fadeOverlayForChat(faded),
   isTradeOverlayVisible: () => windows.isTradeOverlayVisible(),
-  hideTradeOverlay: () => windows.hideTradeOverlay(),
-  showTradeOverlayInactive: () => windows.showTradeOverlayInactive(),
+  fadeTradeOverlayForChat: (faded) => windows.fadeTradeOverlayForChat(faded),
   focusGameWindow,
   onMacroTrigger: (id, text) => {
     try {
@@ -311,6 +310,22 @@ function setupIpc(): void {
     windows.showMainWindow();
     return true;
   });
+  ipcMain.handle('settings:open', (_event, section: unknown) => {
+    windows.showMainWindow();
+    const main = windows.getMainWindow();
+    if (main) {
+      const payload = {
+        view: 'settings',
+        section: section === 'trading' || section === 'overlay' || section === 'controls' ? section : 'overlay',
+      };
+      const send = () => {
+        if (!main.isDestroyed()) main.webContents.send('app:open-view', payload);
+      };
+      if (main.webContents.isLoading()) main.webContents.once('did-finish-load', send);
+      else send();
+    }
+    return true;
+  });
   ipcMain.handle('clipboard:copy', (_event, text: unknown) => {
     clipboard.writeText(String(text ?? ''));
     return true;
@@ -416,6 +431,7 @@ if (!gotLock) {
         extraInfo.logFound = status.found;
         extraInfo.logPaths = status.files.map((file) => file.path);
       },
+      (line, game) => sendToAll('log:game-event', { line, game, at: Date.now() }),
     );
     logWatcher.start({ clientLogPath: hostConfig.clientLogPath, autoDetectLog: hostConfig.autoDetectLog });
     const initial = logWatcher.status();

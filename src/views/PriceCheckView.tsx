@@ -6,6 +6,7 @@ import { offerFromListing, addOffer } from '../lib/tracker';
 import { useApp } from '../state/AppContext';
 import { useToast } from '../state/ToastContext';
 import { usePriceCheck } from '../state/PriceCheckContext';
+import { ComparePanel } from './price-check/ComparePanel';
 import { EstimatePanel } from './price-check/EstimatePanel';
 import { FiltersPanel } from './price-check/FiltersPanel';
 import { ItemPanel } from './price-check/ItemPanel';
@@ -185,6 +186,8 @@ export function PriceCheckView() {
             onSelectProfile={(p) => void pc.selectProfile(p)}
             onRefresh={() => void pc.runSearch()}
           />
+
+          <ComparePanel />
 
           <div className="pc-main-columns">
             {!pc.checkingCurrency && (

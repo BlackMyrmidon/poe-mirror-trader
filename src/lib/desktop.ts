@@ -17,8 +17,9 @@ export interface DesktopBridge {
     cb: (payload: { text: string; fromGame?: boolean; overlayWasVisible?: boolean; at: number; game?: GameId }) => void,
   ) => () => void;
   onWhisperLine: (cb: (payload: { line: string; at: number; game?: GameId }) => void) => () => void;
+  onGameEvent: (cb: (payload: { line: string; at: number; game?: GameId }) => void) => () => void;
   onMacroTrigger: (cb: (payload: { id: string; text: string }) => void) => () => void;
-  onOpenView: (cb: (payload: { view: string }) => void) => () => void;
+  onOpenView: (cb: (payload: { view: string; section?: string }) => void) => () => void;
   onTradeAuth: (cb: (payload: TradeAuthState) => void) => () => void;
   onTradeOverlayFocus: (cb: (focused: boolean) => void) => () => void;
   getTradeAuth: () => Promise<TradeAuthState>;
@@ -36,6 +37,7 @@ export interface DesktopBridge {
   setTradeOverlayLocked: (locked: boolean) => Promise<boolean>;
   resizeTradeOverlay: (width: number, height: number) => Promise<boolean>;
   showDashboard: () => void;
+  openSettings: (section?: string) => Promise<boolean>;
   sendChat: (text: string) => Promise<'sent' | 'copied' | 'failed'>;
   copyText: (text: string) => Promise<boolean>;
   readClipboard: () => Promise<string>;

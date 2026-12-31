@@ -14,6 +14,7 @@ import {
   Maximize2,
   Minimize2,
   MonitorUp,
+  Pin,
   Radio,
   Search,
   Sparkles,
@@ -35,6 +36,14 @@ import type { OfferAction, WatchHit, WatchUi } from '../components/overlay/types
 import { Sparkline } from '../components/Sparkline';
 import { EMPTY_TRADE_BASE_TYPE_CATALOG, withResolvedBaseType } from '../core/baseTypes';
 import { isExchangeCurrencyItem } from '../core/currency';
+import {
+  COMPARE_METRIC_LABELS,
+  COMPARE_PIN_STORAGE_KEY,
+  compareAffixCanonicals,
+  compareMetrics,
+  type CompareSnapshot,
+} from '../core/compare';
+import { formatDerivedValue } from '../core/equipmentFilters';
 import {
   DEFAULT_LISTING_AGE,
   GAMES,
@@ -93,6 +102,8 @@ import { findExchangeForItem } from '../lib/currencyExchange';
 import { desktop } from '../lib/desktop';
 import { openExternalUrl } from '../lib/external';
 import { recordPriceHistory, usePriceHistory, type PriceCheckHistoryEntry } from '../lib/history';
+import { localizeItemForParsing } from '../lib/itemLocalization';
+import { readStored, removeStored, writeStored } from '../lib/storage';
 import { loadOffers, addOffer, addSale, setOfferStatus, updateOffer } from '../lib/tracker';
 import { useApp } from '../state/AppContext';
 import { useToast } from '../state/ToastContext';
@@ -189,6 +200,12 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   const [overlayLocked, setOverlayLocked] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const historyEntries = usePriceHistory();
+  const [comparePin, setComparePin] = useState<CompareSnapshot | null>(() => {
+    const stored = readStored<CompareSnapshot | null>(COMPARE_PIN_STORAGE_KEY, null);
+    return stored && typeof stored.rawText === 'string' && (stored.game === 'poe1' || stored.game === 'poe2')
+      ? stored
+      : null;
+  });
   const [extraExchange, setExtraExchange] = useState<{
     key: string;
     overview: ExchangeOverview;
@@ -221,6 +238,11 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     const timer = window.setInterval(() => setNowTick(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (comparePin) writeStored(COMPARE_PIN_STORAGE_KEY, comparePin);
+    else removeStored(COMPARE_PIN_STORAGE_KEY);
+  }, [comparePin]);
 
   const closeLookup = useCallback(() => {
     const primary = lookupRef.current.open && lookupRef.current.primary;
@@ -437,8 +459,11 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       setQuick({ ...emptyQuick(), rawText: text, stage: 'parsing', tolerance: carriedTolerance });
       let item: ParsedItem;
       try {
-        item = parseItem(text, { game: app.game, foregroundGame });
+        const localizedText = await localizeItemForParsing(text, foregroundGame ?? app.game);
+        if (token !== runToken.current) return;
+        item = parseItem(localizedText, { game: app.game, foregroundGame });
       } catch (err) {
+        if (token !== runToken.current) return;
         setQuick({
           ...emptyQuick(),
           rawText: text,
@@ -529,47 +554,52 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     const offLookup = bridge.onLookupItem((payload) => {
       setTab('price');
       const seq = ++lookupSeq.current;
-      const current = quickRef.current.parsed;
-      let item: ParsedItem | null = null;
-      let error: string | null = null;
-      if (!payload.fromGame && current) {
-        // Ctrl + Q while the HUD is open: look up the item already on screen.
-        item = current;
-      } else if (payload.text?.trim()) {
-        try {
-          item = parseItem(payload.text, {
-            game: appRef.current.game,
-            foregroundGame: payload.game,
-          });
-        } catch (err) {
-          error = err instanceof Error ? err.message : 'Clipboard does not contain a readable item.';
-        }
-      } else {
-        error = `Clipboard is empty. Hover an item in-game and press ${settingsRef.current.lookupKey || 'Ctrl+Q'}.`;
-      }
-      if (item && item.game !== appRef.current.game) appRef.current.setGame(item.game);
-      const primary = !payload.overlayWasVisible;
-      const needsResolution = Boolean(item && item.rarity === 'magic');
-      setLookup({
-        open: true,
-        item,
-        error,
-        primary,
-        ...(needsResolution ? { resolving: true } : {}),
-      });
-      // Ctrl + Q copies the raw Magic display name (prefix + base + suffix)
-      // with no separate base-type line. Resolve it within the item's class
-      // before building lookup links so "Tyrannical Hexed Blade of Assimilation"
-      // links to Hexed Blade instead of the full magic name.
-      if (item && needsResolution) {
-        void loadTradeBaseTypes(item.game)
-          .catch(() => EMPTY_TRADE_BASE_TYPE_CATALOG)
-          .then((baseTypes) => {
+      void (async () => {
+        const current = quickRef.current.parsed;
+        let item: ParsedItem | null = null;
+        let error: string | null = null;
+        if (!payload.fromGame && current) {
+          // Ctrl + Q while the HUD is open: look up the item already on screen.
+          item = current;
+        } else if (payload.text?.trim()) {
+          try {
+            const localizedText = await localizeItemForParsing(payload.text, payload.game ?? appRef.current.game);
             if (seq !== lookupSeq.current) return;
-            const resolved = withResolvedBaseType(item, baseTypes);
-            setLookup({ open: true, item: resolved, error: null, primary });
-          });
-      }
+            item = parseItem(localizedText, {
+              game: appRef.current.game,
+              foregroundGame: payload.game,
+            });
+          } catch (err) {
+            error = err instanceof Error ? err.message : 'Clipboard does not contain a readable item.';
+          }
+        } else {
+          error = `Clipboard is empty. Hover an item in-game and press ${settingsRef.current.lookupKey || 'Ctrl+Q'}.`;
+        }
+        if (seq !== lookupSeq.current) return;
+        if (item && item.game !== appRef.current.game) appRef.current.setGame(item.game);
+        const primary = !payload.overlayWasVisible;
+        const needsResolution = Boolean(item && item.rarity === 'magic');
+        setLookup({
+          open: true,
+          item,
+          error,
+          primary,
+          ...(needsResolution ? { resolving: true } : {}),
+        });
+        // Ctrl + Q copies the raw Magic display name (prefix + base + suffix)
+        // with no separate base-type line. Resolve it within the item's class
+        // before building lookup links so "Tyrannical Hexed Blade of Assimilation"
+        // links to Hexed Blade instead of the full magic name.
+        if (item && needsResolution) {
+          void loadTradeBaseTypes(item.game)
+            .catch(() => EMPTY_TRADE_BASE_TYPE_CATALOG)
+            .then((baseTypes) => {
+              if (seq !== lookupSeq.current) return;
+              const resolved = withResolvedBaseType(item, baseTypes);
+              setLookup({ open: true, item: resolved, error: null, primary });
+            });
+        }
+      })();
     });
     const offTradeAuth = bridge.onTradeAuth((state) => {
       if (!state.loggedIn) return;
@@ -781,6 +811,45 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     return base ? withDisplayValues(base, overviewFor) : null;
   }, [parsed, checkingCurrency, exchangeMatch, overviewFor, displayCurrency, priced, quick.filters]);
 
+  const currentCompareMetrics = useMemo(() => (parsed ? compareMetrics(parsed) : {}), [parsed]);
+  const currentAffixCanonicals = useMemo(() => new Set(parsed ? compareAffixCanonicals(parsed) : []), [parsed]);
+  const isCurrentPinned = Boolean(
+    comparePin && parsed && comparePin.game === parsed.game && comparePin.rawText === quick.rawText,
+  );
+  const sharedAffixTexts = useMemo(() => {
+    if (!comparePin || !parsed) return [];
+    const pinnedSet = new Set(comparePin.affixCanonicals);
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const filter of quick.filters) {
+      if (filter.pseudo || filter.derived || filter.openAffix) continue;
+      if (
+        !pinnedSet.has(filter.canonical) ||
+        !currentAffixCanonicals.has(filter.canonical) ||
+        seen.has(filter.canonical)
+      ) {
+        continue;
+      }
+      seen.add(filter.canonical);
+      out.push(filter.text);
+    }
+    return out;
+  }, [comparePin, parsed, quick.filters, currentAffixCanonicals]);
+  const compareMetricIds =
+    comparePin && parsed && comparePin.game === parsed.game
+      ? Array.from(new Set([...Object.keys(comparePin.metrics), ...Object.keys(currentCompareMetrics)]))
+      : [];
+  const comparePriceDelta =
+    comparePin &&
+    parsed &&
+    comparePin.game === parsed.game &&
+    estimate?.amountPrimary != null &&
+    comparePin.estimatePrimary != null
+      ? estimate.amountPrimary - comparePin.estimatePrimary
+      : null;
+  const compareCurrency =
+    overviewFor?.primary ?? estimate?.displayCurrency ?? comparePin?.primaryCurrency ?? displayCurrency;
+
   const busy = quick.stage === 'parsing' || quick.stage === 'searching' || quick.stage === 'fetching';
   const samples = SAMPLE_ITEMS[app.game] ?? [];
   const nextSample = samples.length ? samples[sampleIndex % samples.length] : null;
@@ -818,6 +887,28 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     '--hud-opacity': overlayOpacity,
     '--hud-scale': overlayScale,
   } as CSSProperties;
+
+  function toggleComparePin() {
+    if (!parsed) return;
+    if (isCurrentPinned) {
+      setComparePin(null);
+      pushToast('Unpinned comparison item.', 'info', 'Compare');
+      return;
+    }
+    setComparePin({
+      game: parsed.game,
+      rawText: quick.rawText,
+      name: parsed.name || parsed.baseType,
+      baseType: parsed.baseType,
+      rarity: parsed.rarity,
+      estimatePrimary: estimate?.amountPrimary ?? null,
+      primaryCurrency: overviewFor?.primary ?? estimate?.displayCurrency ?? null,
+      metrics: compareMetrics(parsed),
+      affixCanonicals: compareAffixCanonicals(parsed),
+      pinnedAt: Date.now(),
+    });
+    pushToast(`Pinned ${parsed.name || parsed.baseType} for comparison.`, 'info', 'Compare');
+  }
 
   function openLookupForCurrent() {
     if (!parsed) return;
@@ -1137,23 +1228,31 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       }
       const ov = app.overview && app.overview.game === offer.game ? app.overview : null;
       const revenue = ov ? convertToPrimary(offer.priceAmount, offer.priceCurrency, ov) : null;
-      if (revenue == null) {
-        pushToast('Exchange rates are still loading.', 'warning');
-        return;
-      }
+      // Marking an item sold always completes the request; without exchange
+      // rates the ledger entry is skipped with a warning instead of leaving
+      // the offer stuck in the Trading state.
       updateOffer(offer.id, { status: 'completed', completedAt: Date.now() });
-      addSale({
-        game: offer.game,
-        league: offer.league,
-        item: offer.item,
-        quantity: 1,
-        revenuePrimary: revenue,
-        costPrimary: offer.costPrimary ?? 0,
-        createdAt: Date.now(),
-        note: `Buyer: ${offer.buyer}`,
-      });
-      setOffers(loadOffers());
-      pushToast(`Sale recorded: ${offer.item}.`, 'success');
+      if (revenue != null) {
+        addSale({
+          game: offer.game,
+          league: offer.league,
+          item: offer.item,
+          quantity: 1,
+          revenuePrimary: revenue,
+          costPrimary: offer.costPrimary ?? 0,
+          createdAt: Date.now(),
+          note: `Buyer: ${offer.buyer}`,
+        });
+        setOffers(loadOffers());
+        pushToast(`Sale recorded: ${offer.item}.`, 'success', 'Marked sold');
+      } else {
+        setOffers(loadOffers());
+        pushToast(
+          `Marked ${offer.item} as sold. Exchange rates are unavailable, so the sale was not added to the ledger.`,
+          'warning',
+          'Marked sold',
+        );
+      }
       return;
     }
     const command =
@@ -1493,6 +1592,21 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                         <div className="hud-item__actions">
                           <button
                             type="button"
+                            className={cx('btn btn--sm', isCurrentPinned ? 'btn--gold' : 'btn--outline')}
+                            onClick={toggleComparePin}
+                            title={
+                              isCurrentPinned
+                                ? 'Unpin comparison item'
+                                : comparePin
+                                  ? 'Replace pinned comparison with this item'
+                                  : 'Pin this item to compare with the next Ctrl+D item'
+                            }
+                            aria-pressed={isCurrentPinned}
+                          >
+                            <Pin size={13} /> {isCurrentPinned ? 'Pinned' : 'Compare'}
+                          </button>
+                          <button
+                            type="button"
                             className="btn btn--outline btn--sm"
                             onClick={openLookupForCurrent}
                             title={`Look up this item type on the wiki and ${
@@ -1520,6 +1634,108 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                           )}
                         </div>
                       </div>
+
+                      {comparePin && (
+                        <div className="hud-compare" role="region" aria-label="Item comparison">
+                          <div className="hud-compare__head">
+                            <span className="hud-compare__title">
+                              <Pin size={11} /> Compare
+                            </span>
+                            <button
+                              type="button"
+                              className="icon-btn icon-btn--sm"
+                              onClick={() => setComparePin(null)}
+                              title="Unpin comparison item"
+                              aria-label="Unpin comparison"
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                          {parsed && comparePin.game === parsed.game ? (
+                            <>
+                              <div className="hud-compare__grid">
+                                <div className="hud-compare__item">
+                                  <span>Pinned</span>
+                                  <strong>{comparePin.name}</strong>
+                                  <small>
+                                    {comparePin.estimatePrimary != null && comparePin.primaryCurrency
+                                      ? `${formatAmount(comparePin.estimatePrimary)} ${shortCurrency(comparePin.primaryCurrency)}`
+                                      : 'No estimate'}
+                                  </small>
+                                </div>
+                                <div className="hud-compare__item">
+                                  <span>Current</span>
+                                  <strong>{parsed.name || parsed.baseType}</strong>
+                                  <small>
+                                    {estimate?.amountPrimary != null && overviewFor?.primary
+                                      ? `${formatAmount(estimate.amountPrimary)} ${shortCurrency(overviewFor.primary)}`
+                                      : estimate?.amountDisplay != null
+                                        ? `${formatAmount(estimate.amountDisplay)} ${shortCurrency(estimate.displayCurrency)}`
+                                        : 'No estimate'}
+                                    {comparePriceDelta != null && (
+                                      <em
+                                        className={cx(
+                                          comparePriceDelta > 0 ? 'is-up' : comparePriceDelta < 0 ? 'is-down' : '',
+                                        )}
+                                      >
+                                        {comparePriceDelta > 0 ? '+' : comparePriceDelta < 0 ? '-' : ''}
+                                        {formatAmount(Math.abs(comparePriceDelta))} {shortCurrency(compareCurrency)}
+                                      </em>
+                                    )}
+                                  </small>
+                                </div>
+                              </div>
+                              {compareMetricIds.length > 0 && (
+                                <div className="hud-compare__metrics">
+                                  {compareMetricIds.map((id) => {
+                                    const pinnedValue = comparePin.metrics[id];
+                                    const currentValue = currentCompareMetrics[id];
+                                    const delta =
+                                      pinnedValue != null && currentValue != null ? currentValue - pinnedValue : null;
+                                    return (
+                                      <span
+                                        key={id}
+                                        className={cx(
+                                          delta != null && delta > 0
+                                            ? 'is-up'
+                                            : delta != null && delta < 0
+                                              ? 'is-down'
+                                              : '',
+                                        )}
+                                      >
+                                        {COMPARE_METRIC_LABELS[id] ?? id}:{' '}
+                                        {currentValue != null ? formatDerivedValue(currentValue) : '-'}
+                                        {delta != null && (
+                                          <em>
+                                            {delta > 0 ? '+' : ''}
+                                            {formatDerivedValue(delta)}
+                                          </em>
+                                        )}
+                                      </span>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                              {isCurrentPinned ? (
+                                <div className="hud-compare__hint">Pinned item - check another item to compare.</div>
+                              ) : (
+                                <div className="hud-compare__shared" title={sharedAffixTexts.join(' - ')}>
+                                  {sharedAffixTexts.length
+                                    ? `Shared affixes: ${sharedAffixTexts.slice(0, 3).join(', ')}${
+                                        sharedAffixTexts.length > 3 ? ` +${sharedAffixTexts.length - 3} more` : ''
+                                      }`
+                                    : 'No matching affixes'}
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <div className="hud-compare__hint">
+                              Pinned {comparePin.name} ({GAMES[comparePin.game].short}) - check an item in the same game
+                              to compare.
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       {!checkingCurrency && quick.stage !== 'parsing' && (
                         <HudAffixRanges

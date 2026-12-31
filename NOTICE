@@ -6,6 +6,7 @@ or endorsed by Grinding Gear Games or the projects listed below.
 
 API and format references
 -------------------------
+
 - Grinding Gear Games' public game output and trade API documentation define
   the clipboard item-text format, trade stat names and trade endpoints used by
   PoE Mirror Trader. PoE Mirror Trader is an original implementation.
@@ -13,6 +14,13 @@ API and format references
   SlimTrade (https://github.com/zmilla93/SlimTrade, MIT License, Copyright (c)
   2020 zmilla93) and poe-price-tool (MIT License), with updated templates from
   real trade-API whispers.
+- Localized item-copy support uses fixed client strings from Exiled Exchange 2
+  (https://github.com/Kvan7/Exiled-Exchange-2, MIT License) in
+  src/core/localization/clientStrings.ts, and compact locale data generated from
+  pob-redux locale exports (https://github.com/pobredux/pob-redux, MIT License)
+  in server/localization/data/. Underlying game names, labels and stat text
+  belong to Grinding Gear Games and are included only to translate clipboard
+  item copies; regenerate with scripts/build-localization-data.mjs.
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -34,6 +42,7 @@ API and format references
 
 Bundled open-source packages
 ----------------------------
+
 - React / React DOM — MIT
 - Vite — MIT
 - Electron — MIT
@@ -49,6 +58,7 @@ node_modules/ after `npm install`.
 
 Game data and services
 ----------------------
+
 - Path of Exile and Path of Exile 2 are trademarks of Grinding Gear Games.
   Trade API data is accessed through the public endpoints at
   https://www.pathofexile.com/.

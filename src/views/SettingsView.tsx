@@ -46,11 +46,12 @@ const TRADE_MESSAGE_FIELDS: Array<{ key: TradeMessageTemplateKey; label: string;
   { key: 'thankBuyer', label: 'Thank buyer (after sale)', ariaLabel: 'Thank buyer message template' },
   { key: 'thankSeller', label: 'Thank seller (after purchase)', ariaLabel: 'Thank seller message template' },
   { key: 'whisperAgain', label: 'Whisper again (outgoing)', ariaLabel: 'Whisper again message template' },
+  { key: 'alreadySold', label: 'Already sold (auto-reply)', ariaLabel: 'Already sold auto-reply template' },
 ];
 
 export function SettingsView() {
   const app = useApp();
-  const { settings, updateSettings, game } = app;
+  const { settings, updateSettings, game, settingsSection, setSettingsSection } = app;
   const { pushToast } = useToast();
   const { tradeAuth, loginTradeSite, logoutTradeSite, refreshTradeAuth } = useTradeAuth();
   const bridge = desktop();
@@ -67,8 +68,17 @@ export function SettingsView() {
   const [savedFlash, setSavedFlash] = useState(false);
   const [hotkeysFlash, setHotkeysFlash] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'general' | 'data'>('general');
-  const [settingsSection, setSettingsSection] = useState<'trading' | 'overlay' | 'controls'>('trading');
   const savedMacros = useMemo(() => readStored<MacroItem[]>('toolbox.macros', defaultMacros()), []);
+
+  useEffect(() => {
+    const onOpenSettings = (event: Event) => {
+      const section = (event as CustomEvent<string>).detail;
+      if (section === 'trading' || section === 'overlay' || section === 'controls') setSettingsSection(section);
+      setSettingsTab('general');
+    };
+    window.addEventListener('poe-mirror-trader:open-settings', onOpenSettings);
+    return () => window.removeEventListener('poe-mirror-trader:open-settings', onOpenSettings);
+  }, [setSettingsSection]);
 
   useEffect(() => {
     setOverlayKey(settings.overlayKey);

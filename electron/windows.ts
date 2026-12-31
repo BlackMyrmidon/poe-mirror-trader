@@ -8,6 +8,9 @@ const OVERLAY_WIDTH = 620;
 const TRADE_OVERLAY_WIDTH = 392;
 const TRADE_OVERLAY_DEFAULT_HEIGHT = 360;
 const TRADE_OVERLAY_DOT_SIZE = 42;
+/** Window opacity while a chat command is being handed to the game. */
+const CHAT_FADE_OPACITY = 0.45;
+const CHAT_FADE_MS = 120;
 
 export interface WindowManagerDeps {
   /** Base URL of the local UI (Vite dev server or embedded server). */
@@ -35,6 +38,7 @@ export interface WindowManager {
   hideOverlay: () => void;
   toggleOverlay: () => void;
   setOverlayLocked: (locked: boolean) => void;
+  fadeOverlayForChat: (faded: boolean) => void;
   waitForOverlayReady: (timeoutMs: number) => Promise<void>;
   getMainWindow: () => BrowserWindow | null;
   getOverlayWindow: () => BrowserWindow | null;
@@ -47,6 +51,7 @@ export interface WindowManager {
   hideTradeOverlay: () => void;
   toggleTradeOverlay: () => void;
   setTradeOverlayLocked: (locked: boolean) => void;
+  fadeTradeOverlayForChat: (faded: boolean) => void;
   resizeTradeOverlay: (width: number, height: number) => void;
   getTradeOverlayWindow: () => BrowserWindow | null;
   isTradeOverlayVisible: () => boolean;
@@ -63,8 +68,72 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
   let overlayShownOverGame = false;
   let overlayLoaded = false;
   let overlayLocked = false;
+  let overlayChatFade = false;
   let tradeOverlayWindow: BrowserWindow | null = null;
   let tradeOverlayVisible = false;
+  const opacityTimers = new WeakMap<BrowserWindow, ReturnType<typeof setInterval>>();
+
+  function cancelOpacityTimer(win: BrowserWindow): void {
+    const timer = opacityTimers.get(win);
+    if (timer) {
+      clearInterval(timer);
+      opacityTimers.delete(win);
+    }
+  }
+
+  function setWindowOpacityNow(win: BrowserWindow, opacity: number): void {
+    cancelOpacityTimer(win);
+    try {
+      if (!win.isDestroyed()) win.setOpacity(Math.max(0, Math.min(1, opacity)));
+    } catch {
+      // Opacity is a visual nicety; never let it break window management.
+    }
+  }
+
+  function fadeWindowOpacity(win: BrowserWindow, target: number, durationMs = CHAT_FADE_MS): void {
+    if (win.isDestroyed()) return;
+    cancelOpacityTimer(win);
+    let start = 1;
+    try {
+      start = win.getOpacity();
+    } catch {
+      start = 1;
+    }
+    const clamped = Math.max(0, Math.min(1, target));
+    if (Math.abs(start - clamped) < 0.01 || durationMs <= 0) {
+      setWindowOpacityNow(win, clamped);
+      return;
+    }
+    const startedAt = Date.now();
+    const tick = () => {
+      if (win.isDestroyed()) {
+        cancelOpacityTimer(win);
+        return;
+      }
+      const progress = Math.min(1, (Date.now() - startedAt) / durationMs);
+      try {
+        win.setOpacity(start + (clamped - start) * progress);
+      } catch {
+        cancelOpacityTimer(win);
+        return;
+      }
+      if (progress >= 1) cancelOpacityTimer(win);
+    };
+    const timer = setInterval(tick, 16);
+    opacityTimers.set(win, timer);
+    tick();
+  }
+
+  function fadeOverlayForChat(faded: boolean): void {
+    overlayChatFade = faded;
+    if (!overlayWindow || overlayWindow.isDestroyed()) return;
+    fadeWindowOpacity(overlayWindow, faded ? CHAT_FADE_OPACITY : 1);
+  }
+
+  function fadeTradeOverlayForChat(faded: boolean): void {
+    if (!tradeOverlayWindow || tradeOverlayWindow.isDestroyed()) return;
+    fadeWindowOpacity(tradeOverlayWindow, faded ? CHAT_FADE_OPACITY : 1);
+  }
 
   function overlayUrl(): string {
     return `${deps.baseUrl().replace(/\/+$/, '')}/?overlay=1`;
@@ -147,11 +216,14 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
       overlayLoaded = true;
     });
     overlayWindow.on('blur', () => {
-      if (!overlayVisible) return;
+      // While a chat command is being handed to the game the HUD only fades;
+      // do not queue a hide-on-blur for it.
+      if (!overlayVisible || overlayChatFade) return;
       setTimeout(() => {
         if (
           overlayVisible &&
           !overlayLocked &&
+          !overlayChatFade &&
           overlayWindow &&
           !overlayWindow.isFocused() &&
           deps.shouldHideOverlayOnBlur()
@@ -189,6 +261,8 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     overlayShownOverGame = deps.getGameState().gameActive;
     positionOverlay();
     overlayVisible = true;
+    overlayChatFade = false;
+    setWindowOpacityNow(overlayWindow, 1);
     if (overlayLocked) applyOverlayLock(false);
     overlayWindow.show();
     overlayWindow.focus();
@@ -198,6 +272,8 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
 
   function hideOverlay(): void {
     if (!overlayWindow) return;
+    overlayChatFade = false;
+    setWindowOpacityNow(overlayWindow, 1);
     overlayWindow.hide();
     overlayVisible = false;
     overlayShownOverGame = false;
@@ -307,6 +383,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     if (!tradeOverlayWindow || tradeOverlayWindow.isDestroyed()) createTradeOverlayWindow();
     if (!tradeOverlayWindow) return;
     tradeOverlayVisible = true;
+    setWindowOpacityNow(tradeOverlayWindow, 1);
     tradeOverlayWindow.show();
     tradeOverlayWindow.focus();
     deps.broadcast('trade-overlay:visibility', true);
@@ -319,12 +396,14 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     // Already visible: leave focus exactly as it is (do not pull it away from
     // the game or from a user who is clicking the overlay).
     if (tradeOverlayWindow.isVisible()) return;
+    setWindowOpacityNow(tradeOverlayWindow, 1);
     tradeOverlayWindow.showInactive();
     deps.broadcast('trade-overlay:visibility', true);
   }
 
   function hideTradeOverlay(): void {
     if (!tradeOverlayWindow || tradeOverlayWindow.isDestroyed()) return;
+    setWindowOpacityNow(tradeOverlayWindow, 1);
     tradeOverlayWindow.hide();
     tradeOverlayVisible = false;
     deps.broadcast('trade-overlay:visibility', false);
@@ -509,6 +588,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     hideOverlay,
     toggleOverlay,
     setOverlayLocked,
+    fadeOverlayForChat,
     waitForOverlayReady: awaitOverlayReady,
     getMainWindow: () => mainWindow,
     getOverlayWindow: () => overlayWindow,
@@ -521,6 +601,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
     hideTradeOverlay,
     toggleTradeOverlay,
     setTradeOverlayLocked,
+    fadeTradeOverlayForChat,
     resizeTradeOverlay,
     getTradeOverlayWindow: () => tradeOverlayWindow,
     isTradeOverlayVisible: () => tradeOverlayVisible,

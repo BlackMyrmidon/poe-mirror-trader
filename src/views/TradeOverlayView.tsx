@@ -20,6 +20,7 @@ import { BrandMark } from '../components/Brand';
 import { ToastHost } from '../components/Feedback';
 import { convertToPrimary, cx, formatPrice, relativeTime } from '../core/format';
 import {
+  alreadySoldCommand,
   isExpiredTradeOffer,
   isStaleTradeOffer,
   offerStatusLabel,
@@ -31,11 +32,11 @@ import {
   type TradeRequestActionTone,
 } from '../core/tradeActions';
 import type { ExchangeOverview, TradeOffer } from '../core/types';
-import { offerFromWhisper, parseWhisperLine } from '../core/whisper';
+import { offerFromWhisper, parseAreaEvent, parseWhisperLine } from '../core/whisper';
 import { api } from '../lib/api';
 import { sendToGame } from '../lib/clipboard';
 import { desktop } from '../lib/desktop';
-import { addOffer, addSale, loadOffers, updateOffer } from '../lib/tracker';
+import { addOffer, addSale, applyLogAreaEvent, loadOffers, loadSales, noteLogReply, updateOffer } from '../lib/tracker';
 import { useApp } from '../state/AppContext';
 import { useToast } from '../state/ToastContext';
 
@@ -113,18 +114,65 @@ export function TradeOverlayView() {
     if (!bridge) return;
     const off = bridge.onWhisperLine((payload) => {
       const parsed = parseWhisperLine(payload.line);
-      if (!parsed?.item || parsed.priceAmount == null || !parsed.priceCurrency) return;
+      if (!parsed) return;
       const lineGame = payload.game ?? app.game;
+      if (!parsed.item || parsed.priceAmount == null || !parsed.priceCurrency) {
+        if (noteLogReply(lineGame, parsed.partner)) setAllOffers(loadOffers());
+        return;
+      }
       const offer = offerFromWhisper(parsed, lineGame, app.leagueFor(lineGame));
       if (!offer) return;
+      const soldReply = alreadySoldCommand(offer, loadOffers(), loadSales(), app.settings.tradeMessageTemplates);
       const before = new Set(loadOffers().map((o) => o.id));
+      if (soldReply) {
+        const saved = addOffer({
+          ...offer,
+          status: 'declined',
+          overlayDismissedAt: Date.now(),
+          autoRepliedAt: Date.now(),
+        });
+        setAllOffers(loadOffers());
+        // The trade overlay window is the single owner of automatic replies
+        // in the desktop app; TrackerView only records the declined offer.
+        void sendToGame(soldReply).then((result) => {
+          if (result === 'sent') {
+            pushToast(`Auto-replied to ${saved.buyer}: ${saved.item} has already sold.`, 'info', 'Already sold');
+          } else if (result === 'copied') {
+            pushToast(`Already-sold reply for ${saved.buyer} copied to clipboard.`, 'info', 'Already sold');
+          } else {
+            pushToast(`Could not send the already-sold reply to ${saved.buyer}.`, 'warning', 'Already sold');
+          }
+        });
+        return;
+      }
       const saved = addOffer(offer);
       if (!before.has(saved.id) && (saved.game !== app.game || saved.league !== app.league)) {
         app.switchToGame(saved.game, saved.league);
       }
     });
-    return () => off();
-  }, [bridge, app.game, app.league, app.leagueFor, app.switchToGame]);
+    const offEvent = bridge.onGameEvent((payload) => {
+      const event = parseAreaEvent(payload.line);
+      if (!event) return;
+      const updated = applyLogAreaEvent(payload.game ?? app.game, event);
+      if (!updated) return;
+      setAllOffers(loadOffers());
+      if (event.kind === 'joined') {
+        pushToast(
+          updated.status === 'trading'
+            ? `${updated.buyer} joined the area - ready to trade.`
+            : `${updated.buyer} joined the area.`,
+          'success',
+          'Trade request',
+        );
+      } else {
+        pushToast(`${updated.buyer} left the area.`, 'info', 'Trade request');
+      }
+    });
+    return () => {
+      off();
+      offEvent();
+    };
+  }, [bridge, app.game, app.league, app.leagueFor, app.settings.tradeMessageTemplates, app.switchToGame, pushToast]);
 
   useEffect(() => {
     if (bridge?.onTradeOverlayFocus) {
@@ -223,24 +271,30 @@ export function TradeOverlayView() {
           }
         }
         const revenue = ov ? convertToPrimary(offer.priceAmount, offer.priceCurrency, ov) : null;
-        if (revenue == null) {
-          pushToast('Exchange rates are still loading; cannot record this sale yet.', 'warning');
-          return;
-        }
-        const patch = tradeActionPatch(offer, actionId) ?? {};
+        const patch = tradeActionPatch(offer, actionId) ?? { status: 'completed', completedAt: Date.now() };
         const costPrimary = offer.costPrimary ?? 0;
+        // Marking an item sold must always finish the request; only the
+        // ledger entry depends on exchange rates being available.
         updateOffer(offer.id, { ...patch, costPrimary });
-        addSale({
-          game: offer.game,
-          league: offer.league,
-          item: offer.item,
-          quantity: 1,
-          revenuePrimary: revenue,
-          costPrimary,
-          createdAt: Date.now(),
-          note: `Buyer: ${offer.buyer}`,
-        });
-        pushToast(`Sale recorded: ${offer.item}.`, 'success', 'Marked sold');
+        if (revenue != null) {
+          addSale({
+            game: offer.game,
+            league: offer.league,
+            item: offer.item,
+            quantity: 1,
+            revenuePrimary: revenue,
+            costPrimary,
+            createdAt: Date.now(),
+            note: `Buyer: ${offer.buyer}`,
+          });
+          pushToast(`Sale recorded: ${offer.item}.`, 'success', 'Marked sold');
+        } else {
+          pushToast(
+            `Marked ${offer.item} as sold. Exchange rates are unavailable, so the sale was not added to the ledger.`,
+            'warning',
+            'Marked sold',
+          );
+        }
       } else if (actionId === 'complete' && offer.direction === 'out') {
         // Completing a purchase also sends the customizable Thank seller
         // message. Do not set thankedAt: the Completed state keeps its manual
@@ -412,6 +466,12 @@ export function TradeOverlayView() {
                         {offerStatusLabel(offer)}
                       </span>
                       <span>{timeAgo(offer.receivedAt)}</span>
+                      {offer.leftAreaAt ? (
+                        <span>left area {timeAgo(offer.leftAreaAt)}</span>
+                      ) : offer.joinedAreaAt ? (
+                        <span>in area {timeAgo(offer.joinedAreaAt)}</span>
+                      ) : null}
+                      {offer.lastReplyAt && <span>replied {timeAgo(offer.lastReplyAt)}</span>}
                       {offer.stillInterestedAt &&
                         (incoming ? (
                           <span>
@@ -449,7 +509,20 @@ export function TradeOverlayView() {
 
           <footer className="trade-overlay__foot">
             <span>{locked ? 'Position locked' : 'Drag header to move'}</span>
-            <span>Opacity is in Settings</span>
+            <span>
+              Opacity is in{' '}
+              <button
+                type="button"
+                className="trade-overlay__settings-link"
+                onClick={() => {
+                  if (bridge?.openSettings) void bridge.openSettings('overlay');
+                  else window.location.assign('/?view=settings');
+                }}
+                title="Open Settings - Overlay & messages"
+              >
+                Settings
+              </button>
+            </span>
           </footer>
         </div>
         <ToastHost />

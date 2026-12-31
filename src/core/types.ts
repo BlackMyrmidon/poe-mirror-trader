@@ -378,6 +378,19 @@ export interface TradeOffer {
   completedAt?: number;
   /** Set when a completed request is dismissed from the separate trade overlay. */
   overlayDismissedAt?: number;
+  /** Last time Client.txt reported the partner joining the current area. */
+  joinedAreaAt?: number;
+  /** Last time Client.txt reported the partner leaving the current area. */
+  leftAreaAt?: number;
+  /** Last non-trade whisper reply received from the partner. */
+  lastReplyAt?: number;
+  /** Set when this incoming request was auto-declined because the item had already sold. */
+  autoRepliedAt?: number;
+}
+
+export interface AreaEvent {
+  kind: 'joined' | 'left';
+  player: string;
 }
 
 export interface SaleEntry {
@@ -464,7 +477,8 @@ export type TradeMessageTemplateKey =
   | 'stillAvailable'
   | 'thankBuyer'
   | 'thankSeller'
-  | 'whisperAgain';
+  | 'whisperAgain'
+  | 'alreadySold';
 
 export type TradeMessageTemplates = Record<TradeMessageTemplateKey, string>;
 

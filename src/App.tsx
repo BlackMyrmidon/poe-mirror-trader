@@ -66,7 +66,37 @@ function renderView(view: ViewId, onRetry: () => void) {
 
 function Shell() {
   const app = useApp();
-  const { settings } = app;
+  const { settings, setView, setSettingsSection } = app;
+
+  useEffect(() => {
+    const bridge = desktop();
+    if (!bridge?.onOpenView) return;
+    const validViews: ViewId[] = [
+      'price-check',
+      'market',
+      'exchange',
+      'tracker',
+      'stash',
+      'campaign',
+      'map-check',
+      'toolbox',
+      'settings',
+    ];
+    return bridge.onOpenView((payload) => {
+      const view = validViews.includes(payload.view as ViewId) ? (payload.view as ViewId) : null;
+      if (payload.view === 'settings') {
+        const section =
+          payload.section === 'trading' || payload.section === 'overlay' || payload.section === 'controls'
+            ? payload.section
+            : 'overlay';
+        setSettingsSection(section);
+        // If Settings is already mounted on the Data tab, switch it back to
+        // the General tab and apply the requested section immediately.
+        window.dispatchEvent(new CustomEvent('poe-mirror-trader:open-settings', { detail: section }));
+      }
+      if (view) setView(view);
+    });
+  }, [setSettingsSection, setView]);
 
   // Push saved hotkeys and log settings to the desktop shell once the dashboard loads.
   useEffect(() => {

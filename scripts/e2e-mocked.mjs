@@ -937,6 +937,24 @@ try {
   );
   const ringStatIds = ringQuery?.stats?.[0]?.filters?.map((f) => f.id) || [];
   assert(!ringStatIds.includes('implicit.stat_cold_res'), 'initial ring search omits the unchecked implicit stat');
+  console.log('Price Check item comparison panel');
+  await page.getByRole('button', { name: 'Pin current item' }).click();
+  await page.waitForTimeout(150);
+  const dashboardPinText = await page.locator('.pc-compare').innerText();
+  assert(
+    /pinned/i.test(dashboardPinText) && dashboardPinText.includes('Doom Loop'),
+    'dashboard Compare pins the current item',
+  );
+  assert(
+    dashboardPinText.includes('Pinned item - check another item'),
+    'dashboard Compare prompts for the next item after pinning',
+  );
+  await page.locator('.pc-compare__clear').click();
+  await page.waitForTimeout(150);
+  assert(
+    (await page.locator('.pc-compare').innerText()).includes('Pin this item'),
+    'dashboard Compare can be unpinned',
+  );
   await page.getByRole('button', { name: 'Clear price history' }).click();
   await page.getByRole('button', { name: 'Clear all' }).click();
   await page.waitForTimeout(150);
@@ -1025,6 +1043,44 @@ try {
     searches.at(-1)?.body?.query?.query?.filters?.trade_filters?.filters?.indexed === undefined,
     'overlay listed age Any ignores listing age',
   );
+  console.log('Overlay item comparison pin');
+  const overlaySampleButton = page.locator('.hud-actions button', { hasText: 'Sample' });
+  await overlaySampleButton.click();
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Compare', exact: true }).click();
+  await page.waitForTimeout(200);
+  const pinnedCompareText = await page.locator('.hud-compare').innerText();
+  assert(
+    /pinned/i.test(pinnedCompareText) &&
+      pinnedCompareText.includes('Doom Loop') &&
+      pinnedCompareText.includes('Pinned item - check another item'),
+    'overlay Compare pins the checked item and prompts for the next one',
+  );
+  // Two more Sample clicks complete the 3-item cycle (back to Rare Ring) while
+  // checking different items, so later Sample cycling starts from the same spot.
+  await overlaySampleButton.click();
+  await page.waitForTimeout(600);
+  await overlaySampleButton.click();
+  await page.waitForTimeout(600);
+  const currentCompareText = await page.locator('.hud-compare').innerText();
+  assert(
+    /pinned/i.test(currentCompareText) &&
+      /current/i.test(currentCompareText) &&
+      currentCompareText.includes('Divine Orb') &&
+      !currentCompareText.includes('Pinned item - check another item'),
+    'overlay Compare shows pinned vs current item',
+  );
+  assert(
+    currentCompareText.includes('No matching affixes'),
+    'overlay Compare reports when the two items share no affixes',
+  );
+  await page.locator('.hud-compare__head button[aria-label="Unpin comparison"]').click();
+  await page.waitForTimeout(200);
+  assert((await page.locator('.hud-compare').count()) === 0, 'unpinning closes the overlay comparison panel');
+  await page.locator('.hud-actions button', { hasText: 'Paste text' }).click();
+  await page.locator('.hud-paste textarea').fill(SOUL_SKEWER);
+  await page.locator('.hud-paste button', { hasText: 'Check item' }).click();
+  await page.waitForTimeout(800);
   const overlayPriceFilter = page.locator('.hud-actions .price-filter');
   await overlayPriceFilter.getByLabel('Minimum price').fill('1');
   await overlayPriceFilter.getByLabel('Maximum price').fill('5');

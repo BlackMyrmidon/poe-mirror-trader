@@ -1524,6 +1524,12 @@ try {
     /Data, cache & privacy/.test(dataTabText) && /PoE Mirror Trader/.test(dataTabText),
     'Data & about tab shows the privacy and about panels',
   );
+  const releasesLink = page.locator('.about-releases a');
+  assert(
+    (await releasesLink.getAttribute('href')) === 'https://github.com/BlackMyrmidon/poe-mirror-trader/releases' &&
+      (await releasesLink.innerText()).includes('View releases on GitHub'),
+    'About panel links to the GitHub Releases page for manual updates',
+  );
 
   console.log('Separate trade requests overlay');
   await page.goto(`${server.url}/?tradeOverlay=1`, { waitUntil: 'domcontentloaded' });

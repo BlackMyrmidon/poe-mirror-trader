@@ -181,7 +181,7 @@ A separate always-on-top overlay window handles manual in-person trade requests 
 - Overlay toggle key, price-check key, item lookup key (`Ctrl+Q`), hideout teleport key (`F5`), optional manual `Client.txt` path, auto-detection toggle, hide-on-blur toggle, separate trade overlay opacity (40-100%), trade overlay display (Auto / Dot / Full), trade overlay position lock and editable trade overlay message templates.
 - **Path of Exile account (desktop):** Sign in opens the official `pathofexile.com/login` page in a dedicated window; after sign-in the account name is shown, with Refresh and Sign out. The isolated session is used only for Instant Buyout hideout tokens and Travel requests, never exposed to the renderer, and cleared on sign-out.
 - Desktop shell status, log detection status, cache entry count, refresh exchange rates, open overlay, and a two-step **Reset local data**.
-- About section with data sources, credits and version.
+- About section with data sources, credits, version and a manual **View releases on GitHub** link (opens the GitHub Releases page; no automatic update checks, downloads or installs).
 
 ### Direct Travel to Hideout
 

@@ -415,6 +415,71 @@ html.overlay-window #root {
   gap: 6px;
 }
 
+.hud-recent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hud-recent__label {
+  flex: none;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.hud-recent__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.hud-recent__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--muted);
+  font-size: 0.66rem;
+  line-height: 1.25;
+  cursor: pointer;
+  text-align: left;
+}
+
+.hud-recent__item:hover {
+  border-color: rgba(228, 179, 90, 0.35);
+  background: rgba(228, 179, 90, 0.08);
+  color: var(--text);
+}
+
+.hud-recent__item.is-active {
+  border-color: rgba(228, 179, 90, 0.45);
+  background: rgba(228, 179, 90, 0.13);
+  color: #f4e4c7;
+}
+
+.hud-recent__name {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-recent__price {
+  flex: none;
+  color: var(--gold-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .hud-seller-filter {
   display: inline-flex;
   align-items: center;
@@ -544,6 +609,10 @@ html.overlay-window #root {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.hud-item__checked {
+  color: var(--faint);
 }
 
 /* Affix range editor */

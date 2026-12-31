@@ -1344,6 +1344,32 @@ try {
   );
   assert(historyAfterSamples === 1, 'overlay Sample buttons do not add history entries');
 
+  console.log('Overlay recent checks and clear item');
+  const overlayRecent = page.locator('.hud-recent__item');
+  const checkedLabel = await page.locator('.hud-item__checked').innerText();
+  assert(
+    (await overlayRecent.count()) > 0 && /checked\s+(?:just now|\d+[mhd]\s+ago)/i.test(checkedLabel),
+    'overlay labels the last checked time and shows the recent history strip',
+  );
+  await page.getByRole('button', { name: 'Clear last checked item' }).click();
+  await page.waitForTimeout(180);
+  assert(
+    (await page.locator('.hud-idle').count()) === 1 &&
+      (await page.locator('.hud-item__name').count()) === 0 &&
+      (await overlayRecent.count()) > 0,
+    'Clear last checked item returns the HUD to idle while keeping recent checks',
+  );
+  await overlayRecent.first().click();
+  await page.waitForTimeout(700);
+  const reopenedRecent = await page.evaluate(() => ({
+    name: document.querySelector('.hud-item__name')?.textContent?.trim() || '',
+    checked: document.querySelector('.hud-item__checked')?.textContent?.trim() || '',
+  }));
+  assert(
+    Boolean(reopenedRecent.name) && /checked\s+(?:just now|\d+[mhd]\s+ago)/i.test(reopenedRecent.checked),
+    'clicking a recent history entry reloads and re-checks that item',
+  );
+
   console.log('Settings: hotkeys reference and recorder');
   await page.goto(`${server.url}/?view=settings`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(700);
@@ -1619,6 +1645,30 @@ try {
     tradeOverlayState.cards.some((text) => /Buyer\s*BuyerOne/.test(text || '')) &&
       tradeOverlayState.cards.some((text) => /You whispered\s*SellerTwo/.test(text || '')),
     'trade overlay shows both incoming and outgoing in-person requests',
+  );
+  const coherentActionLayout = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('.trade-request')];
+    const measure = (buyer, label) => {
+      const card = cards.find((el) => el.textContent?.includes(buyer));
+      if (!card) return null;
+      const button = [...card.querySelectorAll('.trade-request__actions .btn')].find(
+        (el) => el.textContent?.trim() === label,
+      );
+      if (!button) return null;
+      const cr = card.getBoundingClientRect();
+      const br = button.getBoundingClientRect();
+      return { height: Math.round(cr.height), offset: Math.round(br.top - cr.top) };
+    };
+    return { incoming: measure('BuyerOne', 'Decline'), outgoing: measure('SellerTwo', 'Cancel') };
+  });
+  assert(
+    Boolean(
+      coherentActionLayout?.incoming &&
+      coherentActionLayout.outgoing &&
+      coherentActionLayout.incoming.height === coherentActionLayout.outgoing.height &&
+      Math.abs(coherentActionLayout.incoming.offset - coherentActionLayout.outgoing.offset) <= 1,
+    ),
+    'buyer and seller request cards share the taller height and align Decline/Cancel vertically',
   );
   await page.getByRole('button', { name: 'Unlock trade overlay position' }).click();
   await page.waitForTimeout(150);

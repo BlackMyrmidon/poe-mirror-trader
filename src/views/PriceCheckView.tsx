@@ -134,7 +134,7 @@ export function PriceCheckView() {
             onDraftChange={setDraft}
             onSubmitDraft={submitDraft}
             onPaste={pasteFromClipboard}
-            onSample={(text) => pc.checkItem(text)}
+            onSample={(text) => pc.checkItem(text, { recordHistory: false })}
             onClear={pc.clear}
             onAddToStash={addToStash}
             onCopyForCraft={() => void copyForCraft()}

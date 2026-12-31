@@ -11,6 +11,27 @@ PoE Mirror Trader uses GitHub Actions for pull-request validation and for buildi
 
 A release is only published when both CI jobs pass. Pre-release tags such as `v1.0.0-rc.1` are published as GitHub pre-releases; plain tags such as `v1.0.0` are published as latest. Release artifacts are currently unsigned; Windows SmartScreen may warn on first launch.
 
+### Release notes format
+
+Keep release notes short. Use only two sections:
+
+```markdown
+## Download
+
+- **Portable** (`PoE-Mirror-Trader-X.Y.Z-portable.exe`) - run directly, no installation.
+- **Installer** (`PoE-Mirror-Trader-X.Y.Z-x64.exe`) - Start Menu and desktop shortcuts.
+
+## What's new
+
+- Short user-facing highlights.
+```
+
+Do not add extra sections (notes, links, comparison changelog, contributor lists) unless explicitly requested.
+
+### Release retention
+
+Keep only the **two newest published GitHub Releases** (latest + one previous). After a new release is published and verified, delete any older GitHub Releases, their assets and their tags. Apply the same rule to local `release/` artifacts: keep the newest two version sets and delete older installers/portables/blockmaps.
+
 ### Release assets
 
 - `PoE-Mirror-Trader-<version>-x64.exe` — Windows installer (NSIS).
@@ -41,6 +62,7 @@ Releases are prepared through a pull request so the version bump and any final f
 
    Pushing the tag starts the **Release** workflow.
 5. Watch the run under **Actions → Release**. When it succeeds, the release appears under **Releases** with downloadable assets and auto-generated notes. Edit the release notes on GitHub if you want a hand-written summary.
+6. Prune older releases so only the **two newest** remain (see Release retention above): delete any older GitHub Releases/assets/tags and older local `release/` artifact sets.
 
 ### Re-running or repairing a release
 

@@ -6,6 +6,7 @@ import {
   BookOpen,
   ClipboardPaste,
   Copy,
+  Eraser,
   ExternalLink,
   HandCoins,
   Lock,
@@ -51,6 +52,7 @@ import {
   formatAmount,
   formatSignedPercent,
   priceInCurrency,
+  relativeTime,
   shortCurrency,
 } from '../core/format';
 import { parseItem } from '../core/itemParser';
@@ -90,7 +92,7 @@ import { copyItemForCraftOfExile, looksLikeAdvancedItemText } from '../lib/craft
 import { findExchangeForItem } from '../lib/currencyExchange';
 import { desktop } from '../lib/desktop';
 import { openExternalUrl } from '../lib/external';
-import { recordPriceHistory } from '../lib/history';
+import { recordPriceHistory, usePriceHistory, type PriceCheckHistoryEntry } from '../lib/history';
 import { loadOffers, addOffer, addSale, setOfferStatus, updateOffer } from '../lib/tracker';
 import { useApp } from '../state/AppContext';
 import { useToast } from '../state/ToastContext';
@@ -119,6 +121,8 @@ interface QuickState {
   query: TradeQuery | null;
   rateLimit?: RateLimitInfo;
   rawText: string;
+  /** When the current item was last checked/searched. */
+  checkedAt: number | null;
 }
 
 interface LookupState {
@@ -132,6 +136,16 @@ interface LookupState {
 }
 
 const EMPTY_LOOKUP: LookupState = { open: false, item: null, error: null, primary: false };
+
+function historyEstimateLabel(entry: PriceCheckHistoryEntry): string | null {
+  if (entry.estimateDisplay != null && entry.displayCurrency) {
+    return `${formatAmount(entry.estimateDisplay)} ${shortCurrency(entry.displayCurrency)}`;
+  }
+  if (entry.estimatePrimary != null && entry.primaryCurrency) {
+    return `${formatAmount(entry.estimatePrimary)} ${shortCurrency(entry.primaryCurrency)}`;
+  }
+  return null;
+}
 
 function emptyQuick(): QuickState {
   return {
@@ -147,6 +161,7 @@ function emptyQuick(): QuickState {
     queryId: null,
     query: null,
     rawText: '',
+    checkedAt: null,
   };
 }
 
@@ -172,6 +187,8 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   const [listingFocus, setListingFocus] = useState(-1);
   const [collapsed, setCollapsed] = useState(() => Boolean(app.settings.overlayStartCollapsed));
   const [overlayLocked, setOverlayLocked] = useState(false);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const historyEntries = usePriceHistory();
   const [extraExchange, setExtraExchange] = useState<{
     key: string;
     overview: ExchangeOverview;
@@ -199,6 +216,11 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   useEffect(() => {
     watchesRef.current = watches;
   }, [watches]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTick(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const closeLookup = useCallback(() => {
     const primary = lookupRef.current.open && lookupRef.current.primary;
@@ -351,6 +373,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         total: null,
         queryId: null,
         query: null,
+        checkedAt: Date.now(),
       }));
       try {
         const activePriceMin = priceMinRef.current;
@@ -446,6 +469,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
           stage: 'done',
           profile,
           tolerance: carriedTolerance,
+          checkedAt: Date.now(),
         });
         return;
       }
@@ -642,6 +666,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   }, [bridge]);
 
   const parsed = quick.parsed;
+  const recentEntries = useMemo(() => [...historyEntries].sort((a, b) => b.at - a.at).slice(0, 5), [historyEntries]);
   const sellerCategory = parsed ? tradeCategoryOption(parsed) : null;
   const sellerRarity = parsed ? tradeRarityOption(parsed) : null;
   const baseOverviewFor = parsed && app.overview && app.overview.game === parsed.game ? app.overview : null;
@@ -841,6 +866,14 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     void searchItemInternal(item, nextFilters, token, quick.profile, percent);
   }
 
+  function clearQuickItem() {
+    runToken.current += 1;
+    const cleared = emptyQuick();
+    quickRef.current = cleared;
+    setQuick(cleared);
+    setListingFocus(-1);
+  }
+
   function clearQuickAffixes() {
     const snapshot = quickRef.current;
     if (checkingCurrency || busy) return;
@@ -921,6 +954,22 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       return;
     }
     await checkItem(text);
+  }
+
+  async function openRecentHistoryEntry(entry: PriceCheckHistoryEntry) {
+    listingTypeRef.current = entry.listingType;
+    setListingType(entry.listingType);
+    listingAgeRef.current = entry.listingAge;
+    setListingAge(entry.listingAge);
+    const nextPriceCurrency = normalizeTradePriceCurrency(entry.game, entry.priceCurrency ?? priceCurrencyRef.current);
+    priceMinRef.current = entry.priceMin;
+    priceMaxRef.current = entry.priceMax;
+    priceCurrencyRef.current = nextPriceCurrency;
+    setPriceMin(entry.priceMin);
+    setPriceMax(entry.priceMax);
+    setPriceCurrency(nextPriceCurrency);
+    if (entry.game !== appRef.current.game) appRef.current.setGame(entry.game);
+    await checkItem(entry.rawText, entry.profile, false);
   }
 
   async function copyForCraft() {
@@ -1188,6 +1237,17 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                 </button>
               ))}
             </div>
+            {parsed && (
+              <button
+                type="button"
+                className="icon-btn icon-btn--sm"
+                onClick={clearQuickItem}
+                title="Clear last checked item"
+                aria-label="Clear last checked item"
+              >
+                <Eraser size={15} />
+              </button>
+            )}
             {mode === 'desktop' && (
               <button
                 type="button"
@@ -1333,6 +1393,34 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                     />
                   </div>
 
+                  {recentEntries.length > 0 && (
+                    <div className="hud-recent" aria-label="Recent price checks">
+                      <span className="hud-recent__label">Recent</span>
+                      <div className="hud-recent__list">
+                        {recentEntries.map((entry) => {
+                          const estimateLabel = historyEstimateLabel(entry);
+                          const active = Boolean(
+                            parsed && parsed.game === entry.game && quick.rawText === entry.rawText,
+                          );
+                          const checkedLabel = relativeTime(new Date(entry.at).toISOString(), nowTick);
+                          return (
+                            <button
+                              key={entry.id}
+                              type="button"
+                              className={cx('hud-recent__item', active && 'is-active')}
+                              onClick={() => void openRecentHistoryEntry(entry)}
+                              title={`${entry.name || entry.baseType} - ${entry.baseType} - ${entry.league} - checked ${checkedLabel}`}
+                            >
+                              <span className={cx('history-game-dot', entry.game)} />
+                              <span className="hud-recent__name">{entry.name || entry.baseType}</span>
+                              {estimateLabel && <span className="hud-recent__price">{estimateLabel}</span>}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   {showPaste && (
                     <div className="hud-paste">
                       <textarea
@@ -1394,6 +1482,12 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                             {parsed.rarity}
                             {parsed.itemLevel != null ? ` · ilvl ${parsed.itemLevel}` : ''}
                             {parsed.isCorrupted ? ' · corrupted' : ''}
+                            {quick.checkedAt != null && (
+                              <span className="hud-item__checked">
+                                {' '}
+                                · checked {relativeTime(new Date(quick.checkedAt).toISOString(), nowTick)}
+                              </span>
+                            )}
                           </div>
                         </div>
                         <div className="hud-item__actions">

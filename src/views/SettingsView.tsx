@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Database,
+  ExternalLink,
   EyeOff,
   Gamepad2,
   Info,
@@ -20,7 +21,14 @@ import {
   Wrench,
 } from 'lucide-react';
 import { HotkeyInput } from '../components/HotkeyInput';
-import { DEFAULT_SETTINGS, DEFAULT_RULES, DEFAULT_TRADE_MESSAGE_TEMPLATES, GAMES, PROFILES } from '../core/constants';
+import {
+  DEFAULT_SETTINGS,
+  DEFAULT_RULES,
+  DEFAULT_TRADE_MESSAGE_TEMPLATES,
+  GAMES,
+  PROFILES,
+  RELEASES_URL,
+} from '../core/constants';
 import { cx, displayOptionsFor, displayCurrencyLabel, shortCurrency } from '../core/format';
 import { hotkeyParts, normalizeHotkey, validateHotkeys, type HotkeyBinding } from '../core/hotkeys';
 import type { AppSettings, GameId, MacroItem, ProfileId, TradeMessageTemplateKey } from '../core/types';
@@ -930,8 +938,14 @@ export function SettingsView() {
               <p className="offers-intro">
                 A fast, local-first Path of Exile 1 &amp; 2 trade companion. PoE Mirror Trader combines clipboard price
                 checks, market live watches, currency exchange, trade tracking, stash valuation, campaign routes and map
-                checks in one overlay — without ads, popups or telemetry.
+                checks in one overlay - without ads, popups or telemetry.
               </p>
+              <div className="about-releases">
+                <a className="btn btn--outline btn--sm" href={RELEASES_URL} target="_blank" rel="noreferrer">
+                  <ExternalLink size={13} /> View releases on GitHub
+                </a>
+                <span>Updates are manual only - no automatic downloads or background update checks.</span>
+              </div>
               <ul className="tip-list">
                 <li>
                   <strong>Data sources:</strong> official Path of Exile trade API (search, fetch, bulk exchange,

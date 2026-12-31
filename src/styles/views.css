@@ -4203,6 +4203,24 @@
   gap: 6px;
 }
 
+.about-releases {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 12px;
+}
+
+.about-releases span {
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--faint);
+}
+
+.about-releases .btn {
+  text-decoration: none;
+}
+
 .about-footer {
   display: flex;
   flex-wrap: wrap;

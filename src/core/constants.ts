@@ -320,6 +320,8 @@ export const DEFAULT_RULES: string[] = [
   'No analytics, no ads, no auto-updater popups. Your data stays on this PC.',
 ];
 
+export const RELEASES_URL = 'https://github.com/BlackMyrmidon/poe-mirror-trader/releases';
+
 export const DEFAULT_TRADE_MESSAGE_TEMPLATES: TradeMessageTemplates = {
   invite: '/invite {player}',
   myHideout: '/hideout',

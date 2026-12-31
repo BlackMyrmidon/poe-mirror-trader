@@ -1217,8 +1217,8 @@
 
 .item-tooltip.rarity-unique .item-tooltip__name,
 .item-tooltip.rarity-unique .item-tooltip__type {
-  color: #af6025;
-  text-shadow: 0 0 7px rgba(225, 100, 0, 0.55);
+  color: #c87430;
+  text-shadow: 0 0 8px rgba(225, 100, 0, 0.6);
 }
 
 .item-tooltip.rarity-currency .item-tooltip__name,
@@ -1476,8 +1476,8 @@
 }
 
 .rarity-text-unique {
-  color: #af6025 !important;
-  text-shadow: 0 0 7px rgba(225, 100, 0, 0.55);
+  color: #c87430 !important;
+  text-shadow: 0 0 8px rgba(225, 100, 0, 0.6);
 }
 
 .rarity-text-magic {

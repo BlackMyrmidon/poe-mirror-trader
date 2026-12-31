@@ -4,8 +4,10 @@ import {
   currencyNameToId,
   defaultMacros,
   fillBulkWhisper,
+  looksLikeAreaEvent,
   looksLikeWhisperLine,
   offerFromWhisper,
+  parseAreaEvent,
   parseWhisperLine,
 } from '../src/core/whisper';
 
@@ -227,6 +229,29 @@ describe('parseWhisperLine', () => {
       priceCurrency: 'divine',
       league: 'Standard',
     });
+  });
+});
+
+describe('parseAreaEvent', () => {
+  it('parses localized area join/leave lines and ignores other log lines', () => {
+    expect(parseAreaEvent('2026/12/29 10:00:00 [INFO Client 1] : PMT_Buyer_User has joined the area.')).toEqual({
+      kind: 'joined',
+      player: 'PMT_Buyer_User',
+    });
+    expect(parseAreaEvent('2026/12/29 10:01:00 [INFO Client 1] : <Guild> PMT_Buyer_User has left the area.')).toEqual({
+      kind: 'left',
+      player: 'PMT_Buyer_User',
+    });
+    expect(parseAreaEvent('2026/12/29 10:01:00 [INFO Client 1] : Käufer hat das Gebiet betreten.')).toEqual({
+      kind: 'joined',
+      player: 'Käufer',
+    });
+    expect(parseAreaEvent('2026/12/29 10:01:00 [INFO Client 1] : 구매자 님이 지역에 들어왔습니다.')).toEqual({
+      kind: 'joined',
+      player: '구매자',
+    });
+    expect(looksLikeAreaEvent('2026/12/29 10:01:00 [INFO Client 1] : Buyer has left the area.')).toBe(true);
+    expect(looksLikeAreaEvent('2026/12/29 10:01:00 [INFO Client 1] : You have entered The Coast.')).toBe(false);
   });
 });
 

@@ -1,5 +1,5 @@
 import { CURRENCY_ALIASES, slugify } from './constants';
-import type { GameId, TradeOffer } from './types';
+import type { AreaEvent, GameId, TradeOffer } from './types';
 
 export interface ParsedWhisper {
   direction: 'in' | 'out';
@@ -79,6 +79,72 @@ const WHISPER_MARKER_RE = new RegExp(
 /** True when a Client.txt line has a whisper direction marker (any language). */
 export function looksLikeWhisperLine(line: string): boolean {
   return WHISPER_MARKER_RE.test(line);
+}
+
+const AREA_PREFIX = String.raw`(?:^|\]\s*):\s*(?:<[^>]*>\s*)?`;
+const AREA_EVENT_PATTERNS: Array<{ kind: AreaEvent['kind']; re: RegExp }> = [
+  { kind: 'joined', re: new RegExp(`${AREA_PREFIX}(?<player>.+?) has joined the area\\.?$`, 'i') },
+  { kind: 'left', re: new RegExp(`${AREA_PREFIX}(?<player>.+?) has left the area\\.?$`, 'i') },
+  { kind: 'joined', re: new RegExp(`${AREA_PREFIX}(?<player>.+?) hat das Gebiet betreten\\.?$`, 'i') },
+  { kind: 'left', re: new RegExp(`${AREA_PREFIX}(?<player>.+?) hat das Gebiet verlassen\\.?$`, 'i') },
+  { kind: 'joined', re: new RegExp(`${AREA_PREFIX}(?<player>.+?) a rejoint la zone\\.?$`, 'i') },
+  { kind: 'left', re: new RegExp(`${AREA_PREFIX}(?<player>.+?) a quitt\u00e9 la zone\\.?$`, 'i') },
+  { kind: 'joined', re: new RegExp(`${AREA_PREFIX}(?<player>.+?) se uni\u00f3 al \u00e1rea\\.?$`, 'i') },
+  { kind: 'left', re: new RegExp(`${AREA_PREFIX}(?<player>.+?) abandon\u00f3 el \u00e1rea\\.?$`, 'i') },
+  { kind: 'joined', re: new RegExp(`${AREA_PREFIX}(?<player>.+?) entrou na \u00e1rea\\.?$`, 'i') },
+  { kind: 'left', re: new RegExp(`${AREA_PREFIX}(?<player>.+?) saiu da \u00e1rea\\.?$`, 'i') },
+  {
+    kind: 'joined',
+    re: new RegExp(
+      `${AREA_PREFIX}(?<player>.+?) \u043f\u0440\u0438\u0441\u043e\u0435\u0434\u0438\u043d\u0438\u043b\u0441\u044f`,
+      'i',
+    ),
+  },
+  {
+    kind: 'left',
+    re: new RegExp(
+      `${AREA_PREFIX}(?<player>.+?) \u043f\u043e\u043a\u0438\u043d\u0443\u043b \u043e\u0431\u043b\u0430\u0441\u0442\u044c`,
+      'i',
+    ),
+  },
+  {
+    kind: 'joined',
+    re: new RegExp(
+      `${AREA_PREFIX}(?<player>.+?) \ub2d8\uc774 \uc9c0\uc5ed\uc5d0 \ub4e4\uc5b4\uc654\uc2b5\ub2c8\ub2e4\\.?$`,
+    ),
+  },
+  {
+    kind: 'left',
+    re: new RegExp(
+      `${AREA_PREFIX}(?<player>.+?) \ub2d8\uc774 \uc9c0\uc5ed\uc5d0\uc11c \ub098\uac14\uc2b5\ub2c8\ub2e4\\.?$`,
+    ),
+  },
+  {
+    kind: 'joined',
+    re: new RegExp(
+      `${AREA_PREFIX}(?<player>.+?) \u0e40\u0e02\u0e49\u0e32\u0e2a\u0e39\u0e48\u0e1e\u0e37\u0e49\u0e19\u0e17\u0e35\u0e48\\.?$`,
+    ),
+  },
+  {
+    kind: 'left',
+    re: new RegExp(
+      `${AREA_PREFIX}(?<player>.+?) \u0e2d\u0e2d\u0e01\u0e08\u0e32\u0e01\u0e1e\u0e37\u0e49\u0e19\u0e17\u0e35\u0e48\\.?$`,
+    ),
+  },
+];
+
+/** Parse a Client.txt area join/leave line (English or localized). */
+export function parseAreaEvent(line: string): AreaEvent | null {
+  for (const pattern of AREA_EVENT_PATTERNS) {
+    const match = pattern.re.exec(line);
+    const player = match?.groups?.player?.trim();
+    if (player) return { kind: pattern.kind, player };
+  }
+  return null;
+}
+
+export function looksLikeAreaEvent(line: string): boolean {
+  return parseAreaEvent(line) !== null;
 }
 
 interface WhisperEnvelope {

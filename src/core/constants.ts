@@ -331,6 +331,7 @@ export const DEFAULT_TRADE_MESSAGE_TEMPLATES: TradeMessageTemplates = {
   thankSeller: '@{player} ty',
   // Blank falls back to resending the original outgoing trade whisper.
   whisperAgain: '',
+  alreadySold: '@{player} Sorry, {item} has already sold.',
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {

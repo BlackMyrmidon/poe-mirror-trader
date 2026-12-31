@@ -76,11 +76,11 @@ export interface InputDeps {
   getGameState: () => InputState;
   isOverlayVisible: () => boolean;
   isOverlayShownOverGame: () => boolean;
-  hideOverlay: () => void;
+  /** Fade the main HUD to low opacity while chat is being handed to the game. */
+  fadeOverlayForChat: (faded: boolean) => void;
   /** Separate movable trade-requests overlay. */
   isTradeOverlayVisible: () => boolean;
-  hideTradeOverlay: () => void;
-  showTradeOverlayInactive: () => void;
+  fadeTradeOverlayForChat: (faded: boolean) => void;
   /** Bring the running game window to the foreground before sending chat. */
   focusGameWindow: () => Promise<boolean>;
   onMacroTrigger: (id: string, text: string) => void;
@@ -181,7 +181,9 @@ export function createInputService(deps: InputDeps): InputService {
     opts?: { fromHotkey?: boolean; macroId?: string },
   ): Promise<'sent' | 'copied' | 'failed'> {
     const run = async (): Promise<'sent' | 'copied' | 'failed'> => {
-      let restoreTradeOverlay = false;
+      const mainOverlayVisible = deps.isOverlayVisible();
+      const tradeOverlayVisible = deps.isTradeOverlayVisible();
+      let fadedOverlays = false;
       try {
         const state = deps.getGameState();
         if (!state.gameRunning) {
@@ -189,23 +191,16 @@ export function createInputService(deps: InputDeps): InputService {
           clipboard.writeText(text);
           return 'copied';
         }
-        let hidOverlay = false;
-        if (deps.isTradeOverlayVisible()) {
-          // The trade overlay stays on screen while playing. Hide it just long
-          // enough to focus the game, then show it again without stealing
-          // focus back from the game.
-          deps.hideTradeOverlay();
-          restoreTradeOverlay = true;
-          hidOverlay = true;
-        } else if (deps.isOverlayVisible()) {
-          deps.hideOverlay();
-          hidOverlay = true;
-        }
+        // Keep overlays visible but nearly transparent while the game gets
+        // keyboard focus. Hiding/showing windows made the action flicker.
+        if (mainOverlayVisible) deps.fadeOverlayForChat(true);
+        if (tradeOverlayVisible) deps.fadeTradeOverlayForChat(true);
+        fadedOverlays = mainOverlayVisible || tradeOverlayVisible;
         // Buttons in the dashboard, trade overlay or pinned HUD focus the app
         // window instead of the game. Explicitly bring the game to the
         // foreground before injecting chat, and keep clipboard copy as the
         // fallback when no game window can be focused.
-        if (hidOverlay || !deps.getGameState().gameActive) {
+        if (fadedOverlays || !deps.getGameState().gameActive) {
           const focused = await deps.focusGameWindow();
           if (!focused) {
             clipboard.writeText(text);
@@ -264,7 +259,10 @@ export function createInputService(deps: InputDeps): InputService {
         } catch {
           // ignore cleanup failures
         }
-        if (restoreTradeOverlay) deps.showTradeOverlayInactive();
+        if (fadedOverlays) {
+          if (mainOverlayVisible) deps.fadeOverlayForChat(false);
+          if (tradeOverlayVisible) deps.fadeTradeOverlayForChat(false);
+        }
       }
     };
     return enqueue(run);

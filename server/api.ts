@@ -1,10 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import packageJson from '../package.json' with { type: 'json' };
+import { CLIENT_STRINGS, type ClientLanguage } from '../src/core/localization/clientStrings';
 import type { GameId } from '../src/core/types';
 import { cache } from './cache';
 import { UpstreamError } from './http';
 import { attachLiveClient, listLiveSessions, startLiveSession, stopLiveSession } from './live';
 import { fetchEconomyOverview, fetchNinjaLeagues } from './ninja';
+import { localizeItemText } from './localization';
 import { importPoe1Stash } from './stash';
 import {
   fetchBulkExchange,
@@ -145,6 +147,20 @@ export async function handleApi(
       const game = queryGame(url);
       const catalog = await fetchTradeBaseTypeCatalog(game);
       writeJson(res, 200, catalog);
+      return true;
+    }
+
+    if (method === 'POST' && path === '/api/localize-item') {
+      const body = await readJsonBody(req);
+      const text = typeof body.text === 'string' ? body.text : '';
+      if (!text.trim()) throw new UpstreamError('Item text is required.', 400);
+      const game = body.game === 'poe1' || body.game === 'poe2' ? body.game : null;
+      const language =
+        typeof body.language === 'string' && Object.prototype.hasOwnProperty.call(CLIENT_STRINGS, body.language)
+          ? (body.language as ClientLanguage)
+          : undefined;
+      const result = await localizeItemText(text, { game, language });
+      writeJson(res, 200, result);
       return true;
     }
 

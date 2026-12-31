@@ -1,5 +1,5 @@
 import { DEFAULT_TRADE_MESSAGE_TEMPLATES } from './constants';
-import type { TradeMessageTemplateKey, TradeMessageTemplates, TradeOffer } from './types';
+import type { AreaEvent, SaleEntry, TradeMessageTemplateKey, TradeMessageTemplates, TradeOffer } from './types';
 
 export type TradeRequestActionId =
   'invite' | 'hideout' | 'trade' | 'still-interested' | 'whisper-again' | 'complete' | 'thank' | 'decline' | 'dismiss';
@@ -46,6 +46,29 @@ export const DEMO_SAMPLE_LIMIT = 8;
 /** True for offers still in the active trade pipeline. */
 export function isActiveOfferStatus(status: TradeOffer['status']): boolean {
   return status === 'new' || status === 'invited' || status === 'trading';
+}
+
+function samePlayer(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/**
+ * Apply a Client.txt area join/leave event to an active offer. Returns the
+ * patch when the event belongs to this offer's partner, otherwise null.
+ */
+export function areaEventPatch(offer: TradeOffer, event: AreaEvent, now = Date.now()): Partial<TradeOffer> | null {
+  if (!isActiveOfferStatus(offer.status) || !samePlayer(offer.buyer, event.player)) return null;
+  if (event.kind === 'left') return { leftAreaAt: now };
+  const patch: Partial<TradeOffer> = { joinedAreaAt: now, leftAreaAt: undefined };
+  if (offer.status === 'new') patch.status = 'invited';
+  else if (offer.status === 'invited') patch.status = 'trading';
+  return patch;
+}
+
+/** Record a non-trade whisper reply from an active offer's partner. */
+export function replyEventPatch(offer: TradeOffer, player: string, now = Date.now()): Partial<TradeOffer> | null {
+  if (!isActiveOfferStatus(offer.status) || !samePlayer(offer.buyer, player)) return null;
+  return { lastReplyAt: now };
 }
 
 /**
@@ -302,6 +325,47 @@ export function tradeActionCommand(
     default:
       return null;
   }
+}
+
+function normalizeItemName(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * Automatic reply for a new incoming whisper about an item already marked
+ * sold/completed in the same game and league. Returns the rendered chat line
+ * (or null when the item is not sold).
+ */
+export function alreadySoldCommand(
+  offer: Pick<
+    TradeOffer,
+    'direction' | 'game' | 'league' | 'item' | 'buyer' | 'priceAmount' | 'priceCurrency' | 'message'
+  >,
+  offers: TradeOffer[],
+  sales: SaleEntry[],
+  templates?: Partial<TradeMessageTemplates>,
+): string | null {
+  if (offer.direction !== 'in') return null;
+  const item = normalizeItemName(offer.item);
+  if (!item) return null;
+  const soldOffer = offers.some(
+    (o) =>
+      !o.sample &&
+      o.game === offer.game &&
+      o.league === offer.league &&
+      o.direction === 'in' &&
+      o.status === 'completed' &&
+      normalizeItemName(o.item) === item,
+  );
+  const soldLedger = sales.some(
+    (s) => s.game === offer.game && s.league === offer.league && normalizeItemName(s.item) === item,
+  );
+  if (!soldOffer && !soldLedger) return null;
+  const resolved = { ...DEFAULT_TRADE_MESSAGE_TEMPLATES, ...(templates ?? {}) } as TradeMessageTemplates;
+  return renderTradeTemplate(templateOrDefault(resolved, 'alreadySold', DEFAULT_TRADE_MESSAGE_TEMPLATES.alreadySold), {
+    ...offer,
+    item: offer.item.trim().replace(/\s+/g, ' '),
+  } as TradeOffer);
 }
 
 /** State changes applied after an action's chat command succeeds (or is copied). */

@@ -412,9 +412,27 @@ html.trade-overlay-window--desktop .trade-overlay-root {
   line-height: 1.4;
 }
 
+.trade-overlay__settings-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold-2);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.trade-overlay__settings-link:hover {
+  color: var(--gold);
+}
+
 .trade-overlay-root .trade-overlay__stack > .toast-host {
   position: static;
   width: 100%;
   max-width: none;
   pointer-events: none;
+  /* Keep stacked action notifications nearly touching instead of spaced apart. */
+  gap: 2px;
 }

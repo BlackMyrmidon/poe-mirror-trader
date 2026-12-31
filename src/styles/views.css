@@ -2229,6 +2229,14 @@
   overflow-wrap: anywhere;
 }
 
+.offer-card__event {
+  margin-top: 3px;
+  font-size: 0.68rem;
+  color: var(--green);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
 .offer-card__price {
   flex: none;
   text-align: right;
@@ -4910,4 +4918,136 @@
 }
 .filter-row.is-high-value:hover {
   background: linear-gradient(90deg, rgba(228, 179, 90, 0.14), rgba(228, 179, 90, 0.04));
+}
+
+/* Price Check item comparison panel */
+.pc-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 11px;
+  border: 1px solid rgba(228, 179, 90, 0.22);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(228, 179, 90, 0.045), transparent 70%), var(--panel);
+}
+
+.pc-compare__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pc-compare__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-2);
+}
+
+.pc-compare__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pc-compare__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.pc-compare__item > span {
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.pc-compare__item > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+.pc-compare__item > small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-compare__item em,
+.pc-compare__metrics em {
+  font-style: normal;
+  font-weight: 700;
+}
+
+.pc-compare__item .is-up,
+.pc-compare__metrics .is-up em {
+  color: var(--green);
+}
+
+.pc-compare__item .is-down,
+.pc-compare__metrics .is-down em {
+  color: var(--red);
+}
+
+.pc-compare__metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-compare__metrics > span {
+  white-space: nowrap;
+}
+
+.pc-compare__metrics em {
+  margin-left: 4px;
+}
+
+.pc-compare__shared,
+.pc-compare__hint {
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: var(--faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-compare__clear {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.66rem;
+  color: var(--faint);
+  cursor: pointer;
+}
+
+.pc-compare__clear:hover {
+  color: var(--text);
 }

@@ -89,6 +89,12 @@ export const api = {
     };
   },
 
+  localizeItem: (body: { text: string; game?: GameId | null; language?: string }) =>
+    request<{ language: string; game: GameId | null; text: string; translated: boolean }>('/api/localize-item', {
+      method: 'POST',
+      body,
+    }),
+
   search: (body: { game: GameId; league: string; query: TradeQuery }) =>
     request<TradeSearchResult>('/api/trade/search', { method: 'POST', body }),
 

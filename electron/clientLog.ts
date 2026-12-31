@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { GameId } from '../src/core/types';
-import { looksLikeWhisperLine } from '../src/core/whisper';
+import { looksLikeAreaEvent, looksLikeWhisperLine } from '../src/core/whisper';
 
 export interface LogWatcherOptions {
   clientLogPath?: string;
@@ -154,12 +154,18 @@ export class ClientLogWatcher {
   private options: LogWatcherOptions = {};
   private onWhisper: (line: string, game: GameId) => void;
   private onStatus: (status: LogStatus) => void;
+  private onGameEvent?: (line: string, game: GameId) => void;
   private lastError: string | null = null;
   private ticks = 0;
 
-  constructor(onWhisper: (line: string, game: GameId) => void, onStatus: (status: LogStatus) => void) {
+  constructor(
+    onWhisper: (line: string, game: GameId) => void,
+    onStatus: (status: LogStatus) => void,
+    onGameEvent?: (line: string, game: GameId) => void,
+  ) {
     this.onWhisper = onWhisper;
     this.onStatus = onStatus;
+    this.onGameEvent = onGameEvent;
   }
 
   start(options: LogWatcherOptions): void {
@@ -276,6 +282,8 @@ export class ClientLogWatcher {
           if (!line) continue;
           if (looksLikeWhisperLine(line)) {
             this.onWhisper(line, file.game);
+          } else if (this.onGameEvent && looksLikeAreaEvent(line)) {
+            this.onGameEvent(line, file.game);
           }
         }
         if (file.leftover.length > 64_000) file.leftover = '';

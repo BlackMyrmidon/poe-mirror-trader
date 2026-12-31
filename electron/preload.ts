@@ -27,8 +27,10 @@ contextBridge.exposeInMainWorld('poeMirrorTrader', {
   ) => subscribe('overlay:lookup-item', cb),
   onWhisperLine: (cb: (payload: { line: string; at: number; game?: 'poe1' | 'poe2' }) => void) =>
     subscribe('log:whisper', cb),
+  onGameEvent: (cb: (payload: { line: string; at: number; game?: 'poe1' | 'poe2' }) => void) =>
+    subscribe('log:game-event', cb),
   onMacroTrigger: (cb: (payload: { id: string; text: string }) => void) => subscribe('macro:trigger', cb),
-  onOpenView: (cb: (payload: { view: string }) => void) => subscribe('app:open-view', cb),
+  onOpenView: (cb: (payload: { view: string; section?: string }) => void) => subscribe('app:open-view', cb),
   onTradeAuth: (cb: (payload: unknown) => void) => subscribe('trade-auth', cb),
   onTradeOverlayFocus: (cb: (focused: boolean) => void) => subscribe('trade-overlay:focus', cb),
   getTradeAuth: () => ipcRenderer.invoke('trade:auth'),
@@ -46,6 +48,7 @@ contextBridge.exposeInMainWorld('poeMirrorTrader', {
   setTradeOverlayLocked: (locked: boolean) => ipcRenderer.invoke('trade-overlay:lock', locked),
   resizeTradeOverlay: (width: number, height: number) => ipcRenderer.invoke('trade-overlay:resize', width, height),
   showDashboard: () => ipcRenderer.invoke('dashboard:show'),
+  openSettings: (section?: string) => ipcRenderer.invoke('settings:open', section),
   sendChat: (text: string) => ipcRenderer.invoke('chat:send', text),
   copyText: (text: string) => ipcRenderer.invoke('clipboard:copy', text),
   readClipboard: () => ipcRenderer.invoke('clipboard:read'),

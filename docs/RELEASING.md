@@ -6,7 +6,7 @@ PoE Mirror Trader uses GitHub Actions for pull-request validation and for buildi
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `.github/workflows/ci.yml` | Pull requests to `master`, pushes to `master`, manual runs, and called by the release workflow | Ubuntu: `format:check`, typecheck, 199 unit tests, production build, mocked browser E2E. Windows: production build and Electron shell E2E. |
+| `.github/workflows/ci.yml` | Pull requests to `master`, pushes to `master`, manual runs, and called by the release workflow | Ubuntu: `format:check`, typecheck, 213 unit tests, production build, mocked browser E2E. Windows: production build and Electron shell E2E. |
 | `.github/workflows/release.yml` | Tags matching `v*`, or manual run with an existing tag | Runs the full CI workflow, verifies the tag matches `package.json`, packages the Windows installer and portable exe with `electron-builder`, then creates or updates the GitHub Release with the generated notes and artifacts. |
 
 A release is only published when both CI jobs pass. Pre-release tags such as `v1.0.0-rc.1` are published as GitHub pre-releases; plain tags such as `v1.0.0` are published as latest. Release artifacts are currently unsigned; Windows SmartScreen may warn on first launch.
@@ -30,7 +30,7 @@ Do not add extra sections (notes, links, comparison changelog, contributor lists
 
 ### Release retention
 
-Keep only the **two newest published GitHub Releases** (latest + one previous). After a new release is published and verified, delete any older GitHub Releases, their assets and their tags. Apply the same rule to local `release/` artifacts: keep the newest two version sets and delete older installers/portables/blockmaps.
+Keep only the **three newest published GitHub Releases** (latest + two previous). After a new release is published and verified, delete any older GitHub Releases, their assets and their tags. Apply the same rule to local `release/` artifacts: keep the newest three version sets and delete older installers/portables/blockmaps.
 
 ### Release assets
 
@@ -62,7 +62,7 @@ Releases are prepared through a pull request so the version bump and any final f
 
    Pushing the tag starts the **Release** workflow.
 5. Watch the run under **Actions → Release**. When it succeeds, the release appears under **Releases** with downloadable assets and auto-generated notes. Edit the release notes on GitHub if you want a hand-written summary.
-6. Prune older releases so only the **two newest** remain (see Release retention above): delete any older GitHub Releases/assets/tags and older local `release/` artifact sets.
+6. Prune older releases so only the **three newest** remain (see Release retention above): delete any older GitHub Releases/assets/tags and older local `release/` artifact sets.
 
 ### Re-running or repairing a release
 

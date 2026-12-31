@@ -9,9 +9,13 @@ import { clearAllStored, usePersistentState } from '../lib/storage';
 export type ViewId =
   'price-check' | 'market' | 'exchange' | 'tracker' | 'stash' | 'campaign' | 'map-check' | 'toolbox' | 'settings';
 
+export type SettingsSection = 'trading' | 'overlay' | 'controls';
+
 interface AppContextValue {
   view: ViewId;
   setView: (view: ViewId) => void;
+  settingsSection: SettingsSection;
+  setSettingsSection: (section: SettingsSection) => void;
   game: GameId;
   setGame: (game: GameId) => void;
   /** Switch game (and optionally that game's league) in one update, e.g. when a trade whisper arrives. */
@@ -325,6 +329,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refreshOverview = useCallback(() => setOverviewNonce((n) => n + 1), []);
 
   const [overlayPreview, setOverlayPreview] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>('trading');
   const [exchangeFocus, setExchangeFocus] = useState<string | null>(null);
   const openExchangeFor = useCallback(
     (itemId: string | null) => {
@@ -343,6 +348,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       view,
       setView,
+      settingsSection,
+      setSettingsSection,
       game,
       setGame,
       switchToGame,
@@ -370,6 +377,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [
       view,
       setView,
+      settingsSection,
       game,
       setGame,
       switchToGame,

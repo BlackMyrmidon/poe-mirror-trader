@@ -37,6 +37,7 @@ import type {
 import { api } from '../lib/api';
 import { findExchangeForItem } from '../lib/currencyExchange';
 import { recordPriceHistory, type PriceCheckHistoryEntry } from '../lib/history';
+import { localizeItemForParsing } from '../lib/itemLocalization';
 import { useApp } from './AppContext';
 import { useToast } from './ToastContext';
 import { useTradeAuth } from './TradeAuthContext';
@@ -431,8 +432,11 @@ export function PriceCheckProvider({ children }: { children: ReactNode }) {
       resultIdsRef.current = [];
       let item: ParsedItem;
       try {
-        item = parseItem(text, { game });
+        const localizedText = await localizeItemForParsing(text, game);
+        if (token !== runToken.current) return;
+        item = parseItem(localizedText, { game });
       } catch (err) {
+        if (token !== runToken.current) return;
         setParsed(null);
         setParseError(errorMessage(err));
         setStage('idle');

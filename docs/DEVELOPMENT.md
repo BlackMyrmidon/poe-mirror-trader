@@ -25,7 +25,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (199 tests)
+# Unit tests (213 tests)
 npm test
 
 # Optional formatting check (Prettier)
@@ -251,15 +251,15 @@ scripts/         esbuild scripts, native helper build, dev Electron launcher, ic
 ## Testing & CI
 
 ```bash
-npm test          # 199 unit tests, no network required
+npm test          # 213 unit tests, no network required
 npm run typecheck
 npm run format:check
 
 npm run build            # required first: E2E suites run the built app
-npm run test:e2e         # mocked browser UI (164 assertions)
-npm run test:e2e:electron # desktop shell (31 assertions)
+npm run test:e2e         # mocked browser UI (171 assertions)
+npm run test:e2e:electron # desktop shell (32 assertions)
 npm run test:e2e:all     # both suites
-npm run ci               # format check + typecheck + 199 unit tests + build + mocked browser E2E
+npm run ci               # format check + typecheck + 213 unit tests + build + mocked browser E2E
 ```
 
 - `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes; deterministic and offline-safe. Uses Edge/Chrome locally or Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).
@@ -278,6 +278,9 @@ Honest scope notes:
 - **Service Board** is not included.
 - **Live Watch uses 15-second polling** rather than the private trade-site WebSocket.
 - **PoE 2 has no public stash API**, so Stash Tracker relies on Price Check / manual entries / sample stash.
-- **Localization:** the app UI and item-copy/stat parser are English-only. Incoming and outgoing in-person trade whispers (including official trade-site Direct Whisper templates) are parsed in all supported PoE client languages, so the Trade Tracker and trade requests overlay work for buyers using English, German, French, Spanish, Portuguese, Russian, Thai, Traditional/Simplified Chinese, Korean or Japanese clients.
+- **Localization:** the app UI stays English, while incoming/outgoing trade whispers and item copies are parsed in all supported PoE client languages (English, German, French, Spanish, Portuguese, Russian, Thai, Traditional/Simplified Chinese, Korean or Japanese). Localized copies are normalized by `server/localization.ts` (`/api/localize-item`): item classes, rarity, names, requirements, properties, metadata and stat lines are translated to English before `parseItem`; Korean stat templates are bundled, while other languages pair localized and English GGG trade stat catalogs by ID (cached 24h). Bundled localization data is regenerated with `node scripts/build-localization-data.mjs` from MIT-licensed pob-redux locale packs and Exiled Exchange 2 client strings (see `NOTICE`).
+- **Automatic trade status:** `Client.txt` area join/leave events and partner replies flow through `log:game-event`/`log:whisper` to advance active Trade Tracker offers (`New whisper -> Invited -> Trading`) and record in-area/left-area/replied timestamps without removing manual pipeline buttons.
+- **Item comparison:** Price Check and the overlay share a pinned-item comparison snapshot (`overlay.comparePin`) with price estimate, derived DPS/defence metrics and shared affixes (`src/core/compare.ts`).
 - **Windows builds are currently unsigned**; Windows SmartScreen may warn on first launch.
-- Planned: multi-language item copy parser, saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional private-league account features, OCR/screenshot scanners.
+- Planned: saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional private-league account features, OCR/screenshot scanners, Map Check localization.
+

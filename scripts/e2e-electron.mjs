@@ -210,6 +210,24 @@ try {
       expandedWindow.width >= 380 && (await tradePage.locator('.trade-overlay__card').count()) === 1,
       'clicking the dot expands the full trade overlay window',
     );
+    await tradePage.getByRole('button', { name: 'Settings', exact: true }).click();
+    await dash.waitForTimeout(500);
+    const settingsFromTradeOverlay = await dash.evaluate(() => {
+      const overlayTab = [...document.querySelectorAll('.settings-section-tab')].find((tab) =>
+        /Overlay & messages/.test(tab.textContent || ''),
+      );
+      return {
+        settingsVisible: Boolean(document.querySelector('.settings-panel')),
+        overlayTabSelected: overlayTab?.getAttribute('aria-selected') === 'true',
+        tradeOpacitySlider: Boolean(document.querySelector('input[aria-label="Trade overlay opacity"]')),
+      };
+    });
+    assert(
+      settingsFromTradeOverlay.settingsVisible &&
+        settingsFromTradeOverlay.overlayTabSelected &&
+        settingsFromTradeOverlay.tradeOpacitySlider,
+      'trade overlay footer Settings opens dashboard Settings on Overlay & messages',
+    );
     await tradePage.getByRole('button', { name: 'Lock trade overlay position' }).click();
     await dash.waitForTimeout(350);
     const tradeLocked = await app.evaluate(({ BrowserWindow }) => {

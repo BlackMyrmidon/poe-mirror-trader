@@ -26,17 +26,25 @@ import {
   primaryToCurrency,
   shortCurrency,
 } from '../core/format';
-import { offerStatusLabel, sampleGenerationBlocked, tradeActionCommand } from '../core/tradeActions';
+import {
+  alreadySoldCommand,
+  offerStatusLabel,
+  sampleGenerationBlocked,
+  tradeActionCommand,
+} from '../core/tradeActions';
+import { createSampleToken, randomizeSampleName, randomizeSampleText } from '../core/samples';
 import type { GameId, SaleEntry, TradeOffer } from '../core/types';
-import { parseWhisperLine, offerFromWhisper } from '../core/whisper';
+import { parseAreaEvent, parseWhisperLine, offerFromWhisper } from '../core/whisper';
 import { copyText, playAlertTone, sendToGame } from '../lib/clipboard';
 import { desktop } from '../lib/desktop';
 import {
   addOffer,
   addSale,
+  applyLogAreaEvent,
   clearTracker,
   loadOffers,
   loadSales,
+  noteLogReply,
   removeOffer,
   removeSale,
   setOfferStatus,
@@ -165,15 +173,39 @@ export function TrackerView() {
   intakeLineRef.current = (line: string, lineGame?: GameId, sample = false) => {
     const parsed = parseWhisperLine(line);
     if (!parsed) return;
-    if (!parsed.item || parsed.priceAmount == null || !parsed.priceCurrency) return;
+    if (!parsed.item || parsed.priceAmount == null || !parsed.priceCurrency) {
+      if (noteLogReply(lineGame ?? game, parsed.partner)) refresh();
+      return;
+    }
     const offer = offerFromWhisper(parsed, lineGame ?? game, app.leagueFor(lineGame ?? game));
     if (!offer) return;
     if (sample) offer.sample = true;
+    const soldReply =
+      !sample && offer.direction === 'in'
+        ? alreadySoldCommand(offer, loadOffers(), loadSales(), app.settings.tradeMessageTemplates)
+        : null;
     const before = new Set(loadOffers().map((o) => o.id));
-    const saved = addOffer(offer);
+    const saved = addOffer(
+      soldReply ? { ...offer, status: 'declined', overlayDismissedAt: Date.now(), autoRepliedAt: Date.now() } : offer,
+    );
     const after = loadOffers();
     if (!before.has(saved.id)) {
       setOffers(after);
+      if (soldReply) {
+        // In the desktop app TradeOverlayView owns sending the auto-reply so
+        // the two windows never send it twice. Browser preview handles it here.
+        if (!bridge && saved.autoRepliedAt) {
+          void sendToGame(soldReply).then((result) => {
+            if (result === 'copied') {
+              pushToast(`Already-sold reply for ${saved.buyer} copied to clipboard.`, 'info', 'Already sold');
+            } else if (result === 'failed') {
+              pushToast(`Could not copy the already-sold reply for ${saved.buyer}.`, 'warning', 'Already sold');
+            }
+          });
+        }
+        pushToast(`${saved.buyer}: ${saved.item} was already sold - auto-reply prepared.`, 'info', 'Already sold');
+        return;
+      }
       if (saved.game !== game || saved.league !== league) app.switchToGame(saved.game, saved.league);
       if (app.settings.soundAlerts) playAlertTone();
       pushToast(
@@ -188,8 +220,25 @@ export function TrackerView() {
     const off = bridge?.onWhisperLine((payload) => {
       intakeLineRef.current(payload.line, payload.game);
     });
-    return () => off?.();
-  }, [bridge]);
+    const offEvent = bridge?.onGameEvent((payload) => {
+      const event = parseAreaEvent(payload.line);
+      if (!event) return;
+      const updated = applyLogAreaEvent(payload.game ?? game, event);
+      if (!updated) return;
+      refresh();
+      pushToast(
+        event.kind === 'joined'
+          ? `${updated.buyer} joined the area${updated.status === 'trading' ? ' - ready to trade' : ''}.`
+          : `${updated.buyer} left the area.`,
+        event.kind === 'joined' ? 'success' : 'info',
+        'Trade request',
+      );
+    });
+    return () => {
+      off?.();
+      offEvent?.();
+    };
+  }, [bridge, game, pushToast]);
 
   const currentOffers = useMemo(
     () => offers.filter((o) => o.game === game && o.league === league),
@@ -280,24 +329,31 @@ export function TrackerView() {
       return;
     }
     const revenue = offerPrimary(offer);
-    if (revenue == null) {
-      pushToast('Exchange rates are still loading; cannot record this sale yet.', 'warning');
-      return;
-    }
     const cost = costFor(offer);
+    // Marking an item sold must always complete the request; the sale ledger
+    // entry is only possible when exchange rates are available.
     updateOffer(offer.id, { status: 'completed', completedAt: Date.now(), costPrimary: cost });
-    addSale({
-      game: offer.game,
-      league: offer.league,
-      item: offer.item,
-      quantity: 1,
-      revenuePrimary: revenue,
-      costPrimary: cost,
-      createdAt: Date.now(),
-      note: `Buyer: ${offer.buyer}`,
-    });
-    refresh();
-    pushToast(`Sale recorded: ${offer.item}.`, 'success', 'Marked as sold');
+    if (revenue != null) {
+      addSale({
+        game: offer.game,
+        league: offer.league,
+        item: offer.item,
+        quantity: 1,
+        revenuePrimary: revenue,
+        costPrimary: cost,
+        createdAt: Date.now(),
+        note: `Buyer: ${offer.buyer}`,
+      });
+      refresh();
+      pushToast(`Sale recorded: ${offer.item}.`, 'success', 'Marked as sold');
+    } else {
+      refresh();
+      pushToast(
+        `Marked ${offer.item} as sold. Exchange rates are unavailable, so the sale was not added to the ledger.`,
+        'warning',
+        'Marked as sold',
+      );
+    }
   }
 
   const sampleLimit = DEMO_WHISPERS[game].length + DEMO_COMPLETED_OFFERS[game].length;
@@ -325,7 +381,7 @@ export function TrackerView() {
     const list = DEMO_WHISPERS[game];
     const index = liveOffers.filter((offer) => offer.sample && offer.game === game).length;
     if (index < list.length) {
-      intakeLineRef.current(list[index], game, true);
+      intakeLineRef.current(randomizeSampleText(list[index]), game, true);
       if (tab !== 'active') setTab('active');
       return;
     }
@@ -333,8 +389,13 @@ export function TrackerView() {
     const sample = completedSamples[index - list.length];
     if (!sample) return;
     const now = Date.now();
+    const token = createSampleToken();
+    const buyer = randomizeSampleName(sample.buyer, token);
+    const message = randomizeSampleText(sample.message, token);
     addOffer({
       ...sample,
+      buyer,
+      message,
       game,
       league: app.leagueFor(game),
       receivedAt: now,
@@ -345,7 +406,7 @@ export function TrackerView() {
     });
     refresh();
     setTab('history');
-    pushToast(`${sample.buyer}: ${sample.item} - completed sample`, 'success', 'Sample completed sale');
+    pushToast(`${buyer}: ${sample.item} - completed sample`, 'success', 'Sample completed sale');
   }
 
   function pasteWhisper() {
@@ -640,6 +701,23 @@ export function TrackerView() {
                         <div className="offer-card__message" title={offer.message}>
                           {offer.message}
                         </div>
+                        {(offer.joinedAreaAt || offer.leftAreaAt || offer.lastReplyAt) && (
+                          <div className="offer-card__event">
+                            {offer.leftAreaAt
+                              ? `Left area ${formatDateTime(offer.leftAreaAt)}`
+                              : offer.joinedAreaAt
+                                ? `In area ${formatDateTime(offer.joinedAreaAt)}`
+                                : ''}
+                            {offer.lastReplyAt
+                              ? `${offer.leftAreaAt || offer.joinedAreaAt ? ' - ' : ''}Replied ${formatDateTime(offer.lastReplyAt)}`
+                              : ''}
+                          </div>
+                        )}
+                        {offer.autoRepliedAt && (
+                          <div className="offer-card__event">
+                            Auto-replied: item already sold - {formatDateTime(offer.autoRepliedAt)}
+                          </div>
+                        )}
                         {offer.stillInterestedAt && (
                           <div className="offer-card__still">
                             {isIncoming

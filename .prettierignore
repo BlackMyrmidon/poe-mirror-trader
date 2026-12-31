@@ -6,4 +6,5 @@ release/
 build/
 coverage/
 package-lock.json
+server/localization/data/
 *.md

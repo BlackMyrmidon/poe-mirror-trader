@@ -1,5 +1,6 @@
+import { areaEventPatch, replyEventPatch } from '../core/tradeActions';
 import { buildWhisper } from '../core/whisper';
-import type { GameId, OfferStatus, SaleEntry, TradeOffer } from '../core/types';
+import type { AreaEvent, GameId, OfferStatus, SaleEntry, TradeOffer } from '../core/types';
 import type { PricedListing } from '../core/pricing';
 import { desktop } from './desktop';
 import { readStored, writeStored } from './storage';
@@ -43,6 +44,7 @@ export function addOffer(offer: Omit<TradeOffer, 'id'> & { id?: string }): Trade
     ? undefined
     : offers.find(
         (o) =>
+          !o.sample &&
           o.buyer === next.buyer &&
           o.item === next.item &&
           o.message === next.message &&
@@ -61,6 +63,34 @@ export function addOffer(offer: Omit<TradeOffer, 'id'> & { id?: string }): Trade
 
 export function updateOffer(id: string, patch: Partial<TradeOffer>): void {
   saveOffers(loadOffers().map((o) => (o.id === id ? { ...o, ...patch } : o)));
+}
+
+export function applyLogAreaEvent(game: GameId, event: AreaEvent, now = Date.now()): TradeOffer | null {
+  const offers = loadOffers();
+  let updated: TradeOffer | null = null;
+  const next = offers.map((offer) => {
+    if (updated || offer.game !== game) return offer;
+    const patch = areaEventPatch(offer, event, now);
+    if (!patch) return offer;
+    updated = { ...offer, ...patch };
+    return updated;
+  });
+  if (updated) saveOffers(next);
+  return updated;
+}
+
+export function noteLogReply(game: GameId, player: string, now = Date.now()): TradeOffer | null {
+  const offers = loadOffers();
+  let updated: TradeOffer | null = null;
+  const next = offers.map((offer) => {
+    if (updated || offer.game !== game) return offer;
+    const patch = replyEventPatch(offer, player, now);
+    if (!patch) return offer;
+    updated = { ...offer, ...patch };
+    return updated;
+  });
+  if (updated) saveOffers(next);
+  return updated;
 }
 
 export function setOfferStatus(id: string, status: OfferStatus): void {

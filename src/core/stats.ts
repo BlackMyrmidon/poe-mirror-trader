@@ -136,6 +136,8 @@ interface PseudoRule {
   weight: number;
   /** Which canonical base stats count as a contributor */
   matches: (canonical: string) => 'direct' | 'element' | 'attribute' | 'resistance' | null;
+  /** Optional contribution multiplier for stats that imply another value (e.g. Strength -> Life). */
+  factor?: (canonical: string, item: ParsedItem) => number;
   family: 'resistance' | 'attribute' | 'resource';
 }
 
@@ -187,7 +189,17 @@ const PSEUDO_RULES: PseudoRule[] = [
     label: 'Total maximum Life',
     weight: 52,
     family: 'resource',
-    matches: (c) => (c === '# to maximum life' ? 'direct' : null),
+    // PoE 2 Strength grants 2 maximum Life per point; PoE 1 grants 0.5.
+    // Include all-attribute and Strength hybrid rolls because they also add Strength.
+    matches: (c) =>
+      c === '# to maximum life' ||
+      c === '# to strength' ||
+      c === '# to all attributes' ||
+      c === '# to strength and dexterity' ||
+      c === '# to strength and intelligence'
+        ? 'direct'
+        : null,
+    factor: (c, item) => (c === '# to maximum life' ? 1 : item.game === 'poe2' ? 2 : 0.5),
   },
   {
     id: 'pseudo.pseudo_total_mana',
@@ -505,8 +517,14 @@ export function buildStatFilters(item: ParsedItem, stats: TradeStat[], profile: 
         canonicals.add(canonical);
       }
     }
-    if (contributors.length < 2) continue;
-    const sum = contributors.reduce((acc, m) => acc + (m.value ?? 0), 0);
+    if (!contributors.length) continue;
+    const factors = contributors.map((mod) => rule.factor?.(canonicalStatText(mod.text), item) ?? 1);
+    const weighted = factors.some((factor) => factor !== 1);
+    // A single unweighted modifier is already shown as its explicit filter;
+    // pseudo rows add value when they combine multiple mods or convert a
+    // related stat such as Strength into Life.
+    if (contributors.length < 2 && !weighted) continue;
+    const sum = contributors.reduce((acc, m, index) => acc + (m.value ?? 0) * factors[index], 0);
     if (sum <= 0) continue;
     // "Total Resistance" duplicates "Total Elemental Resistance" when there is no chaos res.
     if (rule.id === 'pseudo.pseudo_total_resistance') {

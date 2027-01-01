@@ -209,6 +209,76 @@ describe('buildStatFilters', () => {
     expect(filters.some((f) => f.statId === 'pseudo.pseudo_total_all_attributes')).toBe(false);
   });
 
+  it('builds Total maximum Life from flat Life and Strength (2 Life per Strength in PoE 2, 0.5 in PoE 1)', () => {
+    const ring = parseItem(`Item Class: Rings
+Rarity: Rare
+Doom Loop
+Sapphire Ring
+--------
+Requires: Level 65
+--------
+{ Prefix Modifier "Virile" (Tier: 5) - Life }
++80 to maximum Life
+{ Suffix Modifier "of the Titan" (Tier: 3) - Attribute }
++30 to Strength`);
+    const life = buildStatFilters(ring, STATS, 'quick').filters.find((f) => f.statId === 'pseudo.pseudo_total_life');
+    expect(life).toMatchObject({ value: 140, min: 126, enabled: true });
+    expect(life?.contributors).toEqual(['+80 to maximum Life', '+30 to Strength']);
+    expect(life?.pseudoCanonicals).toEqual(['# to maximum life', '# to strength']);
+
+    const hybridStats = [
+      ...STATS,
+      { id: 'explicit.stat_str_int', text: '+# to Strength and Intelligence', type: 'explicit' },
+    ];
+    const hybrid = parseItem(`Item Class: Rings
+Rarity: Rare
+Doom Loop
+Sapphire Ring
+--------
+Requires: Level 65
+--------
++40 to maximum Life
++12 to Strength and Intelligence`);
+    expect(
+      buildStatFilters(hybrid, hybridStats, 'quick').filters.find((f) => f.statId === 'pseudo.pseudo_total_life')
+        ?.value,
+    ).toBe(40 + 24);
+
+    const strengthOnly = parseItem(`Item Class: Rings
+Rarity: Rare
+Doom Loop
+Sapphire Ring
+--------
+Requires: Level 65
+--------
++30 to Strength`);
+    expect(
+      buildStatFilters(strengthOnly, STATS, 'quick').filters.find((f) => f.statId === 'pseudo.pseudo_total_life')
+        ?.value,
+    ).toBe(60);
+
+    const poe1Ring = parseItem(`Item Class: Rings
+Rarity: Rare
+Doom Loop
+Sapphire Ring
+--------
+Requirements:
+Level: 60
+--------
++80 to maximum Life
++30 to Strength`);
+    expect(poe1Ring.game).toBe('poe1');
+    const poe1Life = buildStatFilters(poe1Ring, STATS, 'quick').filters.find(
+      (f) => f.statId === 'pseudo.pseudo_total_life',
+    );
+    expect(poe1Life?.value).toBe(80 + 15);
+
+    // A single flat Life roll is already represented by its explicit filter.
+    expect(buildStatFilters(item, STATS, 'quick').filters.some((f) => f.statId === 'pseudo.pseudo_total_life')).toBe(
+      false,
+    );
+  });
+
   it('maps reduced modifiers to increased trade stats with negative bounds', () => {
     const ring = parseItem(`Item Class: Rings
 Rarity: Rare

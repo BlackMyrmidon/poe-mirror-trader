@@ -371,8 +371,8 @@ export function SettingsView() {
                     <strong>Display currency</strong>
                     <span>
                       Estimates and listings are converted into this currency. Prices below 1 unit step down
-                      automatically (PoE 2: divine → chaos → exalted → regal; PoE 1: chaos → exalted → alch). The
-                      league’s primary currency stays visible as a secondary reference.
+                      automatically (PoE 2: divine → chaos → exalted → regal → transmute; PoE 1: chaos → exalted →
+                      alch). The league’s primary currency stays visible as a secondary reference.
                     </span>
                   </div>
                   <div className="settings-row__control settings-row__control--pair">

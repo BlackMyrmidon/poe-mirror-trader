@@ -208,7 +208,7 @@ Estimates/listings start from your **Display currency**. Below 1 unit they step 
 
 | Game | Ladder | Examples (PoE 2 display = divine) |
 | --- | --- | --- |
-| **PoE 2** | `divine → chaos → exalted → regal` | `0.054 div` → **1.07 chaos** · `0.014 div` → **4.9 exalted** · `0.0028 div` → **1.12 regal** |
+| **PoE 2** | `divine → chaos → exalted → regal → transmute` | `0.054 div` → **1.07 chaos** · `0.014 div` → **4.9 exalted** · `0.0028 div` → **1.12 regal** · sub-regal → **whole Orbs of Transmutation** |
 | **PoE 1** | `chaos → exalted → alch` (or `divine → chaos → …` when divine is selected) | `0.5 chaos` → **2.78 alch** · `300 chaos` with divine selected → **1.5 div** |
 
 Listing cards use the same ladder; primary reference value stays visible underneath.

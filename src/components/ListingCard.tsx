@@ -54,7 +54,7 @@ export function ListingCard({
   const showSubtitle = Boolean(item.name && item.typeLine && item.name !== item.typeLine);
   const mods = [...item.explicitMods, ...item.implicitMods].slice(0, compact ? 1 : 2);
   // Adaptive denomination: e.g. PoE 2 prices below 1 div show in chaos,
-  // below 1 chaos in exalted, below 1 exalted in regal.
+  // below 1 chaos in exalted, below 1 exalted in regal, then transmute.
   const adaptive = listing.primaryValue != null ? adaptivePrice(listing.primaryValue, displayCurrency, overview) : null;
   const shown =
     adaptive ??

@@ -226,10 +226,13 @@ export interface AdaptivePrice {
 }
 
 /**
- * Choose a readable denomination for a primary-currency amount: start at the
- * selected display currency and step down while the amount is below 1
- * (e.g. PoE 2: divine -> chaos -> exalted -> regal). If the amount is below 1
- * of the lowest step, it is shown fractionally in that lowest currency.
+ * Choose the largest readable denomination where the price is a whole number
+ * (or within 5% of one), starting at the display currency and stepping down
+ * the ladder only while the result is fractional or below 1. For example on
+ * PoE 2: 0.25 div becomes 5 chaos, 1.5 div becomes 30 chaos, and 0.014 div
+ * becomes 5 exalted. When no candidate is close to a whole number, the best
+ * whole-number candidate in the ladder is used; if every currency is below 1,
+ * the lowest currency is shown fractionally.
  */
 export function adaptivePrice(
   amountPrimary: number | null | undefined,
@@ -238,17 +241,39 @@ export function adaptivePrice(
 ): AdaptivePrice | null {
   if (amountPrimary == null || !Number.isFinite(amountPrimary) || !overview) return null;
   const chain = adaptiveCurrencyLadder(overview.game, displayCurrency || overview.primary);
-  let chosen: string | null = null;
-  let amount: number | null = null;
+  let lowestFraction: { currency: string; amount: number } | null = null;
+  let bestWhole: { currency: string; amount: number; error: number } | null = null;
   for (const currency of chain) {
     const converted = primaryToCurrency(amountPrimary, currency, overview);
     if (converted == null) continue;
-    chosen = currency;
-    amount = converted;
-    if (converted >= 1) break;
+    if (converted < 1) {
+      lowestFraction = { currency, amount: converted };
+      continue;
+    }
+    const whole = Math.max(1, Math.round(converted));
+    const error = Math.abs(converted - whole) / whole;
+    if (!bestWhole || error < bestWhole.error - 1e-12) {
+      bestWhole = { currency, amount: whole, error };
+    }
+    if (error <= 0.05) {
+      return { amount: whole, currency, text: `${formatAmount(whole)} ${shortCurrency(currency)}` };
+    }
   }
-  if (chosen == null || amount == null) return null;
-  return { amount, currency: chosen, text: `${formatAmount(amount)} ${shortCurrency(chosen)}` };
+  if (bestWhole) {
+    return {
+      amount: bestWhole.amount,
+      currency: bestWhole.currency,
+      text: `${formatAmount(bestWhole.amount)} ${shortCurrency(bestWhole.currency)}`,
+    };
+  }
+  if (lowestFraction) {
+    return {
+      amount: lowestFraction.amount,
+      currency: lowestFraction.currency,
+      text: `${formatAmount(lowestFraction.amount)} ${shortCurrency(lowestFraction.currency)}`,
+    };
+  }
+  return null;
 }
 
 /** Convert and format a primary-currency amount in one explicit currency. */

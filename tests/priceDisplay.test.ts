@@ -54,41 +54,44 @@ const poe2 = overviewFor('poe2');
 const poe1 = overviewFor('poe1');
 
 describe('adaptive price display', () => {
-  it('uses the selected display currency when the amount is at least 1', () => {
-    expect(adaptivePrice(2.5, 'divine', poe2)).toMatchObject({ amount: 2.5, currency: 'divine', text: '2.5 div' });
+  it('keeps whole display-currency amounts and steps fractional divine down to whole chaos', () => {
     expect(adaptivePrice(1, 'divine', poe2)?.text).toBe('1 div');
+    // 2.5 div is fractional: 50 chaos is a whole-number price.
+    expect(adaptivePrice(2.5, 'divine', poe2)).toMatchObject({ currency: 'chaos', text: '50 chaos' });
+    // 2.33 div = 46.6 chaos -> 47 chaos is within 1%.
+    expect(adaptivePrice(2.33, 'divine', poe2)).toMatchObject({ currency: 'chaos', text: '47 chaos' });
   });
 
-  it('steps PoE 2 prices down: divine -> chaos -> exalted -> regal', () => {
-    // 0.054 div = 1.08 chaos (>= 1 chaos)
-    expect(adaptivePrice(0.054, 'divine', poe2)).toMatchObject({ currency: 'chaos', text: '1.08 chaos' });
-    // 0.014 div = 0.28 chaos (< 1) = 4.9 exalted (>= 1)
-    expect(adaptivePrice(0.014, 'divine', poe2)).toMatchObject({ currency: 'exalted', text: '4.9 exalted' });
-    // 0.009 div = 0.18 chaos = 3.15 exalted (>= 1)
-    expect(adaptivePrice(0.009, 'divine', poe2)).toMatchObject({ currency: 'exalted', text: '3.15 exalted' });
-    // 0.0028 div = 0.98 exalted (< 1) = 1.12 regal (>= 1)
-    expect(adaptivePrice(0.0028, 'divine', poe2)).toMatchObject({ currency: 'regal', text: '1.12 regal' });
+  it('steps PoE 2 prices down to the currency closest to a whole number: divine -> chaos -> exalted -> regal', () => {
+    // 0.054 div = 1.08 chaos (8% off 1) = 18.9 exalted -> 19 exalted (0.5% off).
+    expect(adaptivePrice(0.054, 'divine', poe2)).toMatchObject({ currency: 'exalted', text: '19 exalted' });
+    // 0.014 div = 0.28 chaos = 4.9 exalted -> 5 exalted.
+    expect(adaptivePrice(0.014, 'divine', poe2)).toMatchObject({ currency: 'exalted', text: '5 exalted' });
+    // 0.009 div = 0.18 chaos = 3.15 exalted -> 3 exalted (within 5%).
+    expect(adaptivePrice(0.009, 'divine', poe2)).toMatchObject({ currency: 'exalted', text: '3 exalted' });
+    // 0.0028 div = 0.98 exalted = 1.12 regal -> 1 regal.
+    expect(adaptivePrice(0.0028, 'divine', poe2)).toMatchObject({ currency: 'regal', text: '1 regal' });
     // Below 1 regal: stays in regal as a fraction.
     expect(adaptivePrice(0.0005, 'divine', poe2)).toMatchObject({ currency: 'regal', text: '0.2 regal' });
   });
 
   it('steps down from the selected display currency, not from divine unconditionally', () => {
-    // Starting at chaos: 0.01 div = 0.2 chaos -> 3.5 exalted.
-    expect(adaptivePrice(0.01, 'chaos', poe2)).toMatchObject({ currency: 'exalted', text: '3.5 exalted' });
-    // Starting at chaos: 2.5 div stays in chaos (50 chaos).
+    // Starting at chaos: 0.01 div = 0.2 chaos -> 3.5 exalted / 4 regal -> 4 regal whole.
+    expect(adaptivePrice(0.01, 'chaos', poe2)).toMatchObject({ currency: 'regal', text: '4 regal' });
+    // Starting at chaos: 2.5 div = 50 chaos stays whole in chaos.
     expect(adaptivePrice(2.5, 'chaos', poe2)).toMatchObject({ currency: 'chaos', text: '50 chaos' });
-    // Starting at mirror: 2.5 div steps down to divine, not chaos.
-    expect(adaptivePrice(2.5, 'mirror', poe2)).toMatchObject({ currency: 'divine', text: '2.5 div' });
+    // Starting at mirror: 2.5 div steps down to 50 whole chaos.
+    expect(adaptivePrice(2.5, 'mirror', poe2)).toMatchObject({ currency: 'chaos', text: '50 chaos' });
   });
 
-  it('works for PoE 1 (chaos -> exalted -> alchemy) and keeps high values in the selected unit', () => {
+  it('works for PoE 1 (chaos -> exalted -> alchemy) and chooses the closest whole-number currency', () => {
     expect(adaptivePrice(50, 'chaos', poe1)?.text).toBe('50 chaos');
-    // 0.5 chaos = 0.51 exalted (< 1) = 2.78 alch (>= 1)
-    expect(adaptivePrice(0.5, 'chaos', poe1)).toMatchObject({ currency: 'alch', text: '2.78 alch' });
-    // 50 chaos with divine selected: below 1 divine, shows chaos.
+    // 0.5 chaos = 0.51 exalted = 2.78 alch -> 3 alch is the closest whole-number candidate.
+    expect(adaptivePrice(0.5, 'chaos', poe1)).toMatchObject({ currency: 'alch', text: '3 alch' });
+    // 50 chaos with divine selected: below 1 divine, shows 50 whole chaos.
     expect(adaptivePrice(50, 'divine', poe1)).toMatchObject({ currency: 'chaos', text: '50 chaos' });
-    // 300 chaos with divine selected: above 1 divine, stays divine.
-    expect(adaptivePrice(300, 'divine', poe1)).toMatchObject({ currency: 'divine', text: '1.5 div' });
+    // 300 chaos with divine selected: 1.5 div is fractional; 300 chaos is whole.
+    expect(adaptivePrice(300, 'divine', poe1)).toMatchObject({ currency: 'chaos', text: '300 chaos' });
   });
 
   it('exposes the ladder and supports fixed-currency formatting for ranges', () => {

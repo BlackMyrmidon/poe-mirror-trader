@@ -280,6 +280,15 @@
   color: var(--gold);
 }
 
+.estimate-main--trade {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.estimate-main--trade .estimate-main__cur {
+  line-height: 1.25;
+}
+
 .estimate-sub {
   margin-top: 7px;
   font-size: 0.78rem;

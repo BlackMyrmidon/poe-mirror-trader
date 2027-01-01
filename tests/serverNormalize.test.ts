@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseRateLimit } from '../server/http';
+import { isAllowedImageUrl, localImageProxyUrl } from '../server/images';
+import { normalizeNinjaImageUrl } from '../server/ninja';
 import {
   interpretTravelResponse,
   normalizeBulkResponse,
@@ -7,6 +9,40 @@ import {
   travelToHideout,
   verifyTradeLogin,
 } from '../server/trade';
+
+describe('normalizeNinjaImageUrl', () => {
+  it('resolves relative poe.ninja icon paths against the PoE CDN', () => {
+    expect(normalizeNinjaImageUrl('/gen/image/chaos.png')).toBe('https://web.poecdn.com/gen/image/chaos.png');
+    expect(normalizeNinjaImageUrl('gen/image/chaos.png')).toBe('https://web.poecdn.com/gen/image/chaos.png');
+    expect(normalizeNinjaImageUrl('https://assets.poe.ninja/poe2/items/chaos.webp')).toBe(
+      'https://assets.poe.ninja/poe2/items/chaos.webp',
+    );
+    expect(normalizeNinjaImageUrl('//web.poecdn.com/gen/image/chaos.png')).toBe(
+      'https://web.poecdn.com/gen/image/chaos.png',
+    );
+    expect(normalizeNinjaImageUrl('')).toBeUndefined();
+    expect(normalizeNinjaImageUrl(null)).toBeUndefined();
+  });
+});
+
+describe('localImageProxyUrl', () => {
+  it('routes allowed PoE CDN icons through the local image proxy', () => {
+    expect(localImageProxyUrl('https://assets.poe.ninja/poe2/items/chaos.webp')).toBe(
+      '/api/image?url=https%3A%2F%2Fassets.poe.ninja%2Fpoe2%2Fitems%2Fchaos.webp',
+    );
+    expect(localImageProxyUrl('https://web.poecdn.com/gen/image/chaos.png')).toBe(
+      '/api/image?url=https%3A%2F%2Fweb.poecdn.com%2Fgen%2Fimage%2Fchaos.png',
+    );
+  });
+
+  it('rejects non-HTTPS URLs and unrelated hosts', () => {
+    expect(isAllowedImageUrl('http://assets.poe.ninja/poe2/items/chaos.webp')).toBe(false);
+    expect(isAllowedImageUrl('https://evilpoe.ninja/poe2/items/chaos.webp')).toBe(false);
+    expect(isAllowedImageUrl('https://example.com/chaos.png')).toBe(false);
+    expect(isAllowedImageUrl('not a url')).toBe(false);
+    expect(localImageProxyUrl('https://example.com/chaos.png')).toBeUndefined();
+  });
+});
 
 describe('normalizeBulkResponse', () => {
   const fixture = {

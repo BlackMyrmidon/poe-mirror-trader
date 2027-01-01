@@ -2,18 +2,24 @@ import { useEffect, useMemo, useState } from 'react';
 import { History as HistoryIcon, RefreshCw, Search, Star, Trash2 } from 'lucide-react';
 import { Sparkline } from '../../components/Sparkline';
 import { GAMES, PROFILES, tradePriceCurrencyLabel } from '../../core/constants';
-import { cx, formatAmount, relativeTime, shortCurrency } from '../../core/format';
+import { adaptivePrice, cx, formatAmount, relativeTime, shortCurrency } from '../../core/format';
+import type { ExchangeOverview } from '../../core/types';
 import {
   clearPriceHistory,
   togglePriceHistoryStar,
   usePriceHistory,
   type PriceCheckHistoryEntry,
 } from '../../lib/history';
+import { useApp } from '../../state/AppContext';
 import { usePriceCheck } from '../../state/PriceCheckContext';
 
 const PAGE_SIZE = 20;
 
-function estimateLabel(entry: PriceCheckHistoryEntry): string {
+function estimateLabel(entry: PriceCheckHistoryEntry, overview?: ExchangeOverview | null): string {
+  if (overview && entry.estimatePrimary != null) {
+    const adaptive = adaptivePrice(entry.estimatePrimary, entry.displayCurrency, overview);
+    if (adaptive) return adaptive.text;
+  }
   if (entry.estimateDisplay != null && entry.displayCurrency) {
     return `${formatAmount(entry.estimateDisplay)} ${shortCurrency(entry.displayCurrency)}`;
   }
@@ -39,6 +45,7 @@ function priceRangeLabel(entry: PriceCheckHistoryEntry): string {
  * snapshot) and starred to pin the item at the top.
  */
 export function PriceHistoryPanel() {
+  const app = useApp();
   const pc = usePriceCheck();
   const entries = usePriceHistory();
   const [query, setQuery] = useState('');
@@ -162,6 +169,10 @@ export function PriceHistoryPanel() {
                   const values = series?.values.slice(-30) ?? [];
                   const showSparkline = values.length >= 2 && snapshotCount >= 2;
                   const priceRange = priceRangeLabel(entry);
+                  const entryOverview =
+                    app.overview && app.overview.game === entry.game && app.overview.league === entry.league
+                      ? app.overview
+                      : null;
                   const meta = `${entry.baseType} · ${entry.league} · ${profileLabel(entry)}${priceRange ? ` · ${priceRange}` : ''}`;
                   return (
                     <div className={cx('history-item', entry.starred && 'is-starred')} key={entry.id}>
@@ -183,7 +194,7 @@ export function PriceHistoryPanel() {
                               title={`${snapshotCount} saved price snapshots for ${entry.name}`}
                             />
                           )}
-                          <span className="history-item__price">{estimateLabel(entry)}</span>
+                          <span className="history-item__price">{estimateLabel(entry, entryOverview)}</span>
                         </span>
                         <span className="history-item__meta" title={meta}>
                           <span className={cx('history-game-dot', entry.game)} />

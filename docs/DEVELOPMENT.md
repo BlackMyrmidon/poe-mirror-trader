@@ -25,7 +25,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (213 tests)
+# Unit tests (221 tests)
 npm test
 
 # Optional formatting check (Prettier)
@@ -251,15 +251,15 @@ scripts/         esbuild scripts, native helper build, dev Electron launcher, ic
 ## Testing & CI
 
 ```bash
-npm test          # 213 unit tests, no network required
+npm test          # 221 unit tests, no network required
 npm run typecheck
 npm run format:check
 
 npm run build            # required first: E2E suites run the built app
-npm run test:e2e         # mocked browser UI (175 assertions)
+npm run test:e2e         # mocked browser UI (177 assertions)
 npm run test:e2e:electron # desktop shell (32 assertions)
 npm run test:e2e:all     # both suites
-npm run ci               # format check + typecheck + 213 unit tests + build + mocked browser E2E
+npm run ci               # format check + typecheck + 221 unit tests + build + mocked browser E2E
 ```
 
 - `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes; deterministic and offline-safe. Uses Edge/Chrome locally or Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).
@@ -283,7 +283,3 @@ Honest scope notes:
 - **Item comparison:** Price Check and the overlay share a pinned-item comparison snapshot (`overlay.comparePin`) with price estimate, derived DPS/defence metrics and shared affixes (`src/core/compare.ts`).
 - **Windows builds are currently unsigned**; Windows SmartScreen may warn on first launch.
 - Planned: saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional private-league account features, OCR/screenshot scanners, Map Check localization.
-
-
-
-

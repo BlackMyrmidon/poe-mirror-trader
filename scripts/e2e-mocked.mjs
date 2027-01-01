@@ -128,6 +128,18 @@ Two Handed Melee Weapon, Trap or Crossbow: +3 to Level of all Attack Skills
 --------
 Right click this item then left click a Rare item to apply it.`;
 
+const DIVINE_ORB = `Item Class: Stackable Currency
+Rarity: Currency
+Divine Orb
+--------
+Stack Size: 1/10`;
+
+const CHAOS_ORB = `Item Class: Stackable Currency
+Rarity: Currency
+Chaos Orb
+--------
+Stack Size: 20/20`;
+
 const MAGIC_HEXED_BLADE = `Item Class: Daggers
 Rarity: Magic
 Tyrannical Hexed Blade of Assimilation
@@ -800,10 +812,36 @@ try {
   assert(
     economyCategories.includes('Essences') &&
       /Currency Exchange rate/.test(essenceEstimateText) &&
-      /0\.107/.test(essenceEstimateText) &&
-      /Perfect Essence of Battle/i.test(essenceResultsText) &&
+      /9\s*×\s*Perfect Essence of Battle\s*≈\s*1\s+div/i.test(essenceEstimateText) &&
+      /Whole-number trade/i.test(essenceResultsText) &&
+      /9\s+Perfect Essence of Battle\s+≈\s+1\s+div/i.test(essenceResultsText) &&
       !/Not on the Currency Exchange/.test(essenceEstimateText),
-    'Perfect Essence of Battle loads its rate from the Essences exchange category',
+    'Perfect Essence of Battle loads a lookup-first whole-number divine trade from the Essences exchange category',
+  );
+
+  await page.getByRole('button', { name: /Edit text/ }).click();
+  await page.locator('.paste-box textarea').fill(DIVINE_ORB);
+  await page.getByRole('button', { name: /^Check item$/ }).click();
+  await page.waitForTimeout(900);
+  const divineEstimateText = await page.locator('.estimate-panel').innerText();
+  const divineResultsText = await page.locator('.results-panel').innerText();
+  assert(
+    /Currency Exchange rate/.test(divineEstimateText) &&
+      /1\s+div\s+=\s+20\s+chaos/i.test(divineEstimateText) &&
+      /1\s+div\s+=\s+350\s+exalted/i.test(divineEstimateText) &&
+      /1\s+div\s+=\s+20\s+chaos/i.test(divineResultsText) &&
+      !/20\s+chaos\s+=\s+1\s+div/i.test(divineResultsText),
+    'Divine Orb lookup shows the looked-up div first as the cost of 1 div (1 div = 20 chaos)',
+  );
+
+  await page.getByRole('button', { name: /Edit text/ }).click();
+  await page.locator('.paste-box textarea').fill(CHAOS_ORB);
+  await page.getByRole('button', { name: /^Check item$/ }).click();
+  await page.waitForTimeout(900);
+  const chaosEstimateText = await page.locator('.estimate-panel').innerText();
+  assert(
+    /20\s+chaos\s+=\s+1\s+div/i.test(chaosEstimateText) && /1\s+chaos\s+≈\s+18\s+exalted/i.test(chaosEstimateText),
+    'Chaos Orb lookup shows the looked-up chaos first (20 chaos = 1 div) and keeps other conversions lookup-first',
   );
 
   await page.getByRole('button', { name: /Edit text/ }).click();
@@ -973,9 +1011,9 @@ try {
   const hudEssenceText = await page.locator('.hud').innerText();
   assert(
     /Currency Exchange/i.test(hudEssenceText) &&
-      /0\.107/.test(hudEssenceText) &&
+      /9\s+Perfect Essence of Battle\s+≈\s+1\s+div/i.test(hudEssenceText) &&
       !/No exchange rate found/.test(hudEssenceText),
-    'overlay prices Perfect Essence of Battle from the Essences exchange feed',
+    'overlay shows Perfect Essence of Battle as a lookup-first whole-number divine trade from the Essences exchange feed',
   );
   await page.locator('.hud-actions button', { hasText: 'Paste text' }).click();
   await page.locator('.hud-paste textarea').fill(SOUL_SKEWER);

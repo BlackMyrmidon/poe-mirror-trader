@@ -4,6 +4,7 @@ import { CLIENT_STRINGS, type ClientLanguage } from '../src/core/localization/cl
 import type { GameId } from '../src/core/types';
 import { cache } from './cache';
 import { UpstreamError } from './http';
+import { fetchImage } from './images';
 import { attachLiveClient, listLiveSessions, startLiveSession, stopLiveSession } from './live';
 import { fetchEconomyOverview, fetchNinjaLeagues } from './ninja';
 import { localizeItemText } from './localization';
@@ -123,6 +124,19 @@ export async function handleApi(
           throw error;
         }
       }
+      return true;
+    }
+
+    if (method === 'GET' && path === '/api/image') {
+      const target = url.searchParams.get('url') ?? '';
+      const image = await fetchImage(target);
+      res.writeHead(200, {
+        'Content-Type': image.contentType,
+        'Content-Length': image.body.length,
+        'Cache-Control': 'public, max-age=86400',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.end(image.body);
       return true;
     }
 

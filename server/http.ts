@@ -99,6 +99,86 @@ export async function httpRequest(urlString: string, opts: HttpOptions = {}): Pr
   throw new UpstreamError(`Could not reach ${url.hostname}: ${message}`, 502);
 }
 
+export interface BinaryResponse {
+  status: number;
+  headers: IncomingHttpHeaders;
+  body: Buffer;
+}
+
+const MAX_BINARY_BYTES = 5 * 1024 * 1024;
+
+function rawBinaryRequest(
+  url: URL,
+  opts: HttpOptions,
+  family: 4 | undefined,
+  timeoutMs: number,
+): Promise<BinaryResponse> {
+  return new Promise((resolve, reject) => {
+    const headers: Record<string, string> = {
+      Accept: 'image/avif,image/webp,image/png,image/*;q=0.8',
+      'User-Agent': APP_UA,
+      ...opts.headers,
+    };
+    const transport = url.protocol === 'http:' ? http : https;
+    const req = transport.request(
+      {
+        protocol: url.protocol,
+        hostname: url.hostname,
+        port: url.port || (url.protocol === 'http:' ? 80 : 443),
+        path: `${url.pathname}${url.search}`,
+        method: opts.method ?? 'GET',
+        headers,
+        family,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        let total = 0;
+        res.on('data', (chunk: Buffer) => {
+          total += chunk.length;
+          if (total > MAX_BINARY_BYTES) {
+            res.destroy(new Error('Remote file is too large.'));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on('end', () => {
+          resolve({
+            status: res.statusCode ?? 0,
+            headers: res.headers,
+            body: Buffer.concat(chunks),
+          });
+        });
+        res.on('error', reject);
+      },
+    );
+    req.on('error', reject);
+    req.setTimeout(timeoutMs, () => {
+      req.destroy(new Error(`Request timed out after ${timeoutMs}ms`));
+    });
+    req.end();
+  });
+}
+
+/** Fetch a binary resource (used by the local image proxy for poe.ninja icons). */
+export async function httpBinary(urlString: string, opts: HttpOptions = {}): Promise<BinaryResponse> {
+  const url = new URL(urlString);
+  if (url.protocol !== 'https:') throw new UpstreamError('Only HTTPS image URLs are supported.', 400);
+  const timeoutMs = opts.timeoutMs ?? 15_000;
+  const retries = opts.retries ?? 1;
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const family: 4 | undefined = attempt === 0 ? 4 : undefined;
+    try {
+      return await rawBinaryRequest(url, opts, family, timeoutMs);
+    } catch (error) {
+      lastError = error;
+      if (attempt < retries) await sleep(250 + attempt * 300);
+    }
+  }
+  const message = lastError instanceof Error ? lastError.message : String(lastError);
+  throw new UpstreamError(`Could not reach ${url.hostname}: ${message}`, 502);
+}
+
 export async function httpJson<T = unknown>(
   url: string,
   opts: HttpOptions = {},

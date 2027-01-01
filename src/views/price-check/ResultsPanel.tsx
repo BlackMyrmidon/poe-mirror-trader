@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { EmptyState, RateLimitBadge } from '../../components/Feedback';
 import { ListingCard } from '../../components/ListingCard';
+import { bestWholeCurrencyTradeFor, currencyLookupLabel, wholeCurrencyTradeText } from '../../core/currency';
 import { cx, currencyTitle, formatAmount, formatSignedPercent, shortCurrency } from '../../core/format';
 import { tradeCategoryOption, tradeRarityOption } from '../../core/tradeCategory';
 import type { ExchangeOverview, ParsedItem } from '../../core/types';
@@ -64,6 +65,8 @@ export function ResultsPanel({
 }) {
   if (checkingCurrency) {
     const change = estimate?.changePercent ?? 0;
+    const trade =
+      overview && exchangeItem ? bestWholeCurrencyTradeFor(exchangeItem.primaryValue, exchangeItem.id, overview) : null;
     return (
       <section className="panel results-panel">
         <div className="panel__head">
@@ -86,9 +89,11 @@ export function ResultsPanel({
           {overview && exchangeItem && (
             <div className="currency-quick__rows">
               <div>
-                <span>Price in {shortCurrency(overview.primary)}</span>
+                <span>Whole-number trade</span>
                 <strong>
-                  {formatAmount(exchangeItem.primaryValue)} {shortCurrency(overview.primary)}
+                  {trade
+                    ? wholeCurrencyTradeText(trade, currencyLookupLabel(exchangeItem.id, exchangeItem.name))
+                    : `${formatAmount(exchangeItem.primaryValue)} ${shortCurrency(overview.primary)}`}
                 </strong>
               </div>
               <div>

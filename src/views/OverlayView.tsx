@@ -35,7 +35,13 @@ import { offerFromListingForOverlay } from '../components/overlay/overlayUtils';
 import type { OfferAction, WatchHit, WatchUi } from '../components/overlay/types';
 import { Sparkline } from '../components/Sparkline';
 import { EMPTY_TRADE_BASE_TYPE_CATALOG, withResolvedBaseType } from '../core/baseTypes';
-import { isExchangeCurrencyItem } from '../core/currency';
+import {
+  bestWholeCurrencyTradeFor,
+  coreCurrencyShort,
+  currencyLookupLabel,
+  isExchangeCurrencyItem,
+  wholeCurrencyTradeRoundedNote,
+} from '../core/currency';
 import {
   COMPARE_METRIC_LABELS,
   COMPARE_PIN_STORAGE_KEY,
@@ -56,6 +62,7 @@ import {
 import {
   adaptivePrice,
   convertToPrimary,
+  currencyTitle,
   cx,
   findExchangeMatch,
   formatAmount,
@@ -148,7 +155,11 @@ interface LookupState {
 
 const EMPTY_LOOKUP: LookupState = { open: false, item: null, error: null, primary: false };
 
-function historyEstimateLabel(entry: PriceCheckHistoryEntry): string | null {
+function historyEstimateLabel(entry: PriceCheckHistoryEntry, overview?: ExchangeOverview | null): string | null {
+  if (overview && entry.estimatePrimary != null) {
+    const adaptive = adaptivePrice(entry.estimatePrimary, entry.displayCurrency, overview);
+    if (adaptive) return adaptive.text;
+  }
   if (entry.estimateDisplay != null && entry.displayCurrency) {
     return `${formatAmount(entry.estimateDisplay)} ${shortCurrency(entry.displayCurrency)}`;
   }
@@ -810,6 +821,16 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     const base = estimateFromListings(priced, displayCurrency, quick.filters);
     return base ? withDisplayValues(base, overviewFor) : null;
   }, [parsed, checkingCurrency, exchangeMatch, overviewFor, displayCurrency, priced, quick.filters]);
+  const currencyTrade = useMemo(() => {
+    if (!checkingCurrency || !exchangeMatch || !overviewFor) return null;
+    return bestWholeCurrencyTradeFor(exchangeMatch.primaryValue, exchangeMatch.id, overviewFor);
+  }, [checkingCurrency, exchangeMatch, overviewFor]);
+  const currencyTradeLookup = exchangeMatch
+    ? {
+        short: coreCurrencyShort(exchangeMatch.id),
+        label: currencyLookupLabel(exchangeMatch.id, exchangeMatch.name),
+      }
+    : null;
 
   const currentCompareMetrics = useMemo(() => (parsed ? compareMetrics(parsed) : {}), [parsed]);
   const currentAffixCanonicals = useMemo(() => new Set(parsed ? compareAffixCanonicals(parsed) : []), [parsed]);
@@ -849,6 +870,20 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
       : null;
   const compareCurrency =
     overviewFor?.primary ?? estimate?.displayCurrency ?? comparePin?.primaryCurrency ?? displayCurrency;
+  const comparePinnedPriceLabel =
+    comparePin?.estimatePrimary != null
+      ? (adaptivePrice(comparePin.estimatePrimary, comparePin.primaryCurrency ?? displayCurrency, overviewFor)?.text ??
+        `${formatAmount(comparePin.estimatePrimary)} ${shortCurrency(comparePin.primaryCurrency ?? compareCurrency)}`)
+      : 'No estimate';
+  const compareCurrentPriceLabel =
+    estimate?.amountPrimary != null
+      ? (adaptivePrice(estimate.amountPrimary, displayCurrency, overviewFor)?.text ??
+        (overviewFor?.primary
+          ? `${formatAmount(estimate.amountPrimary)} ${shortCurrency(overviewFor.primary)}`
+          : estimate.amountDisplay != null
+            ? `${formatAmount(estimate.amountDisplay)} ${shortCurrency(estimate.displayCurrency)}`
+            : 'No estimate'))
+      : 'No estimate';
 
   const busy = quick.stage === 'parsing' || quick.stage === 'searching' || quick.stage === 'fetching';
   const samples = SAMPLE_ITEMS[app.game] ?? [];
@@ -1497,7 +1532,11 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                       <span className="hud-recent__label">Recent</span>
                       <div className="hud-recent__list">
                         {recentEntries.map((entry) => {
-                          const estimateLabel = historyEstimateLabel(entry);
+                          const entryOverview =
+                            app.overview && app.overview.game === entry.game && app.overview.league === entry.league
+                              ? app.overview
+                              : null;
+                          const estimateLabel = historyEstimateLabel(entry, entryOverview);
                           const active = Boolean(
                             parsed && parsed.game === entry.game && quick.rawText === entry.rawText,
                           );
@@ -1659,21 +1698,13 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                                 <div className="hud-compare__item">
                                   <span>Pinned</span>
                                   <strong>{comparePin.name}</strong>
-                                  <small>
-                                    {comparePin.estimatePrimary != null && comparePin.primaryCurrency
-                                      ? `${formatAmount(comparePin.estimatePrimary)} ${shortCurrency(comparePin.primaryCurrency)}`
-                                      : 'No estimate'}
-                                  </small>
+                                  <small>{comparePinnedPriceLabel}</small>
                                 </div>
                                 <div className="hud-compare__item">
                                   <span>Current</span>
                                   <strong>{parsed.name || parsed.baseType}</strong>
                                   <small>
-                                    {estimate?.amountPrimary != null && overviewFor?.primary
-                                      ? `${formatAmount(estimate.amountPrimary)} ${shortCurrency(overviewFor.primary)}`
-                                      : estimate?.amountDisplay != null
-                                        ? `${formatAmount(estimate.amountDisplay)} ${shortCurrency(estimate.displayCurrency)}`
-                                        : 'No estimate'}
+                                    {compareCurrentPriceLabel}
                                     {comparePriceDelta != null && (
                                       <em
                                         className={cx(
@@ -1784,13 +1815,32 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                               <Sparkles size={11} /> Currency Exchange
                             </span>
                             <div className="hud-estimate__value">
-                              {formatAmount(estimate.amountDisplay ?? 0)} <span>{shortCurrency(displayCurrency)}</span>
+                              {currencyTrade ? (
+                                <>
+                                  {currencyTrade.getAmount}{' '}
+                                  <span>{currencyTradeLookup?.short ?? currencyTitle(exchangeMatch.name)}</span>{' '}
+                                  {currencyTrade.approximate ? '≈' : '='} {currencyTrade.payAmount}{' '}
+                                  <span>{shortCurrency(currencyTrade.payCurrency)}</span>
+                                </>
+                              ) : (
+                                <>
+                                  {formatAmount(estimate.amountDisplay ?? 0)}{' '}
+                                  <span>{shortCurrency(displayCurrency)}</span>
+                                </>
+                              )}
                             </div>
                             <div className="hud-estimate__sub">
-                              {parsed.stackSize && parsed.stackSize.current > 1
-                                ? `${parsed.stackSize.current} × ${exchangeMatch.name} · `
-                                : ''}
-                              ≈ {formatAmount(estimate.amountPrimary)} {shortCurrency(overviewFor.primary)}
+                              {currencyTrade
+                                ? `${currencyTitle(exchangeMatch.name)}${
+                                    parsed.stackSize && parsed.stackSize.current > 1
+                                      ? ` · stack ${parsed.stackSize.current}`
+                                      : ''
+                                  }${
+                                    currencyTrade.approximate
+                                      ? ` · ${wholeCurrencyTradeRoundedNote(currencyTrade).toLowerCase()}`
+                                      : ' · whole-number trade'
+                                  }`
+                                : `≈ ${formatAmount(estimate.amountPrimary)} ${shortCurrency(overviewFor.primary)}`}
                             </div>
                           </div>
                           <div className="hud-estimate__right">

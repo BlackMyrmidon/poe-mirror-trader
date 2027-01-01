@@ -2,6 +2,7 @@ import { NINJA_CATEGORIES, ninjaBase } from '../src/core/constants';
 import type { ExchangeItem, ExchangeOverview, GameId, LeagueInfo, NormalizedUnique } from '../src/core/types';
 import { cache } from './cache';
 import { httpJson, UpstreamError } from './http';
+import { localImageProxyUrl } from './images';
 
 export interface ItemOverview {
   kind: 'items';
@@ -35,6 +36,27 @@ function requireLeague(value: unknown): string {
 function asNumber(value: unknown, fallback = 0): number {
   const n = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(n) ? n : fallback;
+}
+
+/**
+ * poe.ninja returns absolute image URLs for PoE 2 but relative `/gen/image/...`
+ * paths for PoE 1. Resolve relative paths against the PoE CDN so item and
+ * currency icons load instead of pointing at the local app origin.
+ */
+export function normalizeNinjaImageUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const raw = value.trim();
+  if (!raw) return undefined;
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (raw.startsWith('//')) return `https:${raw}`;
+  return `https://web.poecdn.com${raw.startsWith('/') ? '' : '/'}${raw}`;
+}
+
+/** Normalize a poe.ninja icon and serve it through the local image proxy. */
+function ninjaIconUrl(value: unknown): string | undefined {
+  const remote = normalizeNinjaImageUrl(value);
+  if (!remote) return undefined;
+  return localImageProxyUrl(remote) ?? remote;
 }
 
 function normalizeSparkline(raw: unknown): { data: number[]; totalChange?: number } {
@@ -77,7 +99,7 @@ function normalizeExchange(game: GameId, league: string, category: string, raw: 
     items.push({
       id,
       name: String(meta.name ?? id.replace(/-/g, ' ')),
-      icon: typeof meta.image === 'string' ? meta.image : undefined,
+      icon: ninjaIconUrl(meta.image),
       category: typeof meta.category === 'string' ? meta.category : undefined,
       detailsId: typeof meta.detailsId === 'string' ? meta.detailsId : undefined,
       primaryValue: asNumber(line?.primaryValue),
@@ -116,7 +138,7 @@ function normalizeItems(game: GameId, league: string, category: string, raw: any
       name,
       baseType: line?.baseType ? String(line.baseType) : undefined,
       variant: line?.variant ? String(line.variant) : undefined,
-      icon: typeof line?.icon === 'string' ? line.icon : undefined,
+      icon: ninjaIconUrl(line?.icon),
       primaryValue,
       listingCount: line?.listingCount != null ? asNumber(line.listingCount) : undefined,
       corrupted: Boolean(line?.corrupted),

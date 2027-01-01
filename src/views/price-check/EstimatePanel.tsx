@@ -13,6 +13,15 @@ import { EmptyState, Spinner } from '../../components/Feedback';
 import { Sparkline } from '../../components/Sparkline';
 import { GAMES } from '../../core/constants';
 import {
+  WHOLE_TRADE_ITEM_SOFT_LIMIT,
+  bestWholeCurrencyTradeFor,
+  coreCurrencyShort,
+  currencyLookupLabel,
+  wholeCurrencyTradeFor,
+  wholeCurrencyTradeRoundedNote,
+  wholeCurrencyTradeText,
+} from '../../core/currency';
+import {
   adaptivePrice,
   cx,
   currencyTitle,
@@ -20,7 +29,6 @@ import {
   formatSignedPercent,
   normalizeCurrencyId,
   priceInCurrency,
-  primaryToCurrency,
   shortCurrency,
 } from '../../core/format';
 import type { ModImpact } from '../../core/pricing';
@@ -226,22 +234,26 @@ export function EstimatePanel({
     }
 
     const qty = parsed.stackSize?.current ?? 1;
-    const cur = estimate.displayCurrency;
-    const amount = estimate.amountDisplay ?? 0;
     const change = estimate.changePercent ?? 0;
     const primary = overview.primary;
-    const unitInDisplay = qty > 1 ? null : amount;
-    const unitLabel = shortCurrency(exchangeItem.id);
     const ownId = normalizeCurrencyId(exchangeItem.id);
+    const trade = bestWholeCurrencyTradeFor(exchangeItem.primaryValue, exchangeItem.id, overview);
+    const itemName = currencyTitle(parsed.baseType);
+    const lookupShort = coreCurrencyShort(exchangeItem.id);
+    const lookupLabel = currencyLookupLabel(exchangeItem.id, exchangeItem.name);
+    const mainText = trade ? wholeCurrencyTradeText(trade, lookupLabel) : null;
     const conversions: string[] = [];
+    const seenConversions = new Set<string>();
     for (const key of [primary, overview.secondary, 'chaos', 'exalted', 'divine'].filter(
       (v, i, arr) => v && arr.indexOf(v) === i,
     )) {
       if (normalizeCurrencyId(key) === ownId) continue;
-      const perUnit = primaryToCurrency(exchangeItem.primaryValue, key, overview);
-      if (perUnit != null && perUnit > 0) {
-        conversions.push(`1 ${unitLabel} = ${formatAmount(perUnit)} ${shortCurrency(key)}`);
-      }
+      const lineTrade = wholeCurrencyTradeFor(exchangeItem.primaryValue, key, overview);
+      if (!lineTrade || lineTrade.getAmount > WHOLE_TRADE_ITEM_SOFT_LIMIT) continue;
+      const line = wholeCurrencyTradeText(lineTrade, lookupLabel);
+      if (line === mainText || seenConversions.has(line)) continue;
+      seenConversions.add(line);
+      conversions.push(line);
     }
     return (
       <div className="panel estimate-panel estimate-panel--exchange">
@@ -250,16 +262,31 @@ export function EstimatePanel({
             <span className="eyebrow">
               <Sparkles size={12} /> Currency Exchange rate
             </span>
-            <div className="estimate-main">
-              <span className="estimate-main__value">{formatAmount(amount)}</span>
-              <span className="estimate-main__cur">{shortCurrency(cur)}</span>
+            <div className="estimate-main estimate-main--trade">
+              {trade ? (
+                <>
+                  <span className="estimate-main__value">
+                    {trade.getAmount}
+                    {lookupShort ? ` ${lookupShort}` : ''}
+                  </span>
+                  <span className="estimate-main__cur">
+                    {lookupShort ? '' : `× ${itemName} `}
+                    {trade.approximate ? '≈' : '='} {trade.payAmount} {shortCurrency(trade.payCurrency)}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="estimate-main__value">{formatAmount(estimate.amountDisplay ?? 0)}</span>
+                  <span className="estimate-main__cur">{shortCurrency(estimate.displayCurrency)}</span>
+                </>
+              )}
             </div>
             <div className="estimate-sub">
-              {qty > 1 ? `${qty} × ${currencyTitle(parsed.baseType)} · ` : ''}≈ {formatAmount(estimate.amountPrimary)}{' '}
-              {shortCurrency(primary)}
-              {unitInDisplay != null && cur !== primary
-                ? ` · 1 ${shortCurrency(exchangeItem.id)} = ${formatAmount(unitInDisplay)} ${shortCurrency(cur)}`
-                : ''}
+              {trade
+                ? `${trade.approximate ? wholeCurrencyTradeRoundedNote(trade) : 'Whole-number transaction'} · live Currency Exchange rate${
+                    qty > 1 ? ` · stack ${qty}` : ''
+                  }`
+                : `≈ ${formatAmount(estimate.amountPrimary)} ${shortCurrency(primary)}`}
             </div>
           </div>
           <div className="estimate-side">

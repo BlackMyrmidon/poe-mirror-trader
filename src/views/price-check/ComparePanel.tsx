@@ -9,7 +9,7 @@ import {
   type CompareSnapshot,
 } from '../../core/compare';
 import { formatDerivedValue } from '../../core/equipmentFilters';
-import { cx, formatAmount, shortCurrency } from '../../core/format';
+import { adaptivePrice, cx, formatAmount, shortCurrency } from '../../core/format';
 import { readStored, removeStored, writeStored } from '../../lib/storage';
 import { useApp } from '../../state/AppContext';
 import { usePriceCheck } from '../../state/PriceCheckContext';
@@ -56,6 +56,16 @@ export function ComparePanel() {
     pin && parsed && pin.game === parsed.game && estimate?.amountPrimary != null && pin.estimatePrimary != null
       ? estimate.amountPrimary - pin.estimatePrimary
       : null;
+  const pinnedPriceLabel =
+    pin && pin.estimatePrimary != null
+      ? (adaptivePrice(pin.estimatePrimary, displayCurrency, activeOverview)?.text ??
+        `${formatAmount(pin.estimatePrimary)} ${shortCurrency(pin.primaryCurrency ?? compareCurrency)}`)
+      : 'No estimate';
+  const currentPriceLabel =
+    estimate?.amountPrimary != null
+      ? (adaptivePrice(estimate.amountPrimary, displayCurrency, activeOverview)?.text ??
+        `${formatAmount(estimate.amountPrimary)} ${shortCurrency(currentCurrency)}`)
+      : 'No estimate';
 
   if (!parsed || pc.checkingCurrency) return null;
 
@@ -108,19 +118,13 @@ export function ComparePanel() {
               <div className="pc-compare__item">
                 <span>Pinned</span>
                 <strong>{pin.name}</strong>
-                <small>
-                  {pin.estimatePrimary != null && pin.primaryCurrency
-                    ? `${formatAmount(pin.estimatePrimary)} ${shortCurrency(pin.primaryCurrency)}`
-                    : 'No estimate'}
-                </small>
+                <small>{pinnedPriceLabel}</small>
               </div>
               <div className="pc-compare__item">
                 <span>Current</span>
                 <strong>{parsed.name || parsed.baseType}</strong>
                 <small>
-                  {estimate?.amountPrimary != null && currentCurrency
-                    ? `${formatAmount(estimate.amountPrimary)} ${shortCurrency(currentCurrency)}`
-                    : 'No estimate'}
+                  {currentPriceLabel}
                   {priceDelta != null && (
                     <em className={cx(priceDelta > 0 ? 'is-up' : priceDelta < 0 ? 'is-down' : '')}>
                       {priceDelta > 0 ? '+' : priceDelta < 0 ? '-' : ''}

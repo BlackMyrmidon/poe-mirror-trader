@@ -256,7 +256,7 @@ npm run typecheck
 npm run format:check
 
 npm run build            # required first: E2E suites run the built app
-npm run test:e2e         # mocked browser UI (172 assertions)
+npm run test:e2e         # mocked browser UI (175 assertions)
 npm run test:e2e:electron # desktop shell (32 assertions)
 npm run test:e2e:all     # both suites
 npm run ci               # format check + typecheck + 213 unit tests + build + mocked browser E2E
@@ -283,5 +283,7 @@ Honest scope notes:
 - **Item comparison:** Price Check and the overlay share a pinned-item comparison snapshot (`overlay.comparePin`) with price estimate, derived DPS/defence metrics and shared affixes (`src/core/compare.ts`).
 - **Windows builds are currently unsigned**; Windows SmartScreen may warn on first launch.
 - Planned: saved-search folders, per-item notes/history, PoE 1 beast/heist helpers, optional private-league account features, OCR/screenshot scanners, Map Check localization.
+
+
 
 

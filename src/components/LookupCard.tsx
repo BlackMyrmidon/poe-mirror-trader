@@ -1,9 +1,9 @@
-import { AlertTriangle, BookOpen, Database, ExternalLink, SlidersHorizontal, X } from 'lucide-react';
+import { AlertTriangle, ExternalLink, X } from 'lucide-react';
 import { BrandMark } from './Brand';
 import { Spinner } from './Feedback';
 import { GAMES } from '../core/constants';
 import { cx } from '../core/format';
-import { buildLookupLinks, type LookupLinkKind } from '../core/lookup';
+import { buildLookupLinks, type LookupLink } from '../core/lookup';
 import type { ParsedItem } from '../core/types';
 
 interface LookupCardProps {
@@ -15,10 +15,15 @@ interface LookupCardProps {
   onOpen: (url: string) => void;
 }
 
-function KindIcon({ kind }: { kind: LookupLinkKind }) {
-  if (kind === 'wiki') return <BookOpen size={16} />;
-  if (kind === 'poedb-class') return <SlidersHorizontal size={16} />;
-  return <Database size={16} />;
+function lookupIconSrc(link: Pick<LookupLink, 'kind' | 'game'>): string {
+  if (link.kind === 'wiki') return link.game === 'poe2' ? '/lookup/poe2-wiki.png' : '/lookup/poe1-wiki.png';
+  return link.game === 'poe2' ? '/lookup/poe2db.png' : '/lookup/poedb.png';
+}
+
+function KindIcon({ link }: { link: Pick<LookupLink, 'kind' | 'game' | 'shortLabel'> }) {
+  return (
+    <img className="lookup-option__logo" src={lookupIconSrc(link)} alt={`${link.shortLabel} logo`} draggable={false} />
+  );
 }
 
 /**
@@ -76,8 +81,8 @@ export function LookupCard({ item, error, resolving = false, hotkey, onClose, on
                   title={link.detail}
                 >
                   <span className="lookup-option__key">{index + 1}</span>
-                  <span className={cx('lookup-option__icon', `is-${link.kind}`)}>
-                    <KindIcon kind={link.kind} />
+                  <span className={cx('lookup-option__icon', `is-${link.kind}`, `is-${link.game}`)}>
+                    <KindIcon link={link} />
                   </span>
                   <span className="lookup-option__body">
                     <strong className="lookup-option__label">{link.label}</strong>

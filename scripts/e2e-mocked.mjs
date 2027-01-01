@@ -707,6 +707,8 @@ try {
     (await page.locator('.history-item__name').first().innerText()).includes('Soul Skewer'),
     'history shows the checked item name',
   );
+  const historyNameRarity = await page.locator('.history-item__name').first().getAttribute('class');
+  assert(Boolean(historyNameRarity?.includes('rarity-text-rare')), 'price history item names use their rarity color');
   const historyPrice = (await page.locator('.history-item__price').first().innerText()).trim();
   assert(
     /div|chaos|exalted/i.test(historyPrice) && !/No estimate/i.test(historyPrice),
@@ -1302,6 +1304,13 @@ try {
     .getByRole('button', { name: /Lookup/ })
     .click();
   await page.waitForTimeout(150);
+  const lookupLogoSources = await page.evaluate(() =>
+    [...document.querySelectorAll('.lookup-option__logo')].map((img) => img.getAttribute('src')),
+  );
+  assert(
+    lookupLogoSources.join('|') === '/lookup/poe2-wiki.png|/lookup/poe2db.png|/lookup/poe2db.png',
+    'Ctrl+Q lookup rows use PoE2 Wiki and PoE2DB logos for PoE 2 items',
+  );
   await page.evaluate(() => {
     const repeated = new KeyboardEvent('keydown', { key: '1', bubbles: true, cancelable: true });
     Object.defineProperty(repeated, 'repeat', { value: true });
@@ -1406,6 +1415,11 @@ try {
   assert(
     (await overlayRecent.count()) > 0 && /checked\s+(?:just now|\d+[mhd]\s+ago)/i.test(checkedLabel),
     'overlay labels the last checked time and shows the recent history strip',
+  );
+  const overlayRecentNameClass = await overlayRecent.first().locator('.hud-recent__name').getAttribute('class');
+  assert(
+    Boolean(overlayRecentNameClass?.includes('rarity-text-rare')),
+    'overlay recent item names use their rarity color',
   );
   await page.getByRole('button', { name: 'Clear last checked item' }).click();
   await page.waitForTimeout(180);

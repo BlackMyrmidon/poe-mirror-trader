@@ -1,6 +1,6 @@
 {
   "name": "poe-mirror-trader",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "private": true,
   "description": "Fast, ad-free Path of Exile 1 & 2 trade companion and overlay.",
   "type": "module",

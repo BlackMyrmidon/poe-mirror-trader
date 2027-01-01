@@ -365,7 +365,7 @@ export function EstimatePanel({
 
   const cur = estimate.displayCurrency;
   const primary = overview?.primary ?? cur;
-  // Step down to a readable currency for small amounts (div -> chaos -> exalted -> regal).
+  // Step down to a readable currency for small amounts (div -> chaos -> exalted -> regal -> transmute).
   const adaptive = adaptivePrice(estimate.amountPrimary, cur, overview);
   const shownCurrency = adaptive?.currency ?? cur;
   const amount = adaptive?.amount ?? estimate.amountDisplay ?? 0;

@@ -43,6 +43,7 @@ const CURRENCY_SHORT_NAMES: Record<string, string> = {
   aug: 'aug',
   alt: 'alt',
   regal: 'regal',
+  transmute: 'transmute',
   annul: 'annul',
   vaal: 'vaal',
   chance: 'chance',
@@ -208,7 +209,7 @@ export function displayValue(
  */
 const ADAPTIVE_CURRENCY_LADDER: Record<GameId, string[]> = {
   poe1: ['mirror', 'divine', 'chaos', 'exalted', 'alch'],
-  poe2: ['mirror', 'divine', 'chaos', 'exalted', 'regal'],
+  poe2: ['mirror', 'divine', 'chaos', 'exalted', 'regal', 'transmute'],
 };
 
 export function adaptiveCurrencyLadder(game: GameId, displayCurrency: string): string[] {
@@ -229,8 +230,9 @@ export interface AdaptivePrice {
  * Choose the largest readable denomination where the price is a whole number
  * (or within 5% of one), starting at the display currency and stepping down
  * the ladder only while the result is fractional or below 1. For example on
- * PoE 2: 0.25 div becomes 5 chaos, 1.5 div becomes 30 chaos, and 0.014 div
- * becomes 5 exalted. When no candidate is close to a whole number, the best
+ * PoE 2: 0.25 div becomes 5 chaos, 1.5 div becomes 30 chaos, 0.014 div
+ * becomes 5 exalted, and sub-regal values step down to Orbs of Transmutation.
+ * When no candidate is close to a whole number, the best
  * whole-number candidate in the ladder is used; if every currency is below 1,
  * the lowest currency is shown fractionally.
  */

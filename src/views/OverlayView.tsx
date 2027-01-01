@@ -696,7 +696,7 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   }, [bridge]);
 
   const parsed = quick.parsed;
-  const recentEntries = useMemo(() => [...historyEntries].sort((a, b) => b.at - a.at).slice(0, 5), [historyEntries]);
+  const recentEntries = useMemo(() => [...historyEntries].sort((a, b) => b.at - a.at).slice(0, 3), [historyEntries]);
   const sellerCategory = parsed ? tradeCategoryOption(parsed) : null;
   const sellerRarity = parsed ? tradeRarityOption(parsed) : null;
   const baseOverviewFor = parsed && app.overview && app.overview.game === parsed.game ? app.overview : null;
@@ -1511,7 +1511,9 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
                               title={`${entry.name || entry.baseType} - ${entry.baseType} - ${entry.league} - checked ${checkedLabel}`}
                             >
                               <span className={cx('history-game-dot', entry.game)} />
-                              <span className="hud-recent__name">{entry.name || entry.baseType}</span>
+                              <span className={cx('hud-recent__name', `rarity-text-${entry.rarity}`)}>
+                                {entry.name || entry.baseType}
+                              </span>
                               {estimateLabel && <span className="hud-recent__price">{estimateLabel}</span>}
                             </button>
                           );

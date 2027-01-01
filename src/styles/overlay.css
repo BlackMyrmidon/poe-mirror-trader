@@ -1681,10 +1681,12 @@ html.overlay-window #root {
 
 .lookup-option__icon {
   flex: none;
-  width: 32px;
+  width: 46px;
   height: 32px;
+  padding: 2px;
   display: grid;
   place-items: center;
+  overflow: hidden;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: rgba(228, 179, 90, 0.08);
@@ -1692,15 +1694,26 @@ html.overlay-window #root {
 }
 
 .lookup-option__icon.is-wiki {
-  color: #a6cbff;
-  background: rgba(110, 160, 240, 0.12);
+  background: #10121a;
   border-color: rgba(110, 160, 240, 0.22);
 }
 
+.lookup-option__icon.is-wiki.is-poe2 {
+  border-color: rgba(198, 57, 57, 0.42);
+}
+
 .lookup-option__icon.is-poedb-class {
-  color: #f2d18d;
-  background: rgba(228, 179, 90, 0.12);
+  background: rgba(228, 179, 90, 0.1);
   border-color: rgba(228, 179, 90, 0.24);
+}
+
+.lookup-option__logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
 }
 
 .lookup-option__body {

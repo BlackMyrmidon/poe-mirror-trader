@@ -172,7 +172,7 @@ export function PriceHistoryPanel() {
                         title={`Open ${entry.name} in Price Check (${meta})`}
                       >
                         <span className="history-item__top">
-                          <span className="history-item__name">{entry.name}</span>
+                          <span className={cx('history-item__name', `rarity-text-${entry.rarity}`)}>{entry.name}</span>
                           {showSparkline && (
                             <Sparkline
                               data={values}

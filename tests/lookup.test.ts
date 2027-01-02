@@ -54,6 +54,24 @@ Gain 41(36-45) Mana per enemy killed`);
     expect(links.some((link) => link.url.includes('Tyrannical'))).toBe(false);
   });
 
+  it('uses the unique item name for wiki and item pages instead of its base type', () => {
+    const links = buildLookupLinks({
+      game: 'poe2',
+      baseType: 'Diamond',
+      name: "Pale Sovereign's Demand",
+      rarity: 'unique',
+      itemClass: 'Jewels',
+    });
+    expect(links.map((l) => l.url)).toEqual([
+      "https://www.poe2wiki.net/wiki/Pale_Sovereign's_Demand",
+      "https://poe2db.tw/us/Pale_Sovereign's_Demand",
+      'https://poe2db.tw/us/Jewels',
+    ]);
+    expect(links[0].label).toContain("Pale Sovereign's Demand");
+    expect(links[0].detail).toContain('Unique item page');
+    expect(links.some((l) => l.url.endsWith('/Diamond'))).toBe(false);
+  });
+
   it('includes #ModifiersCalc only for PoE2DB class pages that have it', () => {
     const ring = buildLookupLinks({ game: 'poe2', baseType: 'Sapphire Ring', itemClass: 'Rings' });
     expect(ring.at(-1)?.url).toBe('https://poe2db.tw/us/Rings#ModifiersCalc');

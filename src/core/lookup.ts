@@ -127,15 +127,26 @@ function inferClassPage(itemClass: string | undefined, baseType: string): ClassP
 }
 
 /**
- * Build the Ctrl + Q lookup links for an item's type (base type):
- *   1. Community wiki page for the base type.
- *   2. Direct PoE2DB / PoEDB base-item page.
- *   3. PoE2DB / PoEDB class page — with `#ModifiersCalc` when that class page
+ * Build the Ctrl + Q lookup links for an item:
+ *   1. Community wiki page for the unique item name, or the base type otherwise.
+ *   2. Direct PoE2DB / PoEDB item page for the same target.
+ *   3. PoE2DB / PoEDB class page - with `#ModifiersCalc` when that class page
  *      has a modifier calculator (e.g. https://poe2db.tw/us/Daggers#ModifiersCalc).
  */
-export function buildLookupLinks(item: { game: GameId; baseType: string; itemClass?: string }): LookupLink[] {
+export function buildLookupLinks(item: {
+  game: GameId;
+  baseType: string;
+  name?: string;
+  rarity?: string;
+  itemClass?: string;
+}): LookupLink[] {
   const typeName = normalizeItemTypeName(item.baseType) || item.baseType;
-  const slug = wikiSlug(typeName);
+  // Unique items have their own wiki/database pages (e.g. a unique Diamond
+  // jewel "Pale Sovereign's Demand" is not the base Diamond page). Magic and
+  // rare display names use the resolved base type instead.
+  const uniqueName = item.rarity?.trim().toLowerCase() === 'unique' ? normalizeItemTypeName(item.name ?? '') : '';
+  const targetName = uniqueName || typeName;
+  const slug = wikiSlug(targetName);
   const game = item.game;
   const wikiHost = game === 'poe2' ? 'https://www.poe2wiki.net/wiki/' : 'https://www.poewiki.net/wiki/';
   const dbHost = game === 'poe2' ? 'https://poe2db.tw/us/' : 'https://poedb.tw/us/';
@@ -146,18 +157,22 @@ export function buildLookupLinks(item: { game: GameId; baseType: string; itemCla
     {
       id: 'wiki',
       kind: 'wiki',
-      label: `${wikiName} — ${typeName}`,
+      label: `${wikiName} - ${targetName}`,
       shortLabel: 'Wiki',
-      detail: `Item type page for ${typeName} on ${wikiName}`,
+      detail: uniqueName
+        ? `Unique item page for ${targetName} on ${wikiName}`
+        : `Item type page for ${targetName} on ${wikiName}`,
       url: `${wikiHost}${slug}`,
       game,
     },
     {
       id: 'poedb-item',
       kind: 'poedb-item',
-      label: `${dbName} — ${typeName}`,
+      label: `${dbName} - ${targetName}`,
       shortLabel: dbName,
-      detail: `${typeName} base item: stats, requirements and modifiers`,
+      detail: uniqueName
+        ? `${targetName} unique item: stats and modifiers`
+        : `${targetName} base item: stats, requirements and modifiers`,
       url: `${dbHost}${slug}`,
       game,
     },

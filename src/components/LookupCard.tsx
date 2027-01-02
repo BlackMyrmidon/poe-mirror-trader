@@ -27,9 +27,10 @@ function KindIcon({ link }: { link: Pick<LookupLink, 'kind' | 'game' | 'shortLab
 }
 
 /**
- * Ctrl + Q chooser. Lists the community wiki page for the item's base type plus
- * the PoE2DB / PoEDB base-item page and — when the class is known — the class
- * modifiers page (e.g. https://poe2db.tw/us/Daggers#ModifiersCalc).
+ * Ctrl + Q chooser. Lists the community wiki page for a unique item's name or
+ * the base type otherwise, plus the PoE2DB / PoEDB item page and - when the
+ * class is known - the class modifiers page (e.g.
+ * https://poe2db.tw/us/Daggers#ModifiersCalc).
  */
 export function LookupCard({ item, error, resolving = false, hotkey, onClose, onOpen }: LookupCardProps) {
   const links = item && !resolving ? buildLookupLinks(item) : [];

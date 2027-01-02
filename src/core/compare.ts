@@ -5,6 +5,7 @@ import type { GameId, ParsedItem, StatFilter } from './types';
 export const COMPARE_PIN_STORAGE_KEY = 'overlay.comparePin';
 
 export const COMPARE_METRIC_LABELS: Record<string, string> = {
+  dps: 'Total DPS',
   pdps: 'Phys DPS',
   edps: 'Ele DPS',
   ar: 'Armour',

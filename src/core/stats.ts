@@ -678,7 +678,10 @@ export function toleranceMinimum(
   if (filter.pseudo) {
     // Derived DPS thresholds keep one decimal (e.g. 279.6 * 85% = 237.6);
     // Armour / Evasion / Energy Shield / Block stay whole numbers.
-    if (filter.derived && (filter.tradeFilterId === 'pdps' || filter.tradeFilterId === 'edps')) {
+    if (
+      filter.derived &&
+      (filter.tradeFilterId === 'dps' || filter.tradeFilterId === 'pdps' || filter.tradeFilterId === 'edps')
+    ) {
       return Math.max(1, Math.floor(filter.value * factor * 10 + 1e-9) / 10);
     }
     return Math.max(1, Math.floor(filter.value * factor));

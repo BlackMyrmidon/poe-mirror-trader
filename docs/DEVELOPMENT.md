@@ -25,7 +25,7 @@ npm start
 # Windows installer + portable exe in ./release
 npm run package:win
 
-# Unit tests (223 tests)
+# Unit tests (224 tests)
 npm test
 
 # Optional formatting check (Prettier)
@@ -120,6 +120,7 @@ Price Check and the overlay affix editor append extra **PSEUDO** threshold rows 
 | --- | --- | --- |
 | `Physical Damage` + `Attacks per Second` | **Physical DPS** = average physical damage × attacks per second | `pdps` |
 | `Elemental Damage` (or Fire/Cold/Lightning Damage) + `Attacks per Second` | **Elemental DPS** = combined average elemental damage × attacks per second | `edps` |
+| `Chaos Damage` or mixed Physical + Elemental + `Attacks per Second` | **Total DPS** = (physical + elemental + chaos average) × attacks per second; shown when chaos is present or physical/elemental are mixed | `dps` |
 | `Armour` | **Armour** | `ar` |
 | `Evasion Rating` | **Evasion Rating** | `ev` |
 | `Energy Shield` | **Energy Shield** | `es` |
@@ -128,7 +129,7 @@ Price Check and the overlay affix editor append extra **PSEUDO** threshold rows 
 | `Chance to Block` (shields, targes, bucklers, foci, etc.) | **Chance to Block** (intrinsic block) | `block` |
 
 - Rows are grayed out and off by default in every profile (including Exact Match) and are never auto-enabled. While off, the min box previews the exact calculated value (e.g. `345.95` for Physical DPS, matching the `= 345.95` badge). Ticking puts that value into the min box and immediately re-runs the search, sending it as the official equipment/weapon/armour filter and updating the trade-site link. Unticking excludes it and searches again. Manual min/max edits use **Apply changes & search** / **Apply & search**; the 75–100% chips also search immediately.
-- **DPS calculation:** uses the clipboard's already fully modified hit damage (`Physical Damage`, `Elemental Damage`, or separate `Fire/Cold/Lightning Damage` lines) × displayed `Attacks Per Second`. In Path of Exile 2, local `% increased Physical Damage` and flat `Adds X to Y Physical Damage` are applied to the weapon's base hit damage, and 20% weapon quality is a separate 20% more Physical multiplier (1% more per quality for martial weapons). All of that is already reflected in the shown `Physical Damage: 121-286` line, so multiplying it by `1.70` APS includes every factor exactly once. Local attack-speed modifiers are already in the shown APS.
+- **DPS calculation:** uses the clipboard's already fully modified hit damage (`Physical Damage`, `Elemental Damage`, separate `Fire/Cold/Lightning Damage` lines, and `Chaos Damage` for Total DPS) × displayed `Attacks Per Second`. In Path of Exile 2, local `% increased Physical Damage` and flat `Adds X to Y Physical Damage` are applied to the weapon's base hit damage, and 20% weapon quality is a separate 20% more Physical multiplier (1% more per quality for martial weapons). All of that is already reflected in the shown `Physical Damage: 121-286` line, so multiplying it by `1.70` APS includes every factor exactly once. Local attack-speed modifiers are already in the shown APS. **Total DPS** combines physical, elemental and chaos hit damage; it is skipped for pure physical or pure elemental weapons where it would duplicate the only DPS row.
 
 ### Worked example — `Soul Skewer` Ritual Dagger
 
@@ -140,10 +141,10 @@ Price Check and the overlay affix editor append extra **PSEUDO** threshold rows 
 | Apply 20% quality | 120.84–286.2 | × 1.20 more Physical → shown as **121–286** |
 | Multiply by `Attacks per Second: 1.70` | avg `203.5 × 1.70` = **345.95 PDPS** | shown as `= 345.95`; ticking searches immediately with `345.95` |
 | Lightning `Adds 3 to 80` | avg `41.5 × 1.70` = **70.55 EDPS** | no increased lightning or quality multiplier |
-| Chaos `19–29` | not in PDPS/EDPS | Chaos is neither Physical nor Elemental DPS |
+| Chaos `19–29` | not in PDPS/EDPS; avg `24 × 1.70` = **40.8** | Included in **Total DPS**: `345.95 + 70.55 + 40.8 = 457.3 DPS` |
 
 - DPS keeps up to 2 decimals; Armour, Evasion, Energy Shield, Runic Ward, Spirit and Chance to Block are whole numbers. Each derived row displays its raw value as a gold `= value` badge and in the contributor line. The 75/80/85/90/100% tolerance chips scale these thresholds like other numeric filters (e.g. 25% block at 80% becomes 20; 345.95 PDPS at 85% becomes 294). Deflection and Stun Threshold are not official trade filters and are not derived.
-- Query routing: PoE 2 sends `equipment_filters.filters.{pdps,edps,ar,ev,es,ward,spirit,block}`; PoE 1 sends `weapon_filters.filters.{pdps,edps}` and `armour_filters.filters.{ar,ev,es,block}`. They are not mixed into `stats`.
+- Query routing: PoE 2 sends `equipment_filters.filters.{dps,pdps,edps,ar,ev,es,ward,spirit,block}`; PoE 1 sends `weapon_filters.filters.{dps,pdps,edps}` and `armour_filters.filters.{ar,ev,es,block}`. They are not mixed into `stats`.
 
 ## Craft of Exile export
 
@@ -251,15 +252,15 @@ scripts/         esbuild scripts, native helper build, dev Electron launcher, ic
 ## Testing & CI
 
 ```bash
-npm test          # 223 unit tests, no network required
+npm test          # 224 unit tests, no network required
 npm run typecheck
 npm run format:check
 
 npm run build            # required first: E2E suites run the built app
-npm run test:e2e         # mocked browser UI (181 assertions)
+npm run test:e2e         # mocked browser UI (182 assertions)
 npm run test:e2e:electron # desktop shell (32 assertions)
 npm run test:e2e:all     # both suites
-npm run ci               # format check + typecheck + 223 unit tests + build + mocked browser E2E
+npm run ci               # format check + typecheck + 224 unit tests + build + mocked browser E2E
 ```
 
 - `scripts/e2e-mocked.mjs` mocks every `/api/*` trade/economy response via Playwright routes; deterministic and offline-safe. Uses Edge/Chrome locally or Playwright Chromium (`PLAYWRIGHT_CHANNEL` overrides).

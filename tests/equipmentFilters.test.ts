@@ -56,10 +56,10 @@ describe('equipment threshold filters (pseudo DPS / defences)', () => {
     expect(parseDamageRanges('')).toEqual([]);
   });
 
-  it('derives Physical DPS and Elemental DPS for a weapon, grayed out and off by default', () => {
+  it('derives Physical DPS, Elemental DPS and Total DPS for a weapon, grayed out and off by default', () => {
     const item = parseItem(POE2_WEAPON);
     const derived = deriveEquipmentFilters(item, 'quick');
-    expect(derived.map((f) => f.text)).toEqual(['Physical DPS', 'Elemental DPS']);
+    expect(derived.map((f) => f.text)).toEqual(['Physical DPS', 'Elemental DPS', 'Total DPS']);
     expect(derived.every((f) => f.derived && f.pseudo && !f.enabled)).toBe(true);
     const phys = derived.find((f) => f.tradeFilterId === 'pdps')!;
     // (40+120)/2 * 1.60 = 128; the disabled preview shows the exact value.
@@ -71,6 +71,41 @@ describe('equipment threshold filters (pseudo DPS / defences)', () => {
     expect(ele.value).toBe(88);
     expect(ele.min).toBe(88);
     expect(ele.contributors?.[0]).toBe('10–20, 30–50 elemental (mods incl.) × 1.6 APS = 88 DPS');
+    const total = derived.find((f) => f.tradeFilterId === 'dps')!;
+    // (80 + 55) * 1.60 = 216 total DPS.
+    expect(total.value).toBe(216);
+    expect(total.min).toBe(216);
+    expect(total.tradeGroup).toBe('equipment_filters');
+    expect(total.contributors?.[0]).toBe('40–120 phys + 10–20, 30–50 elemental × 1.6 APS = 216 DPS');
+  });
+
+  it('derives Total DPS including chaos damage for mixed-damage weapons', () => {
+    const item = parseItem(`Item Class: Daggers
+Rarity: Rare
+Entropy Sever
+Cinquedea
+--------
+Quality: +20% (augmented)
+Physical Damage: 39-118 (augmented)
+Chaos Damage: 175-300 (chaos)
+Critical Hit Chance: 15.00%
+Attacks per Second: 1.75
+--------
+Requires: Level 64, 69 Dex, 49 Int
+--------
+Item Level: 82`);
+    const derived = deriveEquipmentFilters(item, 'quick');
+    expect(derived.map((f) => f.text)).toEqual(['Physical DPS', 'Total DPS']);
+    expect(derived.find((f) => f.tradeFilterId === 'pdps')?.value).toBe(137.38);
+    const total = derived.find((f) => f.tradeFilterId === 'dps')!;
+    // ((39+118)/2 + (175+300)/2) * 1.75 = 316 * 1.75 = 553 Total DPS.
+    expect(total.value).toBe(553);
+    expect(total.min).toBe(553);
+    expect(total.tradeGroup).toBe('equipment_filters');
+    expect(total.contributors?.[0]).toBe('39–118 phys + 175–300 chaos × 1.75 APS = 553 DPS');
+    const query = buildTradeQuery(item, [{ ...total, enabled: true }], { profile: 'quick' });
+    expect((query.query.filters as any).equipment_filters.filters.dps).toEqual({ min: 553 });
+    expect(applyTolerance(derived, 85).find((f) => f.tradeFilterId === 'dps')?.min).toBe(470);
   });
 
   it('keeps derived options disabled in every profile, including exact', () => {
@@ -78,16 +113,17 @@ describe('equipment threshold filters (pseudo DPS / defences)', () => {
     for (const profile of ['quick', 'broad', 'exact'] as const) {
       const built = buildStatFilters(item, [], profile);
       const derived = built.filters.filter((f) => f.derived);
-      expect(derived.length).toBe(2);
+      expect(derived.length).toBe(3);
       expect(derived.every((f) => !f.enabled)).toBe(true);
       // They are appended after the regular modifier rows.
-      expect(built.filters.slice(-2).every((f) => f.derived)).toBe(true);
+      expect(built.filters.slice(-3).every((f) => f.derived)).toBe(true);
     }
     // Every profile previews the exact calculated value (no 85%/65% surprise).
     for (const profile of ['quick', 'broad', 'exact'] as const) {
       const built = buildStatFilters(item, [], profile);
       expect(built.filters.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(128);
       expect(built.filters.find((f) => f.tradeFilterId === 'edps')?.min).toBe(88);
+      expect(built.filters.find((f) => f.tradeFilterId === 'dps')?.min).toBe(216);
     }
   });
 
@@ -97,19 +133,24 @@ describe('equipment threshold filters (pseudo DPS / defences)', () => {
     const scaled = applyTolerance(built.filters, 80);
     expect(scaled.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(102.4);
     expect(scaled.find((f) => f.tradeFilterId === 'edps')?.min).toBe(70.4);
+    expect(scaled.find((f) => f.tradeFilterId === 'dps')?.min).toBe(172.8);
     const exact = applyTolerance(built.filters, 100);
     expect(exact.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(128);
     expect(exact.find((f) => f.tradeFilterId === 'edps')?.min).toBe(88);
+    expect(exact.find((f) => f.tradeFilterId === 'dps')?.min).toBe(216);
   });
 
   it('sends enabled DPS options as PoE 2 equipment_filters thresholds, not stats', () => {
     const item = parseItem(POE2_WEAPON);
     const built = buildStatFilters(item, [], 'quick');
     const enabled = built.filters.map((f) =>
-      f.tradeFilterId === 'pdps' || f.tradeFilterId === 'edps' ? { ...f, enabled: true } : f,
+      f.tradeFilterId === 'dps' || f.tradeFilterId === 'pdps' || f.tradeFilterId === 'edps'
+        ? { ...f, enabled: true }
+        : f,
     );
     const query = buildTradeQuery(item, enabled, { profile: 'quick' });
     const filters = query.query.filters as any;
+    expect(filters.equipment_filters.filters.dps).toEqual({ min: 216 });
     expect(filters.equipment_filters.filters.pdps).toEqual({ min: 128 });
     expect(filters.equipment_filters.filters.edps).toEqual({ min: 88 });
     expect(query.query.stats[0].filters).toEqual([]);
@@ -147,17 +188,25 @@ Item Level: 80`);
     // 3-80 avg = 41.5; * 1.70 APS = 70.55 EDPS.
     expect(exactEle.value).toBe(70.55);
     expect(exactEle.min).toBe(70.55);
+    const exactTotal = exact.find((f) => f.tradeFilterId === 'dps')!;
+    // Physical 203.5 + Lightning 41.5 + Chaos 24 = 269 * 1.70 = 457.3 Total DPS.
+    expect(exactTotal.value).toBe(457.3);
+    expect(exactTotal.min).toBe(457.3);
+    expect(exactTotal.contributors?.[0]).toBe('121–286 phys + 3–80 elemental + 19–29 chaos × 1.7 APS = 457.3 DPS');
     const quick = deriveEquipmentFilters(item, 'quick');
     // Every profile previews the exact calculated value in the min box.
     expect(quick.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(345.95);
     expect(quick.find((f) => f.tradeFilterId === 'edps')?.min).toBe(70.55);
-    // The 85% tolerance chip scales both thresholds; 100% keeps the full value.
+    expect(quick.find((f) => f.tradeFilterId === 'dps')?.min).toBe(457.3);
+    // The 85% tolerance chip scales all thresholds; 100% keeps the full value.
     const loosened = applyTolerance(quick, 85);
     expect(loosened.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(294);
     expect(loosened.find((f) => f.tradeFilterId === 'edps')?.min).toBe(59.9);
+    expect(loosened.find((f) => f.tradeFilterId === 'dps')?.min).toBe(388.7);
     const full = applyTolerance(quick, 100);
     expect(full.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(345.95);
     expect(full.find((f) => f.tradeFilterId === 'edps')?.min).toBe(70.55);
+    expect(full.find((f) => f.tradeFilterId === 'dps')?.min).toBe(457.3);
   });
 
   it('only offers Elemental DPS when the weapon has no physical damage', () => {
@@ -197,12 +246,17 @@ Item Level: 76`);
     expect(ele.value).toBe(68.4);
     expect(ele.min).toBe(68.4);
     expect(ele.contributors?.[0]).toBe('39–75 elemental (mods incl.) × 1.2 APS = 68.4 DPS');
-    // Quick previews the exact value too; the 85% chip scales to 237.6 / 58.1.
+    const total = derived.find((f) => f.tradeFilterId === 'dps')!;
+    expect(total.value).toBe(348);
+    expect(total.contributors?.[0]).toBe('177–289 phys + 39–75 elemental × 1.2 APS = 348 DPS');
+    // Quick previews the exact value too; the 85% chip scales to 237.6 / 58.1 / 295.8.
     const quick = deriveEquipmentFilters(item, 'quick');
     expect(quick.find((f) => f.tradeFilterId === 'pdps')?.min).toBe(279.6);
     expect(quick.find((f) => f.tradeFilterId === 'edps')?.min).toBe(68.4);
+    expect(quick.find((f) => f.tradeFilterId === 'dps')?.min).toBe(348);
     expect(applyTolerance(quick, 85).find((f) => f.tradeFilterId === 'pdps')?.min).toBe(237.6);
     expect(applyTolerance(quick, 85).find((f) => f.tradeFilterId === 'edps')?.min).toBe(58.1);
+    expect(applyTolerance(quick, 85).find((f) => f.tradeFilterId === 'dps')?.min).toBe(295.8);
     // Lightning/Fire damage lines with element annotations are also counted.
     const lightning = parseItem(`Item Class: Bows
 Rarity: Rare
@@ -217,9 +271,11 @@ Attacks per Second: 1.20
 Item Level: 80`);
     expect(lightning.properties.find((p) => p.label === 'Lightning Damage')?.value).toBe('6-18');
     const dual = deriveEquipmentFilters(lightning, 'exact');
-    // Fire avg 6 + Lightning avg 12 = 18 * 1.2 = 21.6 EDPS; phys 30 * 1.2 = 36 PDPS
+    // Fire avg 6 + Lightning avg 12 = 18 * 1.2 = 21.6 EDPS; phys 30 * 1.2 = 36 PDPS;
+    // Total DPS = (30 + 18) * 1.2 = 57.6.
     expect(dual.find((f) => f.tradeFilterId === 'pdps')?.value).toBe(36);
     expect(dual.find((f) => f.tradeFilterId === 'edps')?.value).toBe(21.6);
+    expect(dual.find((f) => f.tradeFilterId === 'dps')?.value).toBe(57.6);
   });
 
   it('derives Armour, Evasion Rating and Energy Shield and routes PoE 1 filters correctly', () => {
@@ -249,9 +305,10 @@ Item Level: 80`);
     const text = POE2_WEAPON.replace('Item Class: Crossbows\n', '').replace('Expert Double Crossbow', 'Siege Axe');
     const item = parseItem(text);
     const derived = deriveEquipmentFilters(item, 'quick');
-    expect(derived.map((f) => f.tradeGroup)).toEqual(['weapon_filters', 'weapon_filters']);
+    expect(derived.map((f) => f.tradeGroup)).toEqual(['weapon_filters', 'weapon_filters', 'weapon_filters']);
     const enabled = derived.map((f) => ({ ...f, enabled: true }));
     const query = buildTradeQuery(item, enabled, { profile: 'quick' });
+    expect((query.query.filters as any).weapon_filters.filters.dps).toBeTruthy();
     expect((query.query.filters as any).weapon_filters.filters.pdps).toBeTruthy();
     expect((query.query.filters as any).weapon_filters.filters.edps).toBeTruthy();
     expect((query.query.filters as any).armour_filters).toBeUndefined();

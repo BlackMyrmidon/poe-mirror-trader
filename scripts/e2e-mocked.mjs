@@ -502,7 +502,7 @@ try {
       opacity: getComputedStyle(row).opacity,
     })),
   );
-  assert(derived.length === 2, 'weapon shows Physical DPS and Elemental DPS rows');
+  assert(derived.length === 3, 'weapon shows Physical DPS, Elemental DPS and Total DPS rows');
   assert(
     derived[0].text?.includes('= 345.95') && derived[0].min === '345.95',
     'Physical DPS previews the exact calculated value 345.95 in the min box',
@@ -514,6 +514,13 @@ try {
   assert(
     derived[1].text?.includes('= 70.55') && derived[1].min === '70.55',
     'Elemental DPS previews the exact calculated value 70.55 in the min box',
+  );
+  assert(
+    derived[2].text?.includes('Total DPS') &&
+      derived[2].text?.includes('= 457.3') &&
+      derived[2].min === '457.3' &&
+      /chaos/.test(derived[2].contrib || ''),
+    'Total DPS includes chaos damage (121-286 phys + 3-80 lightning + 19-29 chaos = 457.3 DPS)',
   );
   assert(
     derived.every((row) => row.checked === false && row.opacity === '0.55'),

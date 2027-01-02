@@ -59,19 +59,19 @@ export function formatDerivedValue(value: number): string {
 
 function derivedFilter(
   item: ParsedItem,
-  id: 'pdps' | 'edps' | 'ar' | 'ev' | 'es' | 'ward' | 'spirit' | 'block',
+  id: 'dps' | 'pdps' | 'edps' | 'ar' | 'ev' | 'es' | 'ward' | 'spirit' | 'block',
   label: string,
   rawValue: number,
   contributors: string[],
 ): StatFilter | null {
-  const isDps = id === 'pdps' || id === 'edps';
+  const isDps = id === 'dps' || id === 'pdps' || id === 'edps';
   // DPS keeps up to 2 decimals (e.g. 279.6) because the official trade filter
   // accepts decimals; thresholds like Armour / Block stay whole numbers.
   const value = isDps ? Number(rawValue.toFixed(2)) : Math.floor(Number(rawValue.toFixed(2)) + 1e-9);
   if (!Number.isFinite(value) || value <= 0) return null;
   const contributorLines =
     isDps && contributors.length ? [`${contributors[0]} = ${formatDerivedValue(value)} DPS`] : contributors;
-  const weaponFilter = id === 'pdps' || id === 'edps';
+  const weaponFilter = id === 'dps' || id === 'pdps' || id === 'edps';
   const tradeGroup = item.game === 'poe2' ? 'equipment_filters' : weaponFilter ? 'weapon_filters' : 'armour_filters';
   return {
     key: `equipment:${id}`,
@@ -98,7 +98,8 @@ function derivedFilter(
 /**
  * Build the grayed-out, off-by-default threshold options derived from the
  * clipboard properties:
- *  - weapons: Physical DPS, Elemental DPS (damage average × attacks per second)
+ *  - weapons: Physical DPS, Elemental DPS and - for mixed damage types such as
+ *    physical + chaos - Total DPS (all damage types × attacks per second)
  *  - armour / shields / foci: Armour, Evasion Rating, Energy Shield
  *
  * The profile parameter is kept for call-site compatibility; derived rows
@@ -129,6 +130,25 @@ export function deriveEquipmentFilters(item: ParsedItem, _profile: ProfileId): S
     if (elementalAvg > 0) {
       const filter = derivedFilter(item, 'edps', 'Elemental DPS', elementalAvg * aps, [
         `${elemental.map(formatRange).join(', ')} elemental (mods incl.) × ${formatAps(aps)} APS`,
+      ]);
+      if (filter) out.push(filter);
+    }
+
+    // Total DPS (the trade site's "Damage per Second" / `dps` filter) includes
+    // chaos and every other damage type. Skip it when it would just duplicate
+    // the only existing row (pure physical or pure elemental weapons); show it
+    // whenever chaos is involved or physical and elemental are mixed.
+    const chaos = parseDamageRanges(propertyValue(item, 'chaos damage'));
+    const chaosAvg = averageDamage(chaos);
+    const totalAvg = physicalAvg + elementalAvg + chaosAvg;
+    const hasMixedDamage = chaosAvg > 0 || (physicalAvg > 0 && elementalAvg > 0);
+    if (hasMixedDamage && totalAvg > 0) {
+      const parts: string[] = [];
+      if (physicalAvg > 0) parts.push(`${physical.map(formatRange).join(', ')} phys`);
+      if (elementalAvg > 0) parts.push(`${elemental.map(formatRange).join(', ')} elemental`);
+      if (chaosAvg > 0) parts.push(`${chaos.map(formatRange).join(', ')} chaos`);
+      const filter = derivedFilter(item, 'dps', 'Total DPS', totalAvg * aps, [
+        `${parts.join(' + ')} × ${formatAps(aps)} APS`,
       ]);
       if (filter) out.push(filter);
     }

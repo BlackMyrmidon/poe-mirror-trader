@@ -148,7 +148,7 @@ A separate always-on-top overlay window handles manual in-person trade requests 
 - **Stash search presets:** dump-tab and map/waystone-rolling regexes per game, click to copy, plus user-saved presets.
 - **Notepad:** persistent local text with copy/clear.
 - **Crafting cost calculator:** add materials from the current league's live exchange overview, set expected attempts and an optional sale value; shows cost per attempt, expected total cost, expected profit and margin in your display currency.
-- **Stopwatch:** start, pause, reset; also available in the overlay Tools tab.
+- **Stopwatch:** start, pause, reset; also available in the overlay Tools tab, where a running timer survives collapsing the overlay and resets when the overlay closes.
 
 ## Overlay HUD
 
@@ -163,7 +163,7 @@ A separate always-on-top overlay window handles manual in-person trade requests 
   - Overlay searches always use an affix-capable profile: if the default profile in Settings is *Crafting Base*, the overlay falls back to *Quick Price* so the range editor is available.
 - **Alerts:** active overlay watches and their feed. Stopping a watch keeps its hits visible; a small **Clear alerts** button removes the alert listings and stopped watches (active watches restart their hit count at 0). When no active watch remains, the pane shows an empty-state prompt to start a new one.
 - **Trades:** active whispers for the current league with Invite / Hideout / Trade / Sold / Decline actions. Overlay and dashboard tracker state stay in sync via localStorage events.
-- **Tools:** quick currency converter, stopwatch, quick macro buttons, and a shortcut to open the matching full-app view.
+- **Tools:** quick currency converter (opens on `1 Div` → `Chaos` with a `TO` label, full-width currency dropdowns, and options ordered Chaos first, Divine second, Mirror third, then alphabetically), stopwatch, quick macro buttons, and a shortcut to open the matching full-app view. A running stopwatch keeps ticking when the overlay is collapsed, shows under the collapsed header, and stops/resets when the overlay disappears.
 - The overlay is a separate transparent, frameless, always-on-top window positioned along the right edge of the display under the cursor. It hides when it loses focus (configurable). The renderer never receives Node access.
 - In the browser, **Preview overlay** renders the same HUD over a simulated game scene so you can explore it without launching Electron.
 

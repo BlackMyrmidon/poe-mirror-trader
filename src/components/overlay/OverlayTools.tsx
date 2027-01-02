@@ -1,52 +1,65 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, Clock3, MonitorUp, Pause, Play, RefreshCw, RotateCcw, Send, Wrench } from 'lucide-react';
-import { convertCurrency, cx, formatAmount, formatClock, shortCurrency } from '../../core/format';
+import { convertCurrency, cx, formatAmount, formatClock, normalizeCurrencyId, shortCurrency } from '../../core/format';
 import { defaultMacros } from '../../core/whisper';
 import { sendToGame } from '../../lib/clipboard';
 import { readStored } from '../../lib/storage';
 import { useApp } from '../../state/AppContext';
 import { useToast } from '../../state/ToastContext';
 
-export function OverlayTools({ onOpenApp }: { onOpenApp: () => void }) {
+/** Quick Convert opens on 1 Div → Chaos for both games. */
+const DEFAULT_CONVERT = { from: 'divine', to: 'chaos' };
+
+interface OverlayToolsProps {
+  onOpenApp: () => void;
+  stopwatchElapsed: number;
+  stopwatchRunning: boolean;
+  onToggleStopwatch: () => void;
+  onResetStopwatch: () => void;
+}
+
+export function OverlayTools({
+  onOpenApp,
+  stopwatchElapsed: elapsed,
+  stopwatchRunning: running,
+  onToggleStopwatch,
+  onResetStopwatch,
+}: OverlayToolsProps) {
   const app = useApp();
   const { pushToast } = useToast();
   const { overview, game } = app;
-  const defaults = game === 'poe1' ? { from: 'chaos', to: 'divine' } : { from: 'divine', to: 'chaos' };
-  const [from, setFrom] = useState(defaults.from);
-  const [to, setTo] = useState(defaults.to);
+  const [from, setFrom] = useState(DEFAULT_CONVERT.from);
+  const [to, setTo] = useState(DEFAULT_CONVERT.to);
   const [amountText, setAmountText] = useState('1');
   const [macroTick, setMacroTick] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
-  const [running, setRunning] = useState(false);
-  const startRef = useRef(0);
-  const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const next = game === 'poe1' ? { from: 'chaos', to: 'divine' } : { from: 'divine', to: 'chaos' };
-    setFrom(next.from);
-    setTo(next.to);
+    setFrom(DEFAULT_CONVERT.from);
+    setTo(DEFAULT_CONVERT.to);
   }, [game]);
-
-  useEffect(() => {
-    if (!running) return;
-    startRef.current = performance.now() - elapsed;
-    const tick = () => {
-      setElapsed(performance.now() - startRef.current);
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    rafRef.current = requestAnimationFrame(tick);
-    return () => {
-      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running]);
 
   // Refresh macros when the Tools tab mounts.
   useEffect(() => {
     setMacroTick((v) => v + 1);
   }, []);
 
-  const items = useMemo(() => (overview ? overview.items.filter((i) => i.primaryValue > 0) : []), [overview]);
+  const items = useMemo(() => {
+    const list = overview ? overview.items.filter((i) => i.primaryValue > 0) : [];
+    // Quick Convert lists Chaos first, Divine second, Mirror third, then every
+    // other currency alphabetically.
+    const priority = (id: string) => {
+      const normalized = normalizeCurrencyId(id);
+      return normalized === 'chaos' ? 0 : normalized === 'divine' ? 1 : normalized === 'mirror' ? 2 : 3;
+    };
+    return list.slice().sort((a, b) => {
+      const rank = priority(a.id) - priority(b.id);
+      if (rank !== 0) return rank;
+      return (
+        a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) ||
+        a.id.localeCompare(b.id, undefined, { sensitivity: 'base' })
+      );
+    });
+  }, [overview]);
   const ids = new Set(items.map((i) => i.id));
   const activeFrom = ids.has(from) ? from : (items[0]?.id ?? '');
   const activeTo = ids.has(to) && to !== activeFrom ? to : (items.find((i) => i.id !== activeFrom)?.id ?? '');
@@ -82,7 +95,7 @@ export function OverlayTools({ onOpenApp }: { onOpenApp: () => void }) {
                   </option>
                 ))}
               </select>
-              <span className="hud-convert__arrow">→</span>
+              <span className="hud-convert__to">TO</span>
               <select value={activeTo} onChange={(e) => setTo(e.target.value)} aria-label="To currency">
                 {items
                   .filter((i) => i.id !== activeFrom)
@@ -117,19 +130,12 @@ export function OverlayTools({ onOpenApp }: { onOpenApp: () => void }) {
           <button
             type="button"
             className={cx('btn', 'btn--sm', running ? 'btn--outline' : 'btn--gold')}
-            onClick={() => setRunning((v) => !v)}
+            onClick={onToggleStopwatch}
           >
             {running ? <Pause size={13} /> : <Play size={13} />}
             {running ? 'Pause' : elapsed > 0 ? 'Resume' : 'Start'}
           </button>
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            onClick={() => {
-              setRunning(false);
-              setElapsed(0);
-            }}
-          >
+          <button type="button" className="btn btn--ghost btn--sm" onClick={onResetStopwatch}>
             <RotateCcw size={13} /> Reset
           </button>
         </div>

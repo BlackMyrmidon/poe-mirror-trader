@@ -379,6 +379,14 @@ await page.route('**/api/ninja/economy*', (route) => {
       sparkline: [],
       changePercent: 0,
     },
+    {
+      id: 'mirror',
+      name: 'Mirror of Kalandra',
+      primaryValue: 3400,
+      volumePrimaryValue: 0,
+      sparkline: [],
+      changePercent: 0,
+    },
   ];
   const items =
     category === 'Essences'
@@ -1476,6 +1484,94 @@ try {
   assert(
     Boolean(reopenedRecent.name) && /checked\s+(?:just now|\d+[mhd]\s+ago)/i.test(reopenedRecent.checked),
     'clicking a recent history entry reloads and re-checks that item',
+  );
+
+  console.log('Overlay Tools: quick convert and stopwatch');
+  await page.locator('.hud__tab').filter({ hasText: 'Tools' }).click();
+  await page.waitForTimeout(150);
+  const convertState = await page.evaluate(() => {
+    const from = document.querySelector('select[aria-label="From currency"]');
+    const to = document.querySelector('select[aria-label="To currency"]');
+    const amount = document.querySelector('.hud-convert input');
+    const marker = document.querySelector('.hud-convert__to');
+    return {
+      from: from ? from.value : '',
+      to: to ? to.value : '',
+      amount: amount ? amount.value : '',
+      marker: marker?.textContent?.trim() || '',
+      fromWidth: from ? from.getBoundingClientRect().width : 0,
+      toWidth: to ? to.getBoundingClientRect().width : 0,
+      fromOptions: from ? [...from.options].map((option) => option.textContent?.trim() || '') : [],
+      toOptions: to ? [...to.options].map((option) => option.textContent?.trim() || '') : [],
+      result: document.querySelector('.hud-convert__result')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+    };
+  });
+  assert(
+    convertState.from === 'divine' &&
+      convertState.to === 'chaos' &&
+      convertState.amount === '1' &&
+      convertState.marker === 'TO' &&
+      convertState.toWidth >= 150 &&
+      Math.abs(convertState.toWidth - convertState.fromWidth) <= 2 &&
+      convertState.fromOptions[0] === 'Chaos Orb' &&
+      convertState.fromOptions[1] === 'Divine Orb' &&
+      convertState.fromOptions[2] === 'Mirror of Kalandra' &&
+      convertState.fromOptions[3] === 'Exalted Orb' &&
+      convertState.toOptions[0] === 'Chaos Orb' &&
+      convertState.toOptions[1] === 'Mirror of Kalandra' &&
+      convertState.toOptions[2] === 'Exalted Orb' &&
+      /20\s+chaos/i.test(convertState.result),
+    'Quick convert defaults to 1 Div -> Chaos with a TO label, wide target dropdown, and Chaos/Divine/Mirror-first alphabetical options',
+  );
+  await page.locator('.hud-stopwatch-actions button').first().click();
+  await page.waitForTimeout(350);
+  await page.getByRole('button', { name: 'Collapse overlay' }).click();
+  await page.waitForTimeout(150);
+  const collapsedClock = async () => {
+    const text = await page.locator('.hud-collapsed-stopwatch').innerText();
+    const match = text.match(/(\d{2}):(\d{2})\.(\d)/);
+    return {
+      text,
+      ticks: match ? Number(match[1]) * 600 + Number(match[2]) * 10 + Number(match[3]) : -1,
+    };
+  };
+  const collapsedWatchFirst = await collapsedClock();
+  await page.waitForTimeout(700);
+  const collapsedWatchSecond = await collapsedClock();
+  assert(
+    (await page.locator('.hud--collapsed .hud-collapsed-stopwatch').count()) === 1 &&
+      collapsedWatchFirst.text.includes('Stopwatch') &&
+      collapsedWatchFirst.ticks >= 0 &&
+      collapsedWatchSecond.ticks > collapsedWatchFirst.ticks,
+    'a running stopwatch stays visible and keeps ticking under the collapsed overlay',
+  );
+  await page.getByRole('button', { name: 'Expand overlay' }).click();
+  await page.waitForTimeout(200);
+  const resumedWatchState = await page.evaluate(() => ({
+    button: document.querySelector('.hud-stopwatch-actions button')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+    time: document.querySelector('.hud-stopwatch')?.textContent?.trim() || '',
+    toolTab: document.querySelector('.hud__tab.is-active')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+  }));
+  assert(
+    /Pause/.test(resumedWatchState.button) &&
+      /Tools/.test(resumedWatchState.toolTab) &&
+      resumedWatchState.time !== '00:00.0',
+    'expanding the overlay returns to Tools with the stopwatch still running',
+  );
+  await page.getByRole('button', { name: 'Close preview' }).click();
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: /Preview overlay/ }).click();
+  await page.waitForTimeout(500);
+  await page.locator('.hud__tab').filter({ hasText: 'Tools' }).click();
+  await page.waitForTimeout(150);
+  const resetWatchState = await page.evaluate(() => ({
+    button: document.querySelector('.hud-stopwatch-actions button')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+    time: document.querySelector('.hud-stopwatch')?.textContent?.trim() || '',
+    collapsedWatch: document.querySelectorAll('.hud-collapsed-stopwatch').length,
+  }));
+  assert(
+    /Start/.test(resetWatchState.button) && resetWatchState.time === '00:00.0' && resetWatchState.collapsedWatch === 0,
+    'closing the overlay stops and resets the stopwatch',
   );
 
   console.log('Settings: hotkeys reference and recorder');

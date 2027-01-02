@@ -5,6 +5,7 @@ import {
   BellRing,
   BookOpen,
   ClipboardPaste,
+  Clock3,
   Copy,
   Eraser,
   ExternalLink,
@@ -66,6 +67,7 @@ import {
   cx,
   findExchangeMatch,
   formatAmount,
+  formatClock,
   formatSignedPercent,
   priceInCurrency,
   relativeTime,
@@ -209,6 +211,10 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
   const [listingFocus, setListingFocus] = useState(-1);
   const [collapsed, setCollapsed] = useState(() => Boolean(app.settings.overlayStartCollapsed));
   const [overlayLocked, setOverlayLocked] = useState(false);
+  const [stopwatchElapsed, setStopwatchElapsed] = useState(0);
+  const [stopwatchRunning, setStopwatchRunning] = useState(false);
+  const stopwatchStartRef = useRef(0);
+  const stopwatchRafRef = useRef<number | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const historyEntries = usePriceHistory();
   const [comparePin, setComparePin] = useState<CompareSnapshot | null>(() => {
@@ -250,10 +256,34 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
     return () => window.clearInterval(timer);
   }, []);
 
+  // The overlay stopwatch lives here rather than in OverlayTools so collapsing
+  // the HUD (which unmounts the Tools tab) keeps it running. It is stopped and
+  // reset when the overlay disappears, and this effect's cleanup cancels the
+  // animation frame when the overlay view unmounts.
+  useEffect(() => {
+    if (!stopwatchRunning) return;
+    stopwatchStartRef.current = performance.now() - stopwatchElapsed;
+    const tick = () => {
+      setStopwatchElapsed(performance.now() - stopwatchStartRef.current);
+      stopwatchRafRef.current = requestAnimationFrame(tick);
+    };
+    stopwatchRafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (stopwatchRafRef.current != null) cancelAnimationFrame(stopwatchRafRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stopwatchRunning]);
+
   useEffect(() => {
     if (comparePin) writeStored(COMPARE_PIN_STORAGE_KEY, comparePin);
     else removeStored(COMPARE_PIN_STORAGE_KEY);
   }, [comparePin]);
+
+  const toggleStopwatch = useCallback(() => setStopwatchRunning((value) => !value), []);
+  const resetStopwatch = useCallback(() => {
+    setStopwatchRunning(false);
+    setStopwatchElapsed(0);
+  }, []);
 
   const closeLookup = useCallback(() => {
     const primary = lookupRef.current.open && lookupRef.current.primary;
@@ -557,6 +587,8 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
         lookupSeq.current += 1;
         setLookup(EMPTY_LOOKUP);
         setOverlayLocked(false);
+        setStopwatchRunning(false);
+        setStopwatchElapsed(0);
       } else {
         setCollapsed(Boolean(settingsRef.current.overlayStartCollapsed));
       }
@@ -1414,6 +1446,14 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
           </div>
         </header>
 
+        {collapsed && stopwatchRunning && (
+          <div className="hud-collapsed-stopwatch" role="timer" aria-live="off">
+            <Clock3 size={13} />
+            <span>Stopwatch</span>
+            <strong>{formatClock(stopwatchElapsed)}</strong>
+          </div>
+        )}
+
         {overlayLocked && (
           <div className="hud-locked" role="status">
             <Lock size={11} /> Overlay pinned open - stays visible when clicking away &middot; click the pin again to
@@ -2015,6 +2055,10 @@ export function OverlayView({ mode, onClose }: OverlayProps) {
 
               {tab === 'tools' && (
                 <OverlayTools
+                  stopwatchElapsed={stopwatchElapsed}
+                  stopwatchRunning={stopwatchRunning}
+                  onToggleStopwatch={toggleStopwatch}
+                  onResetStopwatch={resetStopwatch}
                   onOpenApp={() => {
                     if (mode === 'preview') onClose?.();
                     if (bridge) bridge.showDashboard();
